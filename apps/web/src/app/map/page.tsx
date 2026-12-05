@@ -1,28 +1,165 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Compass, ExternalLink, MapPin, Navigation, ShieldCheck, UtensilsCrossed } from 'lucide-react';
-import type { LocationPrecision } from '@bnus/core';
-import { formatDistance } from '@bnus/core';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  Clock,
+  Crosshair,
+  ExternalLink,
+  Link2,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Navigation,
+  Plus,
+  Route,
+  ShieldCheck,
+  Trash2,
+  UtensilsCrossed,
+  X,
+} from 'lucide-react';
+import {
+  buildGoogleMapsDirectionsUrl,
+  calculateDaysTogether,
+  formatDistance,
+  haversineMeters,
+  parseGoogleMapsCoords,
+  type Coordinates,
+  type LocationPrecision,
+  type PlaceStatus,
+} from '@bnus/core';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Switch } from '@/components/ui/Switch';
+import { BnusMapCanvas } from '@/components/map/BnusMapCanvas';
+import { useTheme } from '@/providers/ThemeProvider';
 import { useI18n } from '@/providers/LocaleProvider';
-
-const SPOTS = [
-  { id: 1, name: "Pizza 4P's Phú Mỹ Hưng", district: 'Quận 7', dist: 210, lat: 10.7289, lng: 106.7186, tried: true },
-  { id: 2, name: 'The Running Bean Crescent', district: 'Quận 7', dist: 390, lat: 10.7271, lng: 106.7224, tried: true },
-  { id: 3, name: 'Lẩu Bò Nhà Gỗ Q7', district: 'Quận 7', dist: 640, lat: 10.7332, lng: 106.7138, tried: false },
-  { id: 4, name: 'Dimsum Bảo Ký', district: 'Quận 5', dist: 6250, lat: 10.7541, lng: 106.6634, tried: false },
-];
+import { useMapData } from '@/providers/MapProvider';
+import { useCoupleData } from '@/providers/CoupleDataProvider';
 
 export default function MapPage() {
-  const { t } = useI18n();
-  const [precision, setPrecision] = useState<LocationPrecision>('off');
+  const { resolvedTheme } = useTheme();
+  const { locale, t } = useI18n();
+  const { startDate } = useCoupleData();
+  const {
+    myPrecision,
+    consentAccepted,
+    myCoords,
+    partnerCoords,
+    partnerIsStale,
+    referenceCoords,
+    showDistanceLine,
+    gpsError,
+    places,
+    setMySharingMode,
+    setShowDistanceLine,
+    togglePartnerStaleDemo,
+    refreshBrowserGps,
+    addPlace,
+    togglePlaceStatus,
+    deletePlace,
+  } = useMapData();
+
+  const mapControllerRef = useRef<{
+    zoomIn: () => void;
+    zoomOut: () => void;
+    flyTo: (c: Coordinates) => void;
+  } | null>(null);
+
+  const [pendingConsentMode, setPendingConsentMode] = useState<LocationPrecision | null>(null);
+  const [foodFilter, setFoodFilter] = useState<'all' | PlaceStatus>('all');
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(places[0]?.id ?? null);
+  const [fullMap, setFullMap] = useState(false);
+
+  // Add new food pin form
+  const [showPinForm, setShowPinForm] = useState(false);
+  const [pinName, setPinName] = useState('');
+  const [pinDistrict, setPinDistrict] = useState('Quận 7');
+  const [pinNote, setPinNote] = useState('');
+  const [pinLink, setPinLink] = useState('');
+  const [pinCoords, setPinCoords] = useState<Coordinates>(referenceCoords);
+  const [linkStatus, setLinkStatus] = useState<string | null>(null);
+
+  const sortedPlaces = useMemo(() => {
+    return places
+      .map((p) => ({
+        ...p,
+        dist: haversineMeters(referenceCoords, p.coords),
+      }))
+      .filter((p) => foodFilter === 'all' || p.status === foodFilter)
+      .sort((a, b) => a.dist - b.dist);
+  }, [places, referenceCoords, foodFilter]);
+
+  const selectedPlace = sortedPlaces.find((p) => p.id === selectedPlaceId) ?? sortedPlaces[0] ?? null;
+  const daysTogether = calculateDaysTogether(startDate, '2026-12-05');
+
+  function handleModeClick(mode: LocationPrecision) {
+    if (mode === 'off') {
+      setMySharingMode('off');
+      return;
+    }
+    if (!consentAccepted) {
+      setPendingConsentMode(mode);
+      return;
+    }
+    setMySharingMode(mode);
+  }
+
+  async function handleResolveLink() {
+    setLinkStatus(null);
+    const direct = parseGoogleMapsCoords(pinLink);
+    if (direct) {
+      setPinCoords(direct);
+      setLinkStatus(
+        locale === 'vi'
+          ? `Đã tách tọa độ: ${direct.lat}, ${direct.lng}`
+          : `Parsed coordinates: ${direct.lat}, ${direct.lng}`
+      );
+      return;
+    }
+    try {
+      const res = await fetch('/api/places/resolve-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: pinLink }),
+      });
+      const data = (await res.json()) as { ok: boolean; coords?: Coordinates; error?: string };
+      if (data.ok && data.coords) {
+        setPinCoords(data.coords);
+        setLinkStatus(`OK: ${data.coords.lat}, ${data.coords.lng}`);
+      } else {
+        setLinkStatus(data.error ?? 'Could not parse link');
+      }
+    } catch {
+      setLinkStatus('Network error resolving link');
+    }
+  }
+
+  function handleSavePlace(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pinName.trim()) return;
+    const created = addPlace({
+      name: pinName.trim(),
+      district: pinDistrict.trim() || 'TP.HCM',
+      coords: pinCoords,
+      status: 'want',
+      note: pinNote.trim(),
+      googleMapsUrl: pinLink.trim() || undefined,
+    });
+    setSelectedPlaceId(created.id);
+    setPinName('');
+    setPinNote('');
+    setPinLink('');
+    setShowPinForm(false);
+    setLinkStatus(null);
+    mapControllerRef.current?.flyTo(created.coords);
+  }
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
-      {/* Left 4-col Split Panel on Desktop */}
+      {/* Left 4-col Controls + Nearby Saved Food Spots */}
       <div className="space-y-5 lg:col-span-4">
         <Card className="space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -30,10 +167,10 @@ export default function MapPage() {
               <ShieldCheck className="h-5 w-5 text-[#08C9E8]" />
               <h2 className="text-sm font-bold text-[var(--text-primary)]">{t.map.sharingTitle}</h2>
             </div>
-            <Badge tone={precision === 'off' ? 'neutral' : 'cyan'}>
-              {precision === 'off'
+            <Badge tone={myPrecision === 'off' ? 'neutral' : 'cyan'}>
+              {myPrecision === 'off'
                 ? t.map.modeOff
-                : precision === 'approximate'
+                : myPrecision === 'approximate'
                   ? t.map.modeApprox
                   : t.map.modeExact}
             </Badge>
@@ -44,9 +181,9 @@ export default function MapPage() {
               <button
                 key={mode}
                 type="button"
-                onClick={() => setPrecision(mode)}
+                onClick={() => handleModeClick(mode)}
                 className={`cursor-pointer rounded-xl px-2 py-2 text-xs font-bold transition-all ${
-                  precision === mode
+                  myPrecision === mode
                     ? 'bg-[var(--bg-surface)] text-[#075BEE] shadow-sm dark:text-[#08C9E8]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
@@ -57,83 +194,358 @@ export default function MapPage() {
           </div>
 
           <p className="text-xs leading-relaxed text-[var(--text-muted)]">{t.map.privacyNote}</p>
+
+          {/* Optional Distance Line Toggle (User-requested optional feature) */}
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+              <Route className="h-4 w-4 text-[#FF7FA3]" />
+              <span>{locale === 'vi' ? 'Đường nối khoảng cách (khi cả 2 bật)' : 'Distance line (when both share)'}</span>
+            </div>
+            <Switch
+              checked={showDistanceLine}
+              onChange={setShowDistanceLine}
+              ariaLabel="Toggle distance line"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button variant="soft" size="sm" className="flex-1" onClick={refreshBrowserGps}>
+              <Crosshair className="h-3.5 w-3.5" />
+              {locale === 'vi' ? 'Cập nhật GPS' : 'Update GPS'}
+            </Button>
+            <Button variant="soft" size="sm" className="flex-1" onClick={togglePartnerStaleDemo}>
+              <Clock className="h-3.5 w-3.5" />
+              {partnerIsStale
+                ? locale === 'vi'
+                  ? 'Hiện Live'
+                  : 'Set Live'
+                : locale === 'vi'
+                  ? 'Test cũ (>30p)'
+                  : 'Test Stale'}
+            </Button>
+          </div>
+
+          {gpsError && (
+            <p role="alert" className="rounded-xl bg-amber-500/12 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+              {gpsError}
+            </p>
+          )}
         </Card>
 
-        <Card className="space-y-3.5">
-          <div className="flex items-center justify-between">
+        {/* Nearby Saved Food Spots */}
+        <Card className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <UtensilsCrossed className="h-4 w-4 text-[#FF7FA3]" />
               <h3 className="text-sm font-bold text-[var(--text-primary)]">{t.map.savedPlacesTitle}</h3>
             </div>
-            <Badge tone="cyan">{SPOTS.length}</Badge>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setPinCoords(referenceCoords);
+                setShowPinForm((v) => !v);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {t.map.pinNewPlace}
+            </Button>
           </div>
 
-          <div className="space-y-2.5">
-            {SPOTS.map((spot) => (
-              <div
-                key={spot.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-[var(--text-primary)]">{spot.name}</p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {spot.district} · {formatDistance(spot.dist)}
-                  </p>
+          {showPinForm && (
+            <form
+              onSubmit={handleSavePlace}
+              className="space-y-3 rounded-2xl border border-[#08C9E8]/40 bg-[var(--bg-subtle)] p-3.5"
+            >
+              <p className="text-[11px] font-semibold text-[#075BEE] dark:text-[#08C9E8]">
+                {locale === 'vi'
+                  ? 'Mẹo: Bạn có thể click thẳng lên bản đồ bên phải hoặc dán link Google Maps!'
+                  : 'Tip: Click anywhere on the map or paste a Google Maps link!'}
+              </p>
+              <input
+                aria-label="Place name"
+                required
+                value={pinName}
+                onChange={(e) => setPinName(e.target.value)}
+                placeholder={locale === 'vi' ? 'Tên quán ngon...' : 'Food spot name...'}
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  aria-label="District"
+                  value={pinDistrict}
+                  onChange={(e) => setPinDistrict(e.target.value)}
+                  placeholder="Quận 7 / Quận 5"
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
+                />
+                <div className="flex items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] text-[var(--text-muted)]">
+                  {pinCoords.lat.toFixed(4)}, {pinCoords.lng.toFixed(4)}
                 </div>
-                <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t.map.directions}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[#075BEE] shadow-sm transition-colors hover:bg-[#08C9E8]/15 dark:text-[#08C9E8]"
-                >
-                  <Navigation className="h-4 w-4" />
-                </a>
               </div>
+              <div className="flex gap-1.5">
+                <input
+                  aria-label="Google Maps link"
+                  value={pinLink}
+                  onChange={(e) => setPinLink(e.target.value)}
+                  placeholder="https://maps.app.goo.gl/..."
+                  className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
+                />
+                <Button type="button" variant="soft" size="sm" onClick={() => void handleResolveLink()}>
+                  <Link2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+              {linkStatus && <p className="text-[11px] font-semibold text-[#075BEE] dark:text-[#08C9E8]">{linkStatus}</p>}
+              <input
+                aria-label="Place note"
+                value={pinNote}
+                onChange={(e) => setPinNote(e.target.value)}
+                placeholder={locale === 'vi' ? 'Ghi chú món ngon...' : 'Shared note...'}
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="soft" size="sm" onClick={() => setShowPinForm(false)}>
+                  {t.common.cancel}
+                </Button>
+                <Button type="submit" variant="primary" size="sm">
+                  {t.common.confirm}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          <div className="flex gap-1.5">
+            {(
+              [
+                { id: 'all', label: locale === 'vi' ? 'Tất cả' : 'All' },
+                { id: 'want', label: t.map.statusWant },
+                { id: 'tried', label: t.map.statusTried },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFoodFilter(f.id)}
+                className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold transition-all ${
+                  foodFilter === f.id
+                    ? 'border-[#075BEE] bg-[#075BEE] text-white'
+                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                }`}
+              >
+                {f.label}
+              </button>
             ))}
+          </div>
+
+          <div className="max-h-[340px] space-y-2.5 overflow-y-auto pr-1">
+            {sortedPlaces.map((spot) => {
+              const isSelected = selectedPlace?.id === spot.id;
+              return (
+                <div
+                  key={spot.id}
+                  onClick={() => {
+                    setSelectedPlaceId(spot.id);
+                    mapControllerRef.current?.flyTo(spot.coords);
+                  }}
+                  className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3.5 transition-colors ${
+                    isSelected
+                      ? 'border-[#08C9E8] bg-[#08C9E8]/10'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] hover:border-[#08C9E8]/50'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-[var(--text-primary)]">{spot.name}</p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      {spot.district} · <strong>{formatDistance(spot.dist)}</strong>
+                    </p>
+                  </div>
+                  <a
+                    href={buildGoogleMapsDirectionsUrl(spot.coords)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={`${t.map.directions} ${spot.name}`}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[#075BEE] shadow-sm transition-colors hover:bg-[#08C9E8]/15 dark:text-[#08C9E8]"
+                  >
+                    <Navigation className="h-4 w-4" />
+                  </a>
+                </div>
+              );
+            })}
           </div>
         </Card>
       </div>
 
-      {/* Right 8-col Full-Height Map Stage (Ready for MapLibre GL in Phase 06) */}
-      <Card elevated className="flex min-h-[420px] flex-col justify-between p-6 lg:col-span-8 lg:min-h-[640px]">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-extrabold text-[var(--text-primary)]">{t.map.title}</h2>
-            <p className="text-xs text-[var(--text-secondary)]">{t.map.subtitle}</p>
-          </div>
-          <Badge tone="cyan">MapLibre GL · OpenFreeMap · Phase 06</Badge>
-        </div>
+      {/* Right 8-col Full-Height Real MapLibre GL Stage */}
+      <div
+        className={
+          fullMap
+            ? 'fixed inset-4 z-50 flex flex-col rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl'
+            : 'relative min-h-[460px] lg:col-span-8 lg:min-h-[680px]'
+        }
+      >
+        <div className="relative h-full min-h-[460px] w-full overflow-hidden rounded-3xl border border-[var(--border-subtle)] lg:min-h-[680px]">
+          {/* Floating Couple Header Pill + Zoom/FullMap Controls */}
+          <div className="pointer-events-none absolute top-4 right-4 left-4 z-10 flex flex-wrap items-center justify-between gap-2">
+            <div className="bnus-glass pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] px-4 py-2 shadow-sm">
+              <span className="text-xs font-extrabold text-[var(--text-primary)]">
+                Quang Trí &amp; Minh Thư · {daysTogether.toLocaleString()}d
+              </span>
+              <Badge tone={partnerIsStale ? 'amber' : 'cyan'}>
+                {partnerIsStale ? t.together.locationStale : t.together.locationLive}
+              </Badge>
+            </div>
 
-        <div className="bnus-hero-surface my-6 flex flex-1 flex-col items-center justify-center rounded-3xl border border-dashed border-[#08C9E8]/40 p-8 text-center">
-          <div
-            className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-md"
-            style={{ background: 'var(--brand-gradient)' }}
-          >
-            <Compass className="h-7 w-7" />
+            <div className="pointer-events-auto flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Zoom in"
+                onClick={() => mapControllerRef.current?.zoomIn()}
+                className="bnus-glass flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--text-primary)] shadow-sm hover:border-[#08C9E8]"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom out"
+                onClick={() => mapControllerRef.current?.zoomOut()}
+                className="bnus-glass flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--text-primary)] shadow-sm hover:border-[#08C9E8]"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Toggle full map"
+                onClick={() => setFullMap((v) => !v)}
+                className="bnus-glass inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-3 text-xs font-bold text-[var(--text-primary)] shadow-sm hover:border-[#08C9E8]"
+              >
+                {fullMap ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                <span className="hidden sm:inline">{fullMap ? 'Thu nhỏ' : 'Full Map'}</span>
+              </button>
+            </div>
           </div>
-          <p className="text-base font-bold text-[var(--text-primary)]">
-            MapLibre Interactive Canvas (Zoom / Pan / Full Map)
-          </p>
-          <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
-            {t.common.comingSoonPhase} — Phase 06: Realtime GPS sync, Haversine nearby food pins &amp; Google Maps
-            deeplink.
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <a
-              href="https://www.google.com/maps/dir/?api=1&destination=10.7289,106.7186"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Button variant="primary" size="sm">
-                <MapPin className="h-4 w-4" />
-                {t.map.directions}
-                <ExternalLink className="h-3.5 w-3.5" />
-              </Button>
-            </a>
-          </div>
+
+          <BnusMapCanvas
+            theme={resolvedTheme}
+            center={referenceCoords}
+            myCoords={myCoords}
+            myPrecision={myPrecision}
+            partnerCoords={partnerCoords}
+            partnerIsStale={partnerIsStale}
+            showDistanceLine={showDistanceLine}
+            places={sortedPlaces}
+            selectedPlaceId={selectedPlace?.id ?? null}
+            pickMode={showPinForm}
+            onSelectPlace={(id) => setSelectedPlaceId(id)}
+            onPickCoords={(coords) => {
+              setPinCoords(coords);
+              setLinkStatus(`Map pin: ${coords.lat}, ${coords.lng}`);
+            }}
+            mapRefOut={mapControllerRef}
+          />
+
+          {/* Floating Selected Place Card */}
+          {selectedPlace && (
+            <div className="bnus-glass absolute right-4 bottom-4 left-4 z-10 max-w-sm rounded-2xl border border-[var(--border-subtle)] p-4 shadow-lg sm:left-auto">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-extrabold text-[var(--text-primary)]">{selectedPlace.name}</h4>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {selectedPlace.district} · <strong>{formatDistance(selectedPlace.dist)}</strong>
+                  </p>
+                </div>
+                <Badge tone={selectedPlace.status === 'tried' ? 'emerald' : 'amber'}>
+                  {selectedPlace.status === 'tried' ? t.map.statusTried : t.map.statusWant}
+                </Badge>
+              </div>
+              {selectedPlace.note && (
+                <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">{selectedPlace.note}</p>
+              )}
+              <div className="mt-3 flex items-center gap-2">
+                <a
+                  href={buildGoogleMapsDirectionsUrl(selectedPlace.coords)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1"
+                >
+                  <Button variant="primary" size="sm" className="w-full">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {t.map.directions}
+                    <ExternalLink className="h-3 w-3" />
+                  </Button>
+                </a>
+                <Button variant="soft" size="sm" onClick={() => togglePlaceStatus(selectedPlace.id)}>
+                  <Check className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => deletePlace(selectedPlace.id)}>
+                  <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
-      </Card>
+      </div>
+
+      {/* Just-in-Time Voluntary Location Consent Modal (specs.md 5.1 & 8) */}
+      {pendingConsentMode && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+        >
+          <Card elevated className="w-full max-w-md space-y-4 p-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[#075BEE] dark:text-[#08C9E8]">
+                <ShieldCheck className="h-5 w-5" />
+                <h3 className="text-base font-extrabold">
+                  {locale === 'vi' ? 'Xác nhận chia sẻ vị trí tự nguyện' : 'Voluntary Location Sharing Consent'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingConsentMode(null)}
+                className="cursor-pointer rounded-xl p-1 text-[var(--text-muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ul className="space-y-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <li>
+                •{' '}
+                {locale === 'vi'
+                  ? 'Chỉ duy nhất Minh Thư (Krystal) trong Couple Space thấy vị trí của bạn.'
+                  : 'Only Minh Thu (Krystal) inside your Couple Space can view your location.'}
+              </li>
+              <li>
+                •{' '}
+                {locale === 'vi'
+                  ? 'BNUS không lưu lịch sử di chuyển (chỉ giữ 1 vị trí gần nhất) và xóa tọa độ ngay khi bạn tắt.'
+                  : 'BNUS stores no location history (last known location only) and wipes coordinates immediately when turned off.'}
+              </li>
+              <li>
+                •{' '}
+                {locale === 'vi'
+                  ? 'Bạn có toàn quyền tắt chia sẻ bất kỳ lúc nào mà không cần sự đồng ý của đối phương.'
+                  : 'You can turn off sharing anytime unilaterally without partner approval.'}
+              </li>
+            </ul>
+            <div className="flex gap-2 pt-2">
+              <Button variant="soft" className="flex-1" onClick={() => setPendingConsentMode(null)}>
+                {t.common.cancel}
+              </Button>
+              <Button
+                variant="primary"
+                className="flex-1"
+                onClick={() => {
+                  setMySharingMode(pendingConsentMode, true);
+                  setPendingConsentMode(null);
+                }}
+              >
+                {locale === 'vi' ? 'Tôi đồng ý bật' : 'I Agree & Enable'}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

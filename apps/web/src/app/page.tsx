@@ -24,6 +24,7 @@ import {
   formatDistance,
   getTodayIsoInTimezone,
   getUpcomingAutoMilestones,
+  haversineMeters,
   type MoodOption,
 } from '@bnus/core';
 import { Card } from '@/components/ui/Card';
@@ -32,6 +33,7 @@ import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { useMemories } from '@/providers/MemoriesProvider';
+import { useMapData } from '@/providers/MapProvider';
 
 const SAMPLE_SPOTS = [
   { id: 1, name: "Pizza 4P's Phú Mỹ Hưng", district: 'Quận 7', dist: 210, tried: true },
@@ -53,7 +55,12 @@ export default function TogetherPage() {
   const { startDate, milestones, myMood, myMoodUpdatedLabel, partnerMood, partnerMoodUpdatedLabel, setMyMood } =
     useCoupleData();
   const { memories } = useMemories();
+  const { myPrecision, partnerIsStale, places, referenceCoords } = useMapData();
   const sharedMemories = memories.filter((m) => m.visibility === 'shared');
+  const nearbyPlaces = places
+    .map((p) => ({ ...p, dist: haversineMeters(referenceCoords, p.coords) }))
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, 3);
 
   const todayIso = getTodayIsoInTimezone('Asia/Ho_Chi_Minh');
   const breakdown = calculateRelationshipBreakdown(startDate, todayIso);
@@ -254,7 +261,7 @@ export default function TogetherPage() {
           <Link href="/map">
             <Card className="h-full space-y-1 transition-colors hover:border-[#08C9E8]">
               <p className="text-xs font-semibold text-[var(--text-muted)]">{t.daysExtra.statsPlaces}</p>
-              <p className="text-2xl font-extrabold text-[#075BEE] dark:text-[#08C9E8]">6</p>
+              <p className="text-2xl font-extrabold text-[#075BEE] dark:text-[#08C9E8]">{places.length}</p>
             </Card>
           </Link>
           <Link href="/memories">
@@ -296,11 +303,19 @@ export default function TogetherPage() {
           <div className="space-y-2.5">
             <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-subtle)] px-4 py-3">
               <span className="text-sm font-semibold">Quang Trí (Bryan)</span>
-              <Badge tone="neutral">{t.together.locationOff}</Badge>
+              <Badge tone={myPrecision === 'off' ? 'neutral' : 'cyan'}>
+                {myPrecision === 'off'
+                  ? t.together.locationOff
+                  : myPrecision === 'approximate'
+                    ? t.map.modeApprox
+                    : t.map.modeExact}
+              </Badge>
             </div>
             <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-subtle)] px-4 py-3">
               <span className="text-sm font-semibold">Minh Thư (Krystal)</span>
-              <Badge tone="cyan">{t.together.locationLive}</Badge>
+              <Badge tone={partnerIsStale ? 'amber' : 'cyan'}>
+                {partnerIsStale ? t.together.locationStale : t.together.locationLive}
+              </Badge>
             </div>
           </div>
 
@@ -335,7 +350,7 @@ export default function TogetherPage() {
           </div>
 
           <div className="space-y-2.5">
-            {SAMPLE_SPOTS.map((spot) => (
+            {nearbyPlaces.map((spot) => (
               <Link
                 key={spot.id}
                 href="/map"
@@ -347,8 +362,8 @@ export default function TogetherPage() {
                     {spot.district} · {formatDistance(spot.dist)}
                   </p>
                 </div>
-                <Badge tone={spot.tried ? 'emerald' : 'amber'}>
-                  {spot.tried ? t.map.statusTried : t.map.statusWant}
+                <Badge tone={spot.status === 'tried' ? 'emerald' : 'amber'}>
+                  {spot.status === 'tried' ? t.map.statusTried : t.map.statusWant}
                 </Badge>
               </Link>
             ))}

@@ -8,4 +8,11 @@ export {
   getUpcomingAutoMilestones,
 } from './date';
 export type { RelationshipBreakdown, AutoMilestone } from './date';
-export { haversineMeters, formatDistance } from './geo';
+export {
+  haversineMeters,
+  formatDistance,
+  obfuscateCoordinates,
+  isLocationStale,
+  parseGoogleMapsCoords,
+  buildGoogleMapsDirectionsUrl,
+} from './geo';

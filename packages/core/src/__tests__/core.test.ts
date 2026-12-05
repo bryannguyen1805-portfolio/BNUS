@@ -8,6 +8,10 @@ import {
   isValidStartDate,
   haversineMeters,
   formatDistance,
+  obfuscateCoordinates,
+  isLocationStale,
+  parseGoogleMapsCoords,
+  buildGoogleMapsDirectionsUrl,
 } from '../index';
 
 describe('@bnus/core date & geo utilities', () => {
@@ -62,5 +66,33 @@ describe('@bnus/core date & geo utilities', () => {
   it('formats distance cleanly in m or km', () => {
     expect(formatDistance(420)).toBe('420m');
     expect(formatDistance(1450)).toBe('1.5 km');
+  });
+
+  it('obfuscates approximate coordinates within ~250m-750m for 3A privacy', () => {
+    const origin = { lat: 10.7295, lng: 106.7195 };
+    const approx = obfuscateCoordinates(origin, 500);
+    const offset = haversineMeters(origin, approx);
+    expect(offset).toBeGreaterThanOrEqual(200);
+    expect(offset).toBeLessThanOrEqual(800);
+  });
+
+  it('distinguishes live vs stale (>30m) location timestamps accurately', () => {
+    const now = Date.parse('2026-12-05T10:00:00Z');
+    expect(isLocationStale('2026-12-05T09:45:00Z', now, 30)).toBe(false);
+    expect(isLocationStale('2026-12-05T09:20:00Z', now, 30)).toBe(true);
+  });
+
+  it('parses Google Maps coordinates and builds universal directions deeplink', () => {
+    expect(parseGoogleMapsCoords('https://www.google.com/maps/place/Pizza/@10.7289,106.7186,17z')).toEqual({
+      lat: 10.7289,
+      lng: 106.7186,
+    });
+    expect(parseGoogleMapsCoords('https://maps.google.com/?q=10.7541,106.6634')).toEqual({
+      lat: 10.7541,
+      lng: 106.6634,
+    });
+    expect(buildGoogleMapsDirectionsUrl({ lat: 10.7289, lng: 106.7186 })).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=10.7289,106.7186'
+    );
   });
 });

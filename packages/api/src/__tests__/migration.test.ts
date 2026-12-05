@@ -64,3 +64,18 @@ describe('Phase 05 SQL migration security invariants', () => {
     expect(sql05).toMatch(/preserve_original boolean not null default true/i);
   });
 });
+
+const sql06Path = path.resolve(__dirname, '../../../../supabase/migrations/0004_phase06_map_location_places.sql');
+const sql06 = fs.readFileSync(sql06Path, 'utf8');
+
+describe('Phase 06 SQL migration security invariants', () => {
+  it('enables RLS on location_shares and saved_places and enforces off=null coords', () => {
+    expect(sql06).toMatch(/alter table public\.location_shares enable row level security/i);
+    expect(sql06).toMatch(/alter table public\.saved_places enable row level security/i);
+    expect(sql06).toMatch(/precision_mode = 'off' and lat is null and lng is null/i);
+  });
+
+  it('wipes location_shares immediately inside leave_couple_space (Policy 9A + 5A)', () => {
+    expect(sql06).toMatch(/delete from public\.location_shares/i);
+  });
+});
