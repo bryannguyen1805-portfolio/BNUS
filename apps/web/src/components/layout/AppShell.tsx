@@ -23,15 +23,27 @@ import { BrandLogo } from '@/components/brand/BrandLogo';
 import { Badge } from '@/components/ui/Badge';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useI18n } from '@/providers/LocaleProvider';
+import { useAuth } from '@/providers/AuthProvider';
+import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { useNotifications } from '@/providers/NotificationsProvider';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { resolvedTheme, toggleTheme } = useTheme();
   const { locale, t, toggleLocale } = useI18n();
+  const { user, partner, coupleSpace } = useAuth();
+  const { startDate } = useCoupleData();
   const { items, unreadCount, hideLockscreenDetails, markAllRead } = useNotifications();
   const [notifOpen, setNotifOpen] = useState(false);
-  const daysTogether = calculateDaysTogether('2022-08-02', '2026-12-05');
+
+  const isPaired = Boolean(user && coupleSpace?.status === 'active' && partner);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const daysTogether = isPaired && startDate ? calculateDaysTogether(startDate, todayIso) : 0;
+  const formattedStartDate = startDate
+    ? locale === 'vi'
+      ? startDate.split('-').reverse().join('/')
+      : startDate
+    : '';
 
   const navItems = [
     { href: '/', label: t.nav.together, icon: Heart },
@@ -73,21 +85,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          {/* Desktop Mini Couple Card */}
+          {/* Desktop Mini Couple Card (Synced with real account & Couple Space) */}
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[var(--text-primary)]">Bryan &amp; Krystal</span>
-              <Badge tone="cyan">{daysTogether.toLocaleString()}d</Badge>
-            </div>
-            <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-              {t.together.since} {locale === 'vi' ? '02/08/2022' : 'Aug 02, 2022'}
-            </p>
+            {isPaired ? (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-bold text-[var(--text-primary)]">
+                    {user!.displayName} &amp; {partner!.displayName}
+                  </span>
+                  <Badge tone="cyan">{daysTogether.toLocaleString()}d</Badge>
+                </div>
+                <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+                  {t.together.since} {formattedStartDate}
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-bold text-[var(--text-primary)]">
+                    {user ? user.displayName : 'bnus.'}
+                  </span>
+                  <Badge tone="neutral">
+                    {locale === 'vi' ? 'Chưa ghép đôi' : 'Not paired'}
+                  </Badge>
+                </div>
+                <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+                  {user
+                    ? locale === 'vi'
+                      ? 'Kết nối với người yêu để bắt đầu đếm ngày.'
+                      : 'Pair with your partner to start counting days.'
+                    : locale === 'vi'
+                      ? 'Đăng nhập để mở không gian riêng.'
+                      : 'Sign in to open your private space.'}
+                </p>
+              </>
+            )}
             <Link
-              href="/onboarding"
+              href={user ? '/pair' : '/auth/login'}
               className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#075BEE] hover:underline dark:text-[#08C9E8]"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Onboarding &amp; Pairing</span>
+              <span>
+                {user
+                  ? isPaired
+                    ? locale === 'vi'
+                      ? 'Quản lý Couple Space'
+                      : 'Manage Couple Space'
+                    : locale === 'vi'
+                      ? 'Kết nối Couple Space'
+                      : 'Connect Couple Space'
+                  : locale === 'vi'
+                    ? 'Đăng nhập / Đăng ký'
+                    : 'Sign in / Register'}
+              </span>
             </Link>
           </div>
         </div>
@@ -214,22 +264,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="max-h-64 space-y-2 overflow-y-auto">
-              {items.map((it) => (
-                <div
-                  key={it.id}
-                  className={`rounded-2xl border p-3 ${
-                    it.read
-                      ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
-                      : 'border-[#08C9E8]/35 bg-[#08C9E8]/8'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-[var(--text-primary)]">{it.title}</p>
-                    <span className="text-[10px] text-[var(--text-muted)]">{it.createdAtLabel}</span>
-                  </div>
-                  <p className="mt-1 text-xs text-[var(--text-secondary)]">{it.body}</p>
+              {items.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-5 text-center">
+                  <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                    {locale === 'vi' ? 'Chưa có thông báo mới' : 'No notifications yet'}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                    {locale === 'vi'
+                      ? 'Khi có lời mời ghép đôi, kỷ niệm mới hoặc nhắc ngày đặc biệt, thông báo sẽ hiện tại đây.'
+                      : 'Pairing invites, new memories, and anniversary reminders will appear here.'}
+                  </p>
                 </div>
-              ))}
+              ) : (
+                items.map((it) => (
+                  <div
+                    key={it.id}
+                    className={`rounded-2xl border p-3 ${
+                      it.read
+                        ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+                        : 'border-[#08C9E8]/35 bg-[#08C9E8]/8'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-[var(--text-primary)]">{it.title}</p>
+                      <span className="text-[10px] text-[var(--text-muted)]">{it.createdAtLabel}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--text-secondary)]">{it.body}</p>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}

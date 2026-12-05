@@ -3,6 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { LocaleProvider } from '@/providers/LocaleProvider';
+import { AuthProvider } from '@/providers/AuthProvider';
+import { CoupleDataProvider } from '@/providers/CoupleDataProvider';
 import { NotificationsProvider } from '@/providers/NotificationsProvider';
 import { AppShell } from '../AppShell';
 
@@ -16,11 +18,15 @@ describe('AppShell responsive bilingual navigation', () => {
     render(
       <ThemeProvider>
         <LocaleProvider>
-          <NotificationsProvider>
-            <AppShell>
-              <div>Main Content</div>
-            </AppShell>
-          </NotificationsProvider>
+          <AuthProvider>
+            <CoupleDataProvider>
+              <NotificationsProvider>
+                <AppShell>
+                  <div>Main Content</div>
+                </AppShell>
+              </NotificationsProvider>
+            </CoupleDataProvider>
+          </AuthProvider>
         </LocaleProvider>
       </ThemeProvider>
     );
