@@ -16,3 +16,11 @@ export {
   parseGoogleMapsCoords,
   buildGoogleMapsDirectionsUrl,
 } from './geo';
+export { formatNotificationPayload, getDueAnniversaryReminders } from './notifications';
+export type {
+  NotificationKind,
+  NotificationInput,
+  FormattedNotification,
+  ReminderCandidate,
+  DueAnniversaryReminder,
+} from './notifications';

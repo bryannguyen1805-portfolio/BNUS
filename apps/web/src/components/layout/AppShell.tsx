@@ -1,29 +1,36 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  Bell,
   CalendarHeart,
+  CheckCheck,
   Globe,
   Heart,
   Images,
+  Lock,
   MapPin,
   Moon,
   Settings,
   Sparkles,
   Sun,
+  X,
 } from 'lucide-react';
-import { calculateDaysTogether } from '@bnus/core';
+import { calculateDaysTogether, formatNotificationPayload } from '@bnus/core';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { Badge } from '@/components/ui/Badge';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useI18n } from '@/providers/LocaleProvider';
+import { useNotifications } from '@/providers/NotificationsProvider';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { resolvedTheme, toggleTheme } = useTheme();
   const { locale, t, toggleLocale } = useI18n();
+  const { items, unreadCount, hideLockscreenDetails, markAllRead } = useNotifications();
+  const [notifOpen, setNotifOpen] = useState(false);
   const daysTogether = calculateDaysTogether('2022-08-02', '2026-12-05');
 
   const navItems = [
@@ -141,11 +148,91 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               {resolvedTheme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
             </button>
+            <button
+              type="button"
+              onClick={() => setNotifOpen((v) => !v)}
+              aria-label="Notifications"
+              className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] transition-colors hover:border-[var(--bn-cyan)]"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#FF7FA3]" />
+              )}
+            </button>
             <div className="hidden items-center gap-2 lg:flex">
               <Badge tone="rose">{t.brand.slogan}</Badge>
             </div>
           </div>
         </header>
+
+        {/* Notification Center Drawer (Policy 8A+ Lock-screen Safe Preview) */}
+        {notifOpen && (
+          <div className="fixed top-16 right-4 z-50 w-[340px] max-w-[calc(100vw-2rem)] rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-float)]">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Bell className="h-4 w-4 text-[#075BEE] dark:text-[#08C9E8]" />
+                <span className="text-sm font-bold text-[var(--text-primary)]">
+                  {locale === 'vi' ? 'Thông báo' : 'Notifications'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={markAllRead}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#075BEE] hover:bg-[var(--bg-subtle)] dark:text-[#08C9E8]"
+                >
+                  <CheckCheck className="h-3.5 w-3.5" />
+                  {locale === 'vi' ? 'Đã đọc' : 'Read all'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen(false)}
+                  className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="mb-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--text-secondary)]">
+                <Lock className="h-3 w-3 text-[#08C9E8]" />
+                <span>{locale === 'vi' ? 'Xem trước màn hình khóa:' : 'Lock-screen preview:'}</span>
+              </div>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                {
+                  formatNotificationPayload(
+                    {
+                      kind: 'memory_shared',
+                      title: 'Minh Thư',
+                      body: 'Hoàng hôn Cầu Đất (Đà Lạt)',
+                    },
+                    { hideLockscreenDetails, locale }
+                  ).body
+                }
+              </p>
+            </div>
+
+            <div className="max-h-64 space-y-2 overflow-y-auto">
+              {items.map((it) => (
+                <div
+                  key={it.id}
+                  className={`rounded-2xl border p-3 ${
+                    it.read
+                      ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+                      : 'border-[#08C9E8]/35 bg-[#08C9E8]/8'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[var(--text-primary)]">{it.title}</p>
+                    <span className="text-[10px] text-[var(--text-muted)]">{it.createdAtLabel}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">{it.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Main Scrollable Content */}
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-24 lg:px-8 lg:py-7">

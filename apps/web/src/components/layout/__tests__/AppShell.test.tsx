@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { LocaleProvider } from '@/providers/LocaleProvider';
+import { NotificationsProvider } from '@/providers/NotificationsProvider';
 import { AppShell } from '../AppShell';
 
 vi.mock('next/navigation', () => ({
@@ -15,9 +16,11 @@ describe('AppShell responsive bilingual navigation', () => {
     render(
       <ThemeProvider>
         <LocaleProvider>
-          <AppShell>
-            <div>Main Content</div>
-          </AppShell>
+          <NotificationsProvider>
+            <AppShell>
+              <div>Main Content</div>
+            </AppShell>
+          </NotificationsProvider>
         </LocaleProvider>
       </ThemeProvider>
     );

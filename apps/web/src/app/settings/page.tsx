@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/Switch';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
+import { useNotifications } from '@/providers/NotificationsProvider';
 
 export default function SettingsPage() {
   const { resolvedTheme, toggleTheme } = useTheme();
@@ -31,9 +32,16 @@ export default function SettingsPage() {
   const [username, setUsername] = useState(user?.username ?? 'bryan.tri');
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'leave' | 'delete' | null>(null);
-  const [pushOn, setPushOn] = useState(true);
-  const [emailOn, setEmailOn] = useState(true);
-  const [lockHide, setLockHide] = useState(true);
+  const {
+    webPushEnabled,
+    emailAnniversaryEnabled,
+    hideLockscreenDetails,
+    setWebPushEnabled,
+    setEmailAnniversaryEnabled,
+    setHideLockscreenDetails,
+    sendTestNotification,
+  } = useNotifications();
+  const [testNotifPreview, setTestNotifPreview] = useState<string | null>(null);
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -203,15 +211,38 @@ export default function SettingsPage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
               <span className="text-sm font-medium text-[var(--text-secondary)]">{t.settings.pushLabel}</span>
-              <Switch checked={pushOn} onChange={setPushOn} ariaLabel={t.settings.pushLabel} />
+              <Switch checked={webPushEnabled} onChange={setWebPushEnabled} ariaLabel={t.settings.pushLabel} />
             </div>
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
               <span className="text-sm font-medium text-[var(--text-secondary)]">{t.settings.emailAnnivLabel}</span>
-              <Switch checked={emailOn} onChange={setEmailOn} ariaLabel={t.settings.emailAnnivLabel} />
+              <Switch
+                checked={emailAnniversaryEnabled}
+                onChange={setEmailAnniversaryEnabled}
+                ariaLabel={t.settings.emailAnnivLabel}
+              />
             </div>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
               <span className="text-sm font-medium text-[var(--text-secondary)]">{t.settings.lockscreenLabel}</span>
-              <Switch checked={lockHide} onChange={setLockHide} ariaLabel={t.settings.lockscreenLabel} />
+              <Switch
+                checked={hideLockscreenDetails}
+                onChange={setHideLockscreenDetails}
+                ariaLabel={t.settings.lockscreenLabel}
+              />
+            </div>
+            <div className="space-y-2">
+              <Button
+                variant="soft"
+                size="sm"
+                onClick={() => setTestNotifPreview(sendTestNotification(locale))}
+              >
+                <Bell className="h-3.5 w-3.5" />
+                {locale === 'vi' ? 'Gửi thông báo thử nghiệm' : 'Send Test Notification'}
+              </Button>
+              {testNotifPreview && (
+                <p className="rounded-xl bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+                  {testNotifPreview}
+                </p>
+              )}
             </div>
           </div>
         </Card>

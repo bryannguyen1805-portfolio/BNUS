@@ -79,3 +79,14 @@ describe('Phase 06 SQL migration security invariants', () => {
     expect(sql06).toMatch(/delete from public\.location_shares/i);
   });
 });
+
+const sql07Path = path.resolve(__dirname, '../../../../supabase/migrations/0005_phase07_notifications_prefs.sql');
+const sql07 = fs.readFileSync(sql07Path, 'utf8');
+
+describe('Phase 07 SQL migration security invariants', () => {
+  it('enables RLS on notification_preferences and notifications with lock-screen privacy default true', () => {
+    expect(sql07).toMatch(/alter table public\.notification_preferences enable row level security/i);
+    expect(sql07).toMatch(/alter table public\.notifications enable row level security/i);
+    expect(sql07).toMatch(/hide_lockscreen_details boolean not null default true/i);
+  });
+});
