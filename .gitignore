@@ -7,3 +7,7 @@ build/
 .expo/
 ios/Pods/
 android/.gradle/
+
+.next/
+*.tsbuildinfo
+.superpowers/
