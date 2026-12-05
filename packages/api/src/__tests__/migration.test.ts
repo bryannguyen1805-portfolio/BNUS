@@ -47,3 +47,20 @@ describe('Phase 04 SQL migration security invariants', () => {
     expect(sql04).toMatch(/Cannot self-approve/i);
   });
 });
+
+const sql05Path = path.resolve(__dirname, '../../../../supabase/migrations/0003_phase05_memories_drive.sql');
+const sql05 = fs.readFileSync(sql05Path, 'utf8');
+
+describe('Phase 05 SQL migration security invariants', () => {
+  it('enables RLS on space_storage_configs, memories, and memory_media', () => {
+    expect(sql05).toMatch(/alter table public\.space_storage_configs enable row level security/i);
+    expect(sql05).toMatch(/alter table public\.memories enable row level security/i);
+    expect(sql05).toMatch(/alter table public\.memory_media enable row level security/i);
+  });
+
+  it('enforces private memory isolation and author-only delete with original quality support', () => {
+    expect(sql05).toMatch(/visibility = 'private'[\s\S]*?author_id = auth\.uid\(\)/i);
+    expect(sql05).toMatch(/create policy "memories_delete_author_only"[\s\S]*?using \(author_id = auth\.uid\(\)\)/i);
+    expect(sql05).toMatch(/preserve_original boolean not null default true/i);
+  });
+});

@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/providers/ThemeProvider';
 import { LocaleProvider } from '@/providers/LocaleProvider';
 import { AuthProvider } from '@/providers/AuthProvider';
 import { CoupleDataProvider } from '@/providers/CoupleDataProvider';
+import { MemoriesProvider } from '@/providers/MemoriesProvider';
 import { AppShell } from '@/components/layout/AppShell';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -68,7 +69,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <LocaleProvider>
             <AuthProvider>
               <CoupleDataProvider>
-                <AppShell>{children}</AppShell>
+                <MemoriesProvider>
+                  <AppShell>{children}</AppShell>
+                </MemoriesProvider>
               </CoupleDataProvider>
             </AuthProvider>
           </LocaleProvider>

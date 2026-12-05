@@ -8,7 +8,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@bnus/api', '@bnus/core', '@bnus/design-tokens', '@bnus/i18n'],
+  transpilePackages: ['@bnus/api', '@bnus/core', '@bnus/design-tokens', '@bnus/i18n', '@bnus/storage-adapter'],
   images: {
     unoptimized: true,
   },

@@ -1,0 +1,55 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ThemeProvider } from '@/providers/ThemeProvider';
+import { LocaleProvider } from '@/providers/LocaleProvider';
+import { MemoriesProvider } from '@/providers/MemoriesProvider';
+import MemoriesPage from '../page';
+
+function wrap(ui: React.ReactNode) {
+  return (
+    <ThemeProvider>
+      <LocaleProvider>
+        <MemoriesProvider>{ui}</MemoriesProvider>
+      </LocaleProvider>
+    </ThemeProvider>
+  );
+}
+
+describe('MemoriesPage (Author Filter, Vertical Timeline, Original Quality & Retry)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('filters memories by partner (Krystal) and private visibility', () => {
+    render(wrap(<MemoriesPage />));
+    expect(screen.getByText('Chuyến đi Đà Lạt cuối thu')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /của thư/i }));
+    expect(screen.queryByText('Chuyến đi Đà Lạt cuối thu')).not.toBeInTheDocument();
+    expect(screen.getByText('Date tối Quận 7 — Hồ Bán Nguyệt')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /riêng tư/i }));
+    expect(screen.getByText('Ghi chú quà bất ngờ kỷ niệm 5 năm')).toBeInTheDocument();
+  });
+
+  it('preserves title and caption on upload error and succeeds on Retry', async () => {
+    render(wrap(<MemoriesPage />));
+    fireEvent.click(screen.getByRole('button', { name: /đăng kỷ niệm mới/i }));
+
+    fireEvent.change(screen.getByLabelText('Memory title'), { target: { value: 'Cà phê sáng cuối tuần' } });
+    fireEvent.change(screen.getByLabelText('Memory caption'), { target: { value: 'Giữ nguyên caption khi lỗi mạng' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /lưu lên byo google drive/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('Memory caption')).toHaveValue('Giữ nguyên caption khi lỗi mạng');
+
+    fireEvent.click(screen.getByRole('button', { name: /thử tải lên lại/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Cà phê sáng cuối tuần')).toBeInTheDocument();
+    });
+  });
+});

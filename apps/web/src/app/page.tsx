@@ -31,6 +31,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
+import { useMemories } from '@/providers/MemoriesProvider';
 
 const SAMPLE_SPOTS = [
   { id: 1, name: "Pizza 4P's Phú Mỹ Hưng", district: 'Quận 7', dist: 210, tried: true },
@@ -48,9 +49,11 @@ const MOOD_ITEMS: { id: MoodOption; icon: React.ComponentType<{ className?: stri
 ];
 
 export default function TogetherPage() {
-  const { locale, t, formatDate } = useI18n();
+  const { t, formatDate } = useI18n();
   const { startDate, milestones, myMood, myMoodUpdatedLabel, partnerMood, partnerMoodUpdatedLabel, setMyMood } =
     useCoupleData();
+  const { memories } = useMemories();
+  const sharedMemories = memories.filter((m) => m.visibility === 'shared');
 
   const todayIso = getTodayIsoInTimezone('Asia/Ho_Chi_Minh');
   const breakdown = calculateRelationshipBreakdown(startDate, todayIso);
@@ -212,45 +215,31 @@ export default function TogetherPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
-              <div
-                className="flex h-36 items-end p-4 text-white"
-                style={{ background: 'linear-gradient(135deg, #08C9E8 0%, #075BEE 58%, #FF7FA3 100%)' }}
+            {sharedMemories.slice(0, 2).map((item) => (
+              <Link
+                key={item.id}
+                href="/memories"
+                className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] transition-colors hover:border-[#08C9E8]"
               >
-                <div>
-                  <p className="text-sm font-bold">
-                    {locale === 'vi' ? 'Chuyến đi Đà Lạt cuối thu' : 'Late Autumn Trip to Da Lat'}
-                  </p>
-                  <p className="text-xs opacity-90">{formatDate('2026-12-02')} · WebP 420 KB</p>
+                <div
+                  className="flex h-36 items-end bg-cover bg-center p-4 text-white"
+                  style={{
+                    backgroundImage: item.previewUrl ? `url(${item.previewUrl})` : item.fallbackGradient,
+                  }}
+                >
+                  <div>
+                    <p className="text-sm font-bold">{item.title}</p>
+                    <p className="text-xs opacity-90">
+                      {formatDate(item.takenAt)} · {item.totalSizeLabel}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center justify-between px-4 py-3 text-xs text-[var(--text-secondary)]">
-                <span className="truncate">
-                  {locale === 'vi' ? 'Cacao nóng 6h sáng ngắm sương mù' : '6 AM hot cocoa in the mist'}
-                </span>
-                <Cloud className="h-4 w-4 shrink-0 text-emerald-500" />
-              </div>
-            </div>
-
-            <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
-              <div
-                className="flex h-36 items-end p-4 text-white"
-                style={{ background: 'linear-gradient(135deg, #152C49 0%, #075BEE 55%, #08C9E8 100%)' }}
-              >
-                <div>
-                  <p className="text-sm font-bold">
-                    {locale === 'vi' ? 'Date tối Quận 7 — Hồ Bán Nguyệt' : 'District 7 Night Date — Crescent Lake'}
-                  </p>
-                  <p className="text-xs opacity-90">{formatDate('2026-11-24')} · WebP 385 KB</p>
+                <div className="flex items-center justify-between px-4 py-3 text-xs text-[var(--text-secondary)]">
+                  <span className="truncate">{item.caption}</span>
+                  <Cloud className="h-4 w-4 shrink-0 text-emerald-500" />
                 </div>
-              </div>
-              <div className="flex items-center justify-between px-4 py-3 text-xs text-[var(--text-secondary)]">
-                <span className="truncate">
-                  {locale === 'vi' ? "Đi dạo gió mát rồi ghé Pizza 4P's" : "Evening breeze & Pizza 4P's"}
-                </span>
-                <Cloud className="h-4 w-4 shrink-0 text-emerald-500" />
-              </div>
-            </div>
+              </Link>
+            ))}
           </div>
         </Card>
       </div>
@@ -268,7 +257,7 @@ export default function TogetherPage() {
           <Link href="/memories">
             <Card className="h-full space-y-1 transition-colors hover:border-[#FF7FA3]">
               <p className="text-xs font-semibold text-[var(--text-muted)]">{t.daysExtra.statsMemories}</p>
-              <p className="text-2xl font-extrabold text-[#FF7FA3]">24</p>
+              <p className="text-2xl font-extrabold text-[#FF7FA3]">{sharedMemories.length}</p>
             </Card>
           </Link>
           <Link href="/days">
