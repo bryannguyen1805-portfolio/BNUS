@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@bnus/api": "*",
     "@bnus/core": "*",
     "@bnus/design-tokens": "*",
     "@bnus/i18n": "*",
