@@ -19,6 +19,7 @@ export interface BnusMapCanvasProps {
   selectedPlaceId: string | null;
   pickMode: boolean;
   onSelectPlace: (id: string) => void;
+  onDismissPlace?: () => void;
   onPickCoords: (coords: Coordinates) => void;
   mapRefOut?: React.MutableRefObject<{ zoomIn: () => void; zoomOut: () => void; flyTo: (c: Coordinates) => void } | null>;
 }
@@ -37,6 +38,7 @@ export function BnusMapCanvas({
   selectedPlaceId,
   pickMode,
   onSelectPlace,
+  onDismissPlace,
   onPickCoords,
   mapRefOut,
 }: BnusMapCanvasProps) {
@@ -82,6 +84,8 @@ export function BnusMapCanvas({
             lat: Number(e.lngLat.lat.toFixed(5)),
             lng: Number(e.lngLat.lng.toFixed(5)),
           });
+        } else {
+          onDismissPlace?.();
         }
       });
 
@@ -199,18 +203,32 @@ export function BnusMapCanvas({
           );
         }
 
-        // Saved food place markers
+        // Compact food place markers (clean dot pins by default; expand name pill only when selected)
         places.forEach((p) => {
           const el = document.createElement('button');
           el.type = 'button';
+          el.title = p.name;
+          el.setAttribute('aria-label', p.name);
           const isSelected = p.id === selectedPlaceId;
-          el.className = `cursor-pointer rounded-full border-2 px-2.5 py-1 text-[11px] font-bold shadow-md transition-transform ${
-            p.status === 'tried'
-              ? 'border-emerald-500 bg-white text-[#152C49]'
-              : 'border-amber-500 bg-white text-[#152C49]'
-          } ${isSelected ? 'scale-110 ring-4 ring-[#08C9E8]/40' : ''}`;
-          el.textContent = p.name;
-          el.onclick = () => onSelectPlace(p.id);
+          if (isSelected) {
+            el.className = `cursor-pointer rounded-full border-2 px-2.5 py-1 text-[11px] font-bold shadow-md transition-transform scale-105 ring-4 ring-[#08C9E8]/35 ${
+              p.status === 'tried'
+                ? 'border-emerald-500 bg-white text-[#152C49]'
+                : 'border-amber-500 bg-white text-[#152C49]'
+            }`;
+            el.textContent = p.name;
+          } else {
+            el.className = `flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 border-white shadow-md transition-transform hover:scale-125 ${
+              p.status === 'tried' ? 'bg-emerald-500' : 'bg-amber-500'
+            }`;
+            const innerDot = document.createElement('span');
+            innerDot.className = 'h-2 w-2 rounded-full bg-white';
+            el.appendChild(innerDot);
+          }
+          el.onclick = (ev) => {
+            ev.stopPropagation();
+            onSelectPlace(p.id);
+          };
           markers.push(new maplibregl.Marker({ element: el }).setLngLat([p.coords.lng, p.coords.lat]).addTo(map));
         });
       });
@@ -238,6 +256,7 @@ export function BnusMapCanvas({
     places,
     selectedPlaceId,
     onSelectPlace,
+    onDismissPlace,
     onPickCoords,
     mapRefOut,
   ]);

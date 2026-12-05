@@ -71,7 +71,7 @@ export default function MapPage() {
 
   const [pendingConsentMode, setPendingConsentMode] = useState<LocationPrecision | null>(null);
   const [foodFilter, setFoodFilter] = useState<'all' | PlaceStatus>('all');
-  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(places[0]?.id ?? null);
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [fullMap, setFullMap] = useState(false);
 
   // Add new food pin form
@@ -93,8 +93,10 @@ export default function MapPage() {
       .sort((a, b) => a.dist - b.dist);
   }, [places, referenceCoords, foodFilter]);
 
-  const selectedPlace = sortedPlaces.find((p) => p.id === selectedPlaceId) ?? sortedPlaces[0] ?? null;
-  const daysTogether = calculateDaysTogether(startDate, '2026-12-05');
+  const selectedPlace = selectedPlaceId
+    ? sortedPlaces.find((p) => p.id === selectedPlaceId) ?? null
+    : null;
+  const daysTogether = calculateDaysTogether(startDate, new Date().toISOString().slice(0, 10));
 
   function handleModeClick(mode: LocationPrecision) {
     if (mode === 'off') {
@@ -439,7 +441,8 @@ export default function MapPage() {
             places={sortedPlaces}
             selectedPlaceId={selectedPlace?.id ?? null}
             pickMode={showPinForm}
-            onSelectPlace={(id) => setSelectedPlaceId(id)}
+            onSelectPlace={(id) => setSelectedPlaceId((prev) => (prev === id ? null : id))}
+            onDismissPlace={() => setSelectedPlaceId(null)}
             onPickCoords={(coords) => {
               setPinCoords(coords);
               setLinkStatus(`Map pin: ${coords.lat}, ${coords.lng}`);
@@ -447,7 +450,7 @@ export default function MapPage() {
             mapRefOut={mapControllerRef}
           />
 
-          {/* Floating Selected Place Card */}
+          {/* Floating Selected Place Card (ONLY appears when user clicks a pin or place) */}
           {selectedPlace && (
             <div className="bnus-glass absolute right-4 bottom-4 left-4 z-10 max-w-sm rounded-2xl border border-[var(--border-subtle)] p-4 shadow-lg sm:left-auto">
               <div className="flex items-start justify-between gap-2">
@@ -457,9 +460,19 @@ export default function MapPage() {
                     {selectedPlace.district} · <strong>{formatDistance(selectedPlace.dist)}</strong>
                   </p>
                 </div>
-                <Badge tone={selectedPlace.status === 'tried' ? 'emerald' : 'amber'}>
-                  {selectedPlace.status === 'tried' ? t.map.statusTried : t.map.statusWant}
-                </Badge>
+                <div className="flex items-center gap-1.5">
+                  <Badge tone={selectedPlace.status === 'tried' ? 'emerald' : 'amber'}>
+                    {selectedPlace.status === 'tried' ? t.map.statusTried : t.map.statusWant}
+                  </Badge>
+                  <button
+                    type="button"
+                    aria-label="Close place preview"
+                    onClick={() => setSelectedPlaceId(null)}
+                    className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               {selectedPlace.note && (
                 <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">{selectedPlace.note}</p>
