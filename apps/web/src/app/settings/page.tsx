@@ -2,33 +2,99 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Bell, FileText, Globe, Moon, ShieldAlert, Sun, UserCheck } from 'lucide-react';
+import { Bell, FileText, Globe, LogOut, Moon, Save, ShieldAlert, Sun, UserCheck } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Switch';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useI18n } from '@/providers/LocaleProvider';
+import { useAuth } from '@/providers/AuthProvider';
 
 export default function SettingsPage() {
   const { resolvedTheme, toggleTheme } = useTheme();
   const { locale, t, toggleLocale } = useI18n();
+  const {
+    mode,
+    user,
+    partner,
+    coupleSpace,
+    deletionRequestedAt,
+    updateProfile,
+    logout,
+    leaveCoupleSpace,
+    requestAccountDeletion,
+    cancelAccountDeletion,
+  } = useAuth();
+
+  const [displayName, setDisplayName] = useState(user?.displayName ?? 'Quang Trí (Bryan)');
+  const [username, setUsername] = useState(user?.username ?? 'bryan.tri');
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'leave' | 'delete' | null>(null);
   const [pushOn, setPushOn] = useState(true);
   const [emailOn, setEmailOn] = useState(true);
   const [lockHide, setLockHide] = useState(true);
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await updateProfile({ displayName, username });
+    setProfileMsg(res.ok ? (locale === 'vi' ? 'Đã lưu hồ sơ!' : 'Profile saved!') : res.error ?? 'Error');
+  }
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
       <div className="space-y-5">
         <Card className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <UserCheck className="h-5 w-5 text-[#08C9E8]" />
               <h2 className="text-base font-bold text-[var(--text-primary)]">{t.settings.accountTitle}</h2>
             </div>
-            <Badge tone="emerald">1B Verified</Badge>
+            <Badge tone={mode === 'live' ? 'emerald' : 'amber'}>
+              {mode === 'live' ? t.auth.liveBadge : t.auth.sandboxBadge}
+            </Badge>
           </div>
           <p className="text-xs leading-relaxed text-[var(--text-muted)]">{t.settings.accountDesc}</p>
+
+          {user ? (
+            <form onSubmit={handleSaveProfile} className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="text-xs font-bold text-[var(--text-secondary)]">{t.auth.displayNameLabel}</label>
+                  <input
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-[var(--text-secondary)]">Username</label>
+                  <input
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
+              {profileMsg && <p className="text-xs font-semibold text-[#075BEE] dark:text-[#08C9E8]">{profileMsg}</p>}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button type="submit" variant="primary" size="sm">
+                  <Save className="h-3.5 w-3.5" />
+                  {locale === 'vi' ? 'Lưu hồ sơ' : 'Save Profile'}
+                </Button>
+                <Button type="button" variant="soft" size="sm" onClick={() => logout()}>
+                  <LogOut className="h-3.5 w-3.5" />
+                  {t.auth.logoutCta}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <Link href="/auth/login">
+              <Button variant="primary" size="sm">
+                {t.auth.loginCta}
+              </Button>
+            </Link>
+          )}
         </Card>
 
         <Card className="space-y-4">
@@ -56,18 +122,74 @@ export default function SettingsPage() {
         </Card>
 
         <Card className="space-y-4 border-rose-500/25">
-          <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
-            <ShieldAlert className="h-5 w-5" />
-            <h2 className="text-base font-bold">{t.settings.lifecycleTitle}</h2>
+          <div className="flex items-center justify-between gap-2 text-rose-600 dark:text-rose-400">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5" />
+              <h2 className="text-base font-bold">{t.settings.lifecycleTitle}</h2>
+            </div>
+            {coupleSpace?.status === 'archived' && <Badge tone="amber">Archived · 30d</Badge>}
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Button variant="danger" size="sm">
-              {t.settings.leaveSpace}
-            </Button>
-            <Button variant="danger" size="sm">
-              {t.settings.deleteAccount}
-            </Button>
-          </div>
+
+          {partner && coupleSpace?.status === 'active' && (
+            <p className="text-xs text-[var(--text-secondary)]">
+              {locale === 'vi' ? 'Đang kết nối với:' : 'Paired with:'}{' '}
+              <strong>
+                {partner.displayName} (@{partner.username})
+              </strong>
+            </p>
+          )}
+
+          {deletionRequestedAt ? (
+            <div className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">
+                {locale === 'vi'
+                  ? 'Tài khoản đang trong 14 ngày chờ xóa cứng (9A). Bạn có thể hủy yêu cầu bất kỳ lúc nào trong thời hạn này.'
+                  : 'Account is in the 14-day deletion recovery window (9A). You can cancel anytime before expiry.'}
+              </p>
+              <Button variant="primary" size="sm" onClick={() => cancelAccountDeletion()}>
+                {locale === 'vi' ? 'Hủy yêu cầu xóa tài khoản' : 'Cancel Account Deletion'}
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              <Button variant="danger" size="sm" onClick={() => setConfirmAction('leave')}>
+                {t.settings.leaveSpace}
+              </Button>
+              <Button variant="danger" size="sm" onClick={() => setConfirmAction('delete')}>
+                {t.settings.deleteAccount}
+              </Button>
+            </div>
+          )}
+
+          {confirmAction && (
+            <div className="space-y-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4">
+              <p className="text-xs leading-relaxed font-semibold text-[var(--text-primary)]">
+                {confirmAction === 'leave'
+                  ? locale === 'vi'
+                    ? 'Xác nhận rời Couple Space (9A): Chia sẻ vị trí sẽ ngắt ngay lập tức; Couple Space chuyển sang chế độ chỉ đọc 30 ngày để sao lưu; ảnh trên BYO Google Drive vẫn thuộc quyền sở hữu của chủ Drive.'
+                    : 'Confirm leaving Couple Space (9A): Location stops immediately; space archives read-only for 30 days; BYO Google Drive photos remain owned by the Drive holder.'
+                  : locale === 'vi'
+                    ? 'Xác nhận xóa tài khoản (9A): Tài khoản bị ẩn ngay và tự động rời Couple Space. Sau 14 ngày chờ khôi phục, toàn bộ dữ liệu cá nhân sẽ bị xóa cứng vĩnh viễn.'
+                    : 'Confirm account deletion (9A): Account is hidden immediately and leaves Couple Space. After 14 days, all personal data is permanently deleted.'}
+              </p>
+              <div className="flex gap-2">
+                <Button variant="soft" size="sm" onClick={() => setConfirmAction(null)}>
+                  {t.common.cancel}
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={async () => {
+                    if (confirmAction === 'leave') await leaveCoupleSpace();
+                    else await requestAccountDeletion();
+                    setConfirmAction(null);
+                  }}
+                >
+                  {t.common.confirm}
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       </div>
 

@@ -7,7 +7,7 @@ export interface PublicProfile {
   avatarUrl?: string;
 }
 
-export function maskPublicProfile(input: PublicProfile & Record<string, unknown>): PublicProfile {
+export function maskPublicProfile<T extends PublicProfile>(input: T): PublicProfile {
   return {
     id: input.id,
     username: input.username,
