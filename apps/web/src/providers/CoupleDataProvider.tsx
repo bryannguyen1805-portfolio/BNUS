@@ -84,6 +84,7 @@ interface CoupleDataContextValue extends CoupleDataState {
   proposeStartDate: (newDate: string) => { ok: boolean; error?: string };
   respondStartDateProposal: (decision: 'accepted' | 'declined' | 'cancelled') => void;
   addMilestone: (input: { title: string; date: string; recurring: boolean }) => void;
+  updateMilestone: (id: string, input: { title: string; date: string; recurring: boolean }) => void;
   deleteMilestone: (id: string) => void;
   setMyMood: (mood: MoodOption) => void;
   setMyAvatarUrl: (url: string | null) => void;
@@ -271,6 +272,32 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
     [mode, activeSpaceId, user]
   );
 
+  const updateMilestone = useCallback(
+    (id: string, input: { title: string; date: string; recurring: boolean }) => {
+      const cleanTitle = input.title.trim();
+      if (!cleanTitle || !input.date) return;
+      setData((prev) => ({
+        ...prev,
+        milestones: prev.milestones.map((m) =>
+          m.id === id ? { ...m, title: cleanTitle, date: input.date, recurring: input.recurring } : m
+        ),
+      }));
+      if (mode === 'live' && !id.startsWith('ms-')) {
+        const client = getBrowserSupabaseClient();
+        void client
+          ?.from('milestones')
+          .update({
+            title: cleanTitle,
+            milestone_date: input.date,
+            recurring: input.recurring,
+          })
+          .eq('id', id)
+          .then(() => {});
+      }
+    },
+    [mode]
+  );
+
   const deleteMilestone = useCallback(
     (id: string) => {
       setData((prev) => ({
@@ -329,6 +356,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         proposeStartDate,
         respondStartDateProposal,
         addMilestone,
+        updateMilestone,
         deleteMilestone,
         setMyMood,
         setMyAvatarUrl,

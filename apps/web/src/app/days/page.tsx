@@ -35,6 +35,7 @@ export default function DaysPage() {
     proposeStartDate,
     respondStartDateProposal,
     addMilestone,
+    updateMilestone,
     deleteMilestone,
   } = useCoupleData();
 
@@ -47,6 +48,11 @@ export default function DaysPage() {
   const [newTitle, setNewTitle] = useState('');
   const [newDate, setNewDate] = useState('2026-12-25');
   const [newRecurring, setNewRecurring] = useState(true);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editRecurring, setEditRecurring] = useState(true);
 
   const todayIso = getTodayIsoInTimezone('Asia/Ho_Chi_Minh');
   const breakdown = useMemo(
@@ -100,6 +106,20 @@ export default function DaysPage() {
     addMilestone({ title: newTitle, date: newDate, recurring: newRecurring });
     setNewTitle('');
     setShowAddMilestone(false);
+  }
+
+  function startEditMilestone(item: { id: string; title: string; date: string; recurring: boolean }) {
+    setEditingId(item.id);
+    setEditTitle(item.title);
+    setEditDate(item.date);
+    setEditRecurring(item.recurring);
+  }
+
+  function handleSaveEditMilestone(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingId || !editTitle.trim() || !editDate) return;
+    updateMilestone(editingId, { title: editTitle, date: editDate, recurring: editRecurring });
+    setEditingId(null);
   }
 
   return (
@@ -317,41 +337,92 @@ export default function DaysPage() {
               key={item.id}
               className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 transition-colors hover:border-[#08C9E8]/50"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="space-y-1">
-                  <p className="text-sm font-bold text-[var(--text-primary)]">{item.title}</p>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge tone={item.isAuto ? 'cyan' : 'neutral'}>
-                      {item.isAuto && <Sparkles className="h-3 w-3" />}
-                      {item.isAuto ? t.daysExtra.autoBadge : t.daysExtra.customBadge}
-                    </Badge>
-                    <span className="text-[11px] text-[var(--text-muted)]">
-                      {item.recurring ? t.daysExtra.recurringAnnual : t.daysExtra.oneTime}
-                    </span>
+              {editingId === item.id ? (
+                <form onSubmit={handleSaveEditMilestone} className="space-y-2.5">
+                  <input
+                    aria-label="Edit milestone title"
+                    required
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-semibold text-[var(--text-primary)]"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      aria-label="Edit milestone date"
+                      type="date"
+                      required
+                      value={editDate}
+                      onChange={(e) => setEditDate(e.target.value)}
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+                    />
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+                      <input
+                        type="checkbox"
+                        checked={editRecurring}
+                        onChange={(e) => setEditRecurring(e.target.checked)}
+                      />
+                      <span>{t.daysExtra.recurringAnnual}</span>
+                    </label>
                   </div>
-                </div>
-                <Badge tone="rose">{item.daysLeft}d</Badge>
-              </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button type="button" variant="soft" size="sm" onClick={() => setEditingId(null)}>
+                      {t.common.cancel}
+                    </Button>
+                    <Button type="submit" variant="primary" size="sm">
+                      <Check className="h-3.5 w-3.5" />
+                      {t.daysExtra.saveMilestone}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold text-[var(--text-primary)]">{item.title}</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone={item.isAuto ? 'cyan' : 'neutral'}>
+                          {item.isAuto && <Sparkles className="h-3 w-3" />}
+                          {item.isAuto ? t.daysExtra.autoBadge : t.daysExtra.customBadge}
+                        </Badge>
+                        <span className="text-[11px] text-[var(--text-muted)]">
+                          {item.recurring ? t.daysExtra.recurringAnnual : t.daysExtra.oneTime}
+                        </span>
+                      </div>
+                    </div>
+                    <Badge tone="rose">{item.daysLeft}d</Badge>
+                  </div>
 
-              <div className="flex items-center justify-between border-t border-[var(--border-subtle)]/70 pt-2.5 text-xs text-[var(--text-muted)]">
-                <span>{formatDate(item.date)}</span>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 text-[#075BEE] dark:text-[#08C9E8]">
-                    <BellRing className="h-3.5 w-3.5" />
-                    Push + Email
-                  </span>
-                  {!item.isAuto && (
-                    <button
-                      type="button"
-                      aria-label={`Delete ${item.title}`}
-                      onClick={() => deleteMilestone(item.id)}
-                      className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-500"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
+                  <div className="flex items-center justify-between border-t border-[var(--border-subtle)]/70 pt-2.5 text-xs text-[var(--text-muted)]">
+                    <span>{formatDate(item.date)}</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-[#075BEE] dark:text-[#08C9E8]">
+                        <BellRing className="h-3.5 w-3.5" />
+                        Push + Email
+                      </span>
+                      {!item.isAuto && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label={`Edit ${item.title}`}
+                            onClick={() => startEditMilestone(item)}
+                            className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] hover:bg-[#08C9E8]/15 hover:text-[#075BEE] dark:hover:text-[#08C9E8]"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${item.title}`}
+                            onClick={() => deleteMilestone(item.id)}
+                            className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-500"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           ))}
         </div>
