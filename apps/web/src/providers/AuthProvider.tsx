@@ -313,6 +313,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [mode, state]);
 
+  const notifyAuthAudit = useCallback(
+    async (
+      event: 'register' | 'login' | 'logout' | 'paired',
+      extra?: {
+        email?: string;
+        username?: string;
+        displayName?: string;
+        pairedStatus?: 'paired' | 'unpaired' | 'archived';
+        planTier?: string;
+      }
+    ) => {
+      if (typeof fetch !== 'function') return;
+      try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (mode === 'live') {
+          const client = getBrowserSupabaseClient();
+          const { data } = (await client?.auth.getSession()) ?? { data: { session: null } };
+          if (data.session?.access_token) {
+            headers.Authorization = `Bearer ${data.session.access_token}`;
+          }
+        }
+        void fetch('/api/audit/auth-sync', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            event,
+            email: extra?.email ?? state.user?.email,
+            username: extra?.username ?? state.user?.username,
+            displayName: extra?.displayName ?? state.user?.displayName,
+            pairedStatus:
+              extra?.pairedStatus ??
+              (state.coupleSpace?.status === 'active'
+                ? 'paired'
+                : state.coupleSpace?.status === 'archived'
+                  ? 'archived'
+                  : 'unpaired'),
+            planTier: extra?.planTier ?? state.user?.planTier ?? 'free',
+            mode,
+          }),
+        }).catch(() => {});
+      } catch {
+        // Non-blocking audit hook: never interrupt auth flow
+      }
+    },
+    [mode, state.user, state.coupleSpace]
+  );
+
   const login = useCallback(
     async (email: string, password: string) => {
       if (!email.includes('@')) return { ok: false, error: 'Invalid email' };
@@ -328,6 +375,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         if (error) return { ok: false, error: error.message };
         await hydrateLiveSession();
+        void notifyAuthAudit('login', { email: email.trim().toLowerCase() });
         return { ok: true };
       }
 
@@ -357,7 +405,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: true };
     },
-    [mode, hydrateLiveSession]
+    [mode, hydrateLiveSession, notifyAuthAudit]
   );
 
   const register = useCallback(
@@ -389,8 +437,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (error) return { ok: false, error: error.message };
         if (data.session) {
           await hydrateLiveSession();
+          void notifyAuthAudit('register', {
+            email: input.email.trim().toLowerCase(),
+            username: cleanUsername,
+            displayName: input.displayName.trim(),
+            pairedStatus: 'unpaired',
+          });
           return { ok: true, needsEmailVerification: false };
         }
+        void notifyAuthAudit('register', {
+          email: input.email.trim().toLowerCase(),
+          username: cleanUsername,
+          displayName: input.displayName.trim(),
+          pairedStatus: 'unpaired',
+        });
         return { ok: true, needsEmailVerification: true };
       }
 
@@ -412,18 +472,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: true, needsEmailVerification: true };
     },
-    [mode, hydrateLiveSession]
+    [mode, hydrateLiveSession, notifyAuthAudit]
   );
 
   const logout = useCallback(async () => {
     if (mode === 'live') {
+      await notifyAuthAudit('logout');
       const client = getBrowserSupabaseClient();
       await client?.auth.signOut();
       setState(EMPTY_AUTH_STATE);
       return;
     }
     setState((prev) => ({ ...prev, user: null }));
-  }, [mode]);
+  }, [mode, notifyAuthAudit]);
 
   const updateProfile = useCallback(
     async (input: { displayName: string; username: string }) => {
@@ -564,6 +625,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         if (error) return { ok: false, error: error.message };
         await hydrateLiveSession();
+        void notifyAuthAudit('paired', { pairedStatus: 'paired' });
         return { ok: true };
       }
 
@@ -586,7 +648,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }));
       return { ok: true };
     },
-    [mode, hydrateLiveSession]
+    [mode, hydrateLiveSession, notifyAuthAudit]
   );
 
   const leaveCoupleSpace = useCallback(async () => {
