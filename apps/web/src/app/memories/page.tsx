@@ -24,6 +24,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useMemories, type AlbumPhoto } from '@/providers/MemoriesProvider';
+import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
 
 type AuthorFilter = 'all' | 'me' | 'partner' | 'private';
 
@@ -321,6 +322,7 @@ export default function MemoriesPage() {
 
   // ==================== ALBUMS LIST VIEW ====================
   return (
+    <CoupleSpaceGate>
     <div className="space-y-5 lg:space-y-6">
       {/* BYO Google Drive Status Bar */}
       <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -655,5 +657,6 @@ export default function MemoriesPage() {
         </div>
       )}
     </div>
+    </CoupleSpaceGate>
   );
 }

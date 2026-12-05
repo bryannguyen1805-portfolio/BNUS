@@ -142,19 +142,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: true };
       }
 
-      setSandbox((prev) => ({
-        ...prev,
+      const cleanEmail = email.trim().toLowerCase();
+      if (cleanEmail === 'bryan@bnus.app') {
+        setSandbox(INITIAL_SANDBOX);
+        return { ok: true };
+      }
+
+      // Isolated account for any other email (starts clean & unpaired)
+      const localPart = cleanEmail.split('@')[0].replace(/[^a-z0-9._]/g, '').slice(0, 20) || 'user';
+      setSandbox({
         user: {
-          id: 'usr-bryan',
-          email: email.trim().toLowerCase(),
+          id: `usr-${localPart}`,
+          email: cleanEmail,
           emailVerified: true,
-          username: prev.user?.username ?? 'bryan.tri',
-          displayName: prev.user?.displayName ?? 'Quang Trí (Bryan)',
+          username: localPart.length >= 3 ? localPart : `${localPart}01`,
+          displayName: localPart,
           locale: 'vi',
           theme: 'light',
           planTier: 'free',
         },
-      }));
+        partner: null,
+        coupleSpace: null,
+        pendingInvitation: null,
+        deletionRequestedAt: null,
+      });
       return { ok: true };
     },
     [mode]

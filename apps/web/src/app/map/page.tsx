@@ -38,6 +38,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useMapData } from '@/providers/MapProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
+import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
 
 export default function MapPage() {
   const { resolvedTheme } = useTheme();
@@ -158,6 +159,7 @@ export default function MapPage() {
   }
 
   return (
+    <CoupleSpaceGate>
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
       {/* Left 4-col Controls + Nearby Saved Food Spots */}
       <div className="space-y-5 lg:col-span-4">
@@ -549,5 +551,6 @@ export default function MapPage() {
         </div>
       )}
     </div>
+    </CoupleSpaceGate>
   );
 }

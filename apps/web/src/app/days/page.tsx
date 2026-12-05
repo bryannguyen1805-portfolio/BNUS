@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/Button';
 import { CoupleAvatars } from '@/components/ui/CoupleAvatars';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
+import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
 
 export default function DaysPage() {
   const { locale, t, formatDate } = useI18n();
@@ -102,6 +103,7 @@ export default function DaysPage() {
   }
 
   return (
+    <CoupleSpaceGate>
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
       {/* Left 5-col Clean Modern Counter (No cheesy flowers/script fonts) */}
       <div className="space-y-5 lg:col-span-5">
@@ -355,5 +357,6 @@ export default function DaysPage() {
         </div>
       </Card>
     </div>
+    </CoupleSpaceGate>
   );
 }

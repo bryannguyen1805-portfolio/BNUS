@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { LocaleProvider } from '@/providers/LocaleProvider';
+import { AuthProvider } from '@/providers/AuthProvider';
 import { MemoriesProvider } from '@/providers/MemoriesProvider';
 import MemoriesPage from '../page';
 
@@ -10,7 +11,9 @@ function wrap(ui: React.ReactNode) {
   return (
     <ThemeProvider>
       <LocaleProvider>
-        <MemoriesProvider>{ui}</MemoriesProvider>
+        <AuthProvider>
+          <MemoriesProvider>{ui}</MemoriesProvider>
+        </AuthProvider>
       </LocaleProvider>
     </ThemeProvider>
   );

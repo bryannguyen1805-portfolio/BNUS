@@ -35,6 +35,7 @@ import { useI18n } from '@/providers/LocaleProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { useMemories } from '@/providers/MemoriesProvider';
 import { useMapData } from '@/providers/MapProvider';
+import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
 
 const SAMPLE_SPOTS = [
   { id: 1, name: "Pizza 4P's Phú Mỹ Hưng", district: 'Quận 7', dist: 210, tried: true },
@@ -73,6 +74,7 @@ export default function TogetherPage() {
   const PartnerMoodIcon = partnerMoodMeta.icon;
 
   return (
+    <CoupleSpaceGate>
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
       {/* Left 7-column Hero, Couple Mood & Recent Memories */}
       <div className="space-y-5 lg:col-span-7 lg:space-y-6">
@@ -359,5 +361,6 @@ export default function TogetherPage() {
         </Card>
       </div>
     </div>
+    </CoupleSpaceGate>
   );
 }

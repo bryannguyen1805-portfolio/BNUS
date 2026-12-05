@@ -8,8 +8,9 @@ import {
   type LocationPrecision,
   type PlaceStatus,
 } from '@bnus/core';
+import { useAuth } from '@/providers/AuthProvider';
 
-const STORAGE_KEY = 'bnus-map-state-v1';
+const DEMO_SPACE_ID = 'spc-bryan-krystal';
 
 export interface FoodPlace {
   id: string;
@@ -96,7 +97,27 @@ const DEFAULT_PARTNER: Coordinates = { lat: 10.7368, lng: 106.7248 };
 
 const MapContext = createContext<MapContextValue | null>(null);
 
+function loadSpaceMapState(spaceId: string | null): MapPersistedState {
+  if (!spaceId) return { places: [], showDistanceLine: true };
+  const key = `bnus-map-state-${spaceId}`;
+  if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw) return JSON.parse(raw) as MapPersistedState;
+    } catch {
+      // ignore invalid local cache
+    }
+  }
+  return {
+    places: spaceId === DEMO_SPACE_ID ? INITIAL_PLACES : [],
+    showDistanceLine: true,
+  };
+}
+
 export function MapProvider({ children }: { children: React.ReactNode }) {
+  const { coupleSpace } = useAuth();
+  const activeSpaceId = coupleSpace?.id ?? null;
+
   // Policy 3A/5A: Location sharing ALWAYS starts OFF by default
   const [myPrecision, setMyPrecision] = useState<LocationPrecision>('off');
   const [consentAccepted, setConsentAccepted] = useState(false);
@@ -105,23 +126,21 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
   const [gpsError, setGpsError] = useState<string | null>(null);
 
   const [partnerUpdatedAt, setPartnerUpdatedAt] = useState<string>(() => new Date().toISOString());
-  const [persisted, setPersisted] = useState<MapPersistedState>(() => {
-    if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
-      try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw) as MapPersistedState;
-      } catch {
-        // ignore invalid local cache
-      }
-    }
-    return { places: INITIAL_PLACES, showDistanceLine: true };
-  });
+  const [persisted, setPersisted] = useState<MapPersistedState>(() => loadSpaceMapState(activeSpaceId));
 
   useEffect(() => {
+    setPersisted(loadSpaceMapState(activeSpaceId));
+    setMyPrecision('off');
+    setMyCoords(null);
+    setMyUpdatedAt(null);
+  }, [activeSpaceId]);
+
+  useEffect(() => {
+    if (!activeSpaceId) return;
     if (typeof window !== 'undefined' && typeof window.localStorage?.setItem === 'function') {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      window.localStorage.setItem(`bnus-map-state-${activeSpaceId}`, JSON.stringify(persisted));
     }
-  }, [persisted]);
+  }, [activeSpaceId, persisted]);
 
   const setMySharingMode = useCallback((mode: LocationPrecision, withConsent = false) => {
     setGpsError(null);

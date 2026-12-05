@@ -2,8 +2,9 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { isGoogleDriveConfigured, validateImageBatch, type UploadFileDescriptor } from '@bnus/storage-adapter';
+import { useAuth } from '@/providers/AuthProvider';
 
-const STORAGE_KEY = 'bnus-memories-v2';
+const DEMO_SPACE_ID = 'spc-bryan-krystal';
 
 export interface AlbumPhoto {
   id: string;
@@ -170,30 +171,41 @@ interface MemoriesContextValue {
 
 const MemoriesContext = createContext<MemoriesContextValue | null>(null);
 
+function loadSpaceMemories(spaceId: string | null): MemoryRecord[] {
+  if (!spaceId) return [];
+  const key = `bnus-memories-${spaceId}`;
+  if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw) return JSON.parse(raw) as MemoryRecord[];
+    } catch {
+      // ignore invalid local cache
+    }
+  }
+  return spaceId === DEMO_SPACE_ID ? INITIAL_MEMORIES : [];
+}
+
 export function MemoriesProvider({ children }: { children: React.ReactNode }) {
+  const { coupleSpace } = useAuth();
+  const activeSpaceId = coupleSpace?.id ?? null;
   const driveMode: 'live' | 'sandbox' = isGoogleDriveConfigured() ? 'live' : 'sandbox';
   const [driveConnected, setDriveConnected] = useState(true);
-  const [memories, setMemories] = useState<MemoryRecord[]>(() => {
-    if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
-      try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw) as MemoryRecord[];
-      } catch {
-        // ignore invalid local cache
-      }
-    }
-    return INITIAL_MEMORIES;
-  });
+  const [memories, setMemories] = useState<MemoryRecord[]>(() => loadSpaceMemories(activeSpaceId));
 
   useEffect(() => {
+    setMemories(loadSpaceMemories(activeSpaceId));
+  }, [activeSpaceId]);
+
+  useEffect(() => {
+    if (!activeSpaceId) return;
     if (typeof window !== 'undefined' && typeof window.localStorage?.setItem === 'function') {
       try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(memories));
+        window.localStorage.setItem(`bnus-memories-${activeSpaceId}`, JSON.stringify(memories));
       } catch {
         // ignore localStorage quota exceeded in sandbox mode
       }
     }
-  }, [memories]);
+  }, [activeSpaceId, memories]);
 
   const toggleDriveConnection = useCallback(() => {
     setDriveConnected((prev) => !prev);

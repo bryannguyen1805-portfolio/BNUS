@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { LocaleProvider } from '@/providers/LocaleProvider';
+import { AuthProvider } from '@/providers/AuthProvider';
 import { CoupleDataProvider } from '@/providers/CoupleDataProvider';
 import DaysPage from '../page';
 
@@ -10,7 +11,9 @@ function wrap(ui: React.ReactNode) {
   return (
     <ThemeProvider>
       <LocaleProvider>
-        <CoupleDataProvider>{ui}</CoupleDataProvider>
+        <AuthProvider>
+          <CoupleDataProvider>{ui}</CoupleDataProvider>
+        </AuthProvider>
       </LocaleProvider>
     </ThemeProvider>
   );

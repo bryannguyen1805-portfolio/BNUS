@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { LocaleProvider } from '@/providers/LocaleProvider';
+import { AuthProvider } from '@/providers/AuthProvider';
 import { CoupleDataProvider } from '@/providers/CoupleDataProvider';
 import { MapProvider } from '@/providers/MapProvider';
 import MapPage from '../page';
@@ -15,9 +16,11 @@ function wrap(ui: React.ReactNode) {
   return (
     <ThemeProvider>
       <LocaleProvider>
-        <CoupleDataProvider>
-          <MapProvider>{ui}</MapProvider>
-        </CoupleDataProvider>
+        <AuthProvider>
+          <CoupleDataProvider>
+            <MapProvider>{ui}</MapProvider>
+          </CoupleDataProvider>
+        </AuthProvider>
       </LocaleProvider>
     </ThemeProvider>
   );
