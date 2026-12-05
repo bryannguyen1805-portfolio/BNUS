@@ -1,5 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 
+// Ensure unit tests run deterministically in local sandbox mode without hitting live Supabase
+delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
 if (typeof window !== 'undefined' && typeof window.localStorage?.getItem !== 'function') {
   const store = new Map<string, string>();
   const memoryStorage: Storage = {

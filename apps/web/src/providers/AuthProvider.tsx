@@ -28,13 +28,21 @@ export interface PendingInvitation {
   expiresAt: string;
 }
 
-interface SandboxState {
+interface AuthState {
   user: UserProfile | null;
   partner: PublicProfile | null;
   coupleSpace: CoupleSpace | null;
   pendingInvitation: PendingInvitation | null;
   deletionRequestedAt: string | null;
 }
+
+const EMPTY_AUTH_STATE: AuthState = {
+  user: null,
+  partner: null,
+  coupleSpace: null,
+  pendingInvitation: null,
+  deletionRequestedAt: null,
+};
 
 const DEFAULT_SANDBOX_DIRECTORY: (PublicProfile & { email: string })[] = [
   {
@@ -51,7 +59,7 @@ const DEFAULT_SANDBOX_DIRECTORY: (PublicProfile & { email: string })[] = [
   },
 ];
 
-const INITIAL_SANDBOX: SandboxState = {
+const INITIAL_SANDBOX: AuthState = {
   user: {
     id: 'usr-bryan',
     email: 'bryan@bnus.app',
@@ -81,6 +89,7 @@ const INITIAL_SANDBOX: SandboxState = {
 
 interface AuthContextValue {
   mode: 'live' | 'sandbox';
+  loading: boolean;
   user: UserProfile | null;
   partner: PublicProfile | null;
   coupleSpace: CoupleSpace | null;
@@ -109,12 +118,16 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const mode: 'live' | 'sandbox' = isSupabaseConfigured() ? 'live' : 'sandbox';
+  const [loading, setLoading] = useState<boolean>(mode === 'live');
 
-  const [sandbox, setSandbox] = useState<SandboxState>(() => {
+  const [state, setState] = useState<AuthState>(() => {
+    if (mode === 'live') {
+      return EMPTY_AUTH_STATE;
+    }
     if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
       try {
         const raw = window.localStorage.getItem(SANDBOX_STORAGE_KEY);
-        if (raw) return JSON.parse(raw) as SandboxState;
+        if (raw) return JSON.parse(raw) as AuthState;
       } catch {
         // ignore invalid local cache
       }
@@ -122,11 +135,183 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return INITIAL_SANDBOX;
   });
 
+  const hydrateLiveSession = useCallback(async () => {
+    if (mode !== 'live') return;
+    const client = getBrowserSupabaseClient();
+    if (!client) {
+      setState(EMPTY_AUTH_STATE);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      const authUser = sessionData.session?.user;
+      if (!authUser) {
+        setState(EMPTY_AUTH_STATE);
+        setLoading(false);
+        return;
+      }
+
+      // 1. Load own profile (create fallback if trigger hasn't fired yet)
+      let { data: profileRow } = await client
+        .from('profiles')
+        .select('id, username, display_name, avatar_url, locale, theme, plan_tier, deleted_at')
+        .eq('id', authUser.id)
+        .maybeSingle();
+
+      if (!profileRow) {
+        const fallbackUsername =
+          normalizeUsername(
+            (authUser.user_metadata?.username as string | undefined) ??
+              authUser.email?.split('@')[0] ??
+              `bnus_${authUser.id.slice(0, 6)}`
+          ) || `bnus_${authUser.id.slice(0, 6)}`;
+        const fallbackDisplay =
+          (authUser.user_metadata?.display_name as string | undefined)?.trim() || fallbackUsername;
+
+        const { data: inserted } = await client
+          .from('profiles')
+          .upsert(
+            {
+              id: authUser.id,
+              username: fallbackUsername.length >= 3 ? fallbackUsername : `${fallbackUsername}01`,
+              display_name: fallbackDisplay,
+            },
+            { onConflict: 'id' }
+          )
+          .select('id, username, display_name, avatar_url, locale, theme, plan_tier, deleted_at')
+          .maybeSingle();
+        profileRow = inserted;
+      }
+
+      const userProfile: UserProfile = {
+        id: authUser.id,
+        email: authUser.email ?? '',
+        emailVerified: Boolean(authUser.email_confirmed_at),
+        username: profileRow?.username ?? `bnus_${authUser.id.slice(0, 6)}`,
+        displayName: profileRow?.display_name ?? authUser.email?.split('@')[0] ?? 'BNUS User',
+        avatarUrl: profileRow?.avatar_url ?? undefined,
+        locale: (profileRow?.locale as 'vi' | 'en') ?? 'vi',
+        theme: (profileRow?.theme as 'light' | 'dark' | 'system') ?? 'light',
+        planTier: (profileRow?.plan_tier as 'free' | 'plus') ?? 'free',
+      };
+
+      // 2. Load Couple Space membership
+      let coupleSpace: CoupleSpace | null = null;
+      let partner: PublicProfile | null = null;
+
+      const { data: memberships } = await client
+        .from('space_members')
+        .select('space_id, status')
+        .eq('user_id', authUser.id);
+
+      const spaceIds = (memberships ?? []).map((m) => m.space_id);
+      if (spaceIds.length > 0) {
+        const { data: spacesRows } = await client
+          .from('spaces')
+          .select('id, space_type, status, relationship_start_date, timezone, archived_at')
+          .in('id', spaceIds)
+          .order('created_at', { ascending: false });
+
+        const chosen =
+          (spacesRows ?? []).find((s) => s.status === 'active') ?? (spacesRows ?? [])[0] ?? null;
+
+        if (chosen) {
+          coupleSpace = {
+            id: chosen.id,
+            spaceType: chosen.space_type,
+            status: chosen.status,
+            relationshipStartDate: chosen.relationship_start_date ?? null,
+            timezone: chosen.timezone ?? 'Asia/Ho_Chi_Minh',
+            archivedAt: chosen.archived_at ?? null,
+          };
+
+          if (chosen.status === 'active') {
+            const { data: membersInSpace } = await client
+              .from('space_members')
+              .select('user_id')
+              .eq('space_id', chosen.id)
+              .neq('user_id', authUser.id);
+
+            const partnerId = membersInSpace?.[0]?.user_id;
+            if (partnerId) {
+              const { data: partnerRow } = await client
+                .from('profiles')
+                .select('id, username, display_name, avatar_url')
+                .eq('id', partnerId)
+                .maybeSingle();
+
+              if (partnerRow) {
+                partner = maskPublicProfile({
+                  id: partnerRow.id,
+                  username: partnerRow.username,
+                  displayName: partnerRow.display_name,
+                  avatarUrl: partnerRow.avatar_url ?? undefined,
+                });
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Load latest pending invitation
+      let pendingInvitation: PendingInvitation | null = null;
+      const { data: invRows } = await client
+        .from('invitations')
+        .select('id, kind, inviter_id, invitee_id, code, status, expires_at')
+        .or(`inviter_id.eq.${authUser.id},invitee_id.eq.${authUser.id}`)
+        .eq('status', 'pending')
+        .gt('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1);
+
+      const latestInv = invRows?.[0];
+      if (latestInv) {
+        pendingInvitation = {
+          id: latestInv.id,
+          kind: latestInv.kind,
+          inviterId: latestInv.inviter_id,
+          inviterName: latestInv.inviter_id === authUser.id ? userProfile.displayName : 'Partner',
+          code: latestInv.code ?? undefined,
+          status: latestInv.status,
+          expiresAt: latestInv.expires_at,
+        };
+      }
+
+      setState({
+        user: userProfile,
+        partner,
+        coupleSpace,
+        pendingInvitation,
+        deletionRequestedAt: profileRow?.deleted_at ?? null,
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode !== 'live') return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+
+    void hydrateLiveSession();
+
+    const { data: subscription } = client.auth.onAuthStateChange(() => {
+      void hydrateLiveSession();
+    });
+
+    return () => {
+      subscription.subscription.unsubscribe();
+    };
+  }, [mode, hydrateLiveSession]);
+
   useEffect(() => {
     if (mode === 'sandbox' && typeof window !== 'undefined' && typeof window.localStorage?.setItem === 'function') {
-      window.localStorage.setItem(SANDBOX_STORAGE_KEY, JSON.stringify(sandbox));
+      window.localStorage.setItem(SANDBOX_STORAGE_KEY, JSON.stringify(state));
     }
-  }, [mode, sandbox]);
+  }, [mode, state]);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -137,20 +322,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (mode === 'live') {
         const client = getBrowserSupabaseClient();
         if (!client) return { ok: false, error: 'Supabase not configured' };
-        const { error } = await client.auth.signInWithPassword({ email, password });
+        const { error } = await client.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        });
         if (error) return { ok: false, error: error.message };
+        await hydrateLiveSession();
         return { ok: true };
       }
 
       const cleanEmail = email.trim().toLowerCase();
       if (cleanEmail === 'bryan@bnus.app') {
-        setSandbox(INITIAL_SANDBOX);
+        setState(INITIAL_SANDBOX);
         return { ok: true };
       }
 
       // Isolated account for any other email (starts clean & unpaired)
       const localPart = cleanEmail.split('@')[0].replace(/[^a-z0-9._]/g, '').slice(0, 20) || 'user';
-      setSandbox({
+      setState({
         user: {
           id: `usr-${localPart}`,
           email: cleanEmail,
@@ -168,7 +357,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: true };
     },
-    [mode]
+    [mode, hydrateLiveSession]
   );
 
   const register = useCallback(
@@ -184,10 +373,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (mode === 'live') {
         const client = getBrowserSupabaseClient();
         if (!client) return { ok: false, error: 'Supabase not configured' };
-        const { error } = await client.auth.signUp({
+        const redirectTo =
+          typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined;
+        const { data, error } = await client.auth.signUp({
           email: input.email.trim().toLowerCase(),
           password: input.password,
           options: {
+            emailRedirectTo: redirectTo,
             data: {
               username: cleanUsername,
               display_name: input.displayName.trim(),
@@ -195,10 +387,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           },
         });
         if (error) return { ok: false, error: error.message };
+        if (data.session) {
+          await hydrateLiveSession();
+          return { ok: true, needsEmailVerification: false };
+        }
         return { ok: true, needsEmailVerification: true };
       }
 
-      setSandbox({
+      setState({
         user: {
           id: `usr-${Date.now()}`,
           email: input.email.trim().toLowerCase(),
@@ -216,15 +412,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: true, needsEmailVerification: true };
     },
-    [mode]
+    [mode, hydrateLiveSession]
   );
 
   const logout = useCallback(async () => {
     if (mode === 'live') {
       const client = getBrowserSupabaseClient();
       await client?.auth.signOut();
+      setState(EMPTY_AUTH_STATE);
+      return;
     }
-    setSandbox((prev) => ({ ...prev, user: null }));
+    setState((prev) => ({ ...prev, user: null }));
   }, [mode]);
 
   const updateProfile = useCallback(
@@ -232,15 +430,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const uCheck = validateUsername(input.username);
       if (!uCheck.valid) return { ok: false, error: `username_${uCheck.reason}` };
       const cleanUsername = normalizeUsername(input.username);
-      if (mode === 'live' && sandbox.user) {
+      if (mode === 'live' && state.user) {
         const client = getBrowserSupabaseClient();
         const { error } = await client!
           .from('profiles')
           .update({ display_name: input.displayName.trim(), username: cleanUsername })
-          .eq('id', sandbox.user.id);
+          .eq('id', state.user.id);
         if (error) return { ok: false, error: error.message };
+        await hydrateLiveSession();
+        return { ok: true };
       }
-      setSandbox((prev) =>
+      setState((prev) =>
         prev.user
           ? {
               ...prev,
@@ -250,7 +450,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       );
       return { ok: true };
     },
-    [mode, sandbox.user]
+    [mode, state.user, hydrateLiveSession]
   );
 
   const searchByExactUsername = useCallback(
@@ -272,26 +472,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const found = DEFAULT_SANDBOX_DIRECTORY.find(
-        (item) => item.username === normalized && item.id !== sandbox.user?.id
+        (item) => item.username === normalized && item.id !== state.user?.id
       );
       return found ? maskPublicProfile(found) : null;
     },
-    [mode, sandbox.user?.id]
+    [mode, state.user?.id]
   );
 
   const sendUsernameRequest = useCallback(
     async (target: PublicProfile) => {
-      if (!sandbox.user) return { ok: false, error: 'not_authenticated' };
-      if (target.id === sandbox.user.id) return { ok: false, error: 'self_invite' };
-      if (sandbox.coupleSpace?.status === 'active') return { ok: false, error: 'already_paired' };
+      if (!state.user) return { ok: false, error: 'not_authenticated' };
+      if (target.id === state.user.id) return { ok: false, error: 'self_invite' };
+      if (state.coupleSpace?.status === 'active') return { ok: false, error: 'already_paired' };
 
       if (mode === 'live') {
         const client = getBrowserSupabaseClient();
         const { error } = await client!.rpc('create_username_request', { target_user_id: target.id });
         if (error) return { ok: false, error: error.message };
+        await hydrateLiveSession();
+        return { ok: true };
       }
 
-      setSandbox((prev) => ({
+      setState((prev) => ({
         ...prev,
         pendingInvitation: {
           id: `inv-${Date.now()}`,
@@ -305,22 +507,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }));
       return { ok: true };
     },
-    [mode, sandbox.user, sandbox.coupleSpace]
+    [mode, state.user, state.coupleSpace, hydrateLiveSession]
   );
 
   const createInviteCode = useCallback(async () => {
-    if (!sandbox.user) return { ok: false, error: 'not_authenticated' };
-    if (sandbox.coupleSpace?.status === 'active') return { ok: false, error: 'already_paired' };
+    if (!state.user) return { ok: false, error: 'not_authenticated' };
+    if (state.coupleSpace?.status === 'active') return { ok: false, error: 'already_paired' };
 
     if (mode === 'live') {
       const client = getBrowserSupabaseClient();
       const { data, error } = await client!.rpc('create_invite_code');
       if (error) return { ok: false, error: error.message };
+      await hydrateLiveSession();
       return { ok: true, code: data?.code };
     }
 
     const code = generateInviteCode();
-    setSandbox((prev) => ({
+    setState((prev) => ({
       ...prev,
       pendingInvitation: {
         id: `inv-${Date.now()}`,
@@ -333,30 +536,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
     }));
     return { ok: true, code };
-  }, [mode, sandbox.user, sandbox.coupleSpace]);
+  }, [mode, state.user, state.coupleSpace, hydrateLiveSession]);
 
   const revokePendingInvitation = useCallback(async () => {
-    if (mode === 'live' && sandbox.pendingInvitation) {
+    if (mode === 'live' && state.pendingInvitation) {
       const client = getBrowserSupabaseClient();
-      await client!.rpc('revoke_invitation', { inv_id: sandbox.pendingInvitation.id });
+      await client!.rpc('revoke_invitation', { inv_id: state.pendingInvitation.id });
+      await hydrateLiveSession();
+      return;
     }
-    setSandbox((prev) => ({ ...prev, pendingInvitation: null }));
-  }, [mode, sandbox.pendingInvitation]);
+    setState((prev) => ({ ...prev, pendingInvitation: null }));
+  }, [mode, state.pendingInvitation, hydrateLiveSession]);
 
   const acceptInvitationCode = useCallback(
     async (codeOrId: string) => {
-      const normalized = normalizeInviteCode(codeOrId);
-      if (!codeOrId.startsWith('inv-') && !isValidInviteCode(normalized)) {
+      const trimmed = codeOrId.trim();
+      const normalized = normalizeInviteCode(trimmed);
+      const looksLikeUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed);
+      if (!trimmed.startsWith('inv-') && !looksLikeUuid && !isValidInviteCode(normalized)) {
         return { ok: false, error: 'invalid_code_format' };
       }
 
       if (mode === 'live') {
         const client = getBrowserSupabaseClient();
-        const { error } = await client!.rpc('accept_invitation', { inv_id_or_code: normalized });
+        const { error } = await client!.rpc('accept_invitation', {
+          inv_id_or_code: looksLikeUuid ? trimmed : normalized,
+        });
         if (error) return { ok: false, error: error.message };
+        await hydrateLiveSession();
+        return { ok: true };
       }
 
-      setSandbox((prev) => ({
+      setState((prev) => ({
         ...prev,
         partner: {
           id: 'usr-krystal',
@@ -375,54 +586,61 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }));
       return { ok: true };
     },
-    [mode]
+    [mode, hydrateLiveSession]
   );
 
   const leaveCoupleSpace = useCallback(async () => {
-    if (mode === 'live' && sandbox.coupleSpace) {
+    if (mode === 'live' && state.coupleSpace) {
       const client = getBrowserSupabaseClient();
-      await client!.rpc('leave_couple_space', { target_space_id: sandbox.coupleSpace.id });
+      await client!.rpc('leave_couple_space', { target_space_id: state.coupleSpace.id });
+      await hydrateLiveSession();
+      return;
     }
-    setSandbox((prev) => ({
+    setState((prev) => ({
       ...prev,
       coupleSpace: prev.coupleSpace
         ? { ...prev.coupleSpace, status: 'archived', archivedAt: new Date().toISOString() }
         : null,
       partner: null,
     }));
-  }, [mode, sandbox.coupleSpace]);
+  }, [mode, state.coupleSpace, hydrateLiveSession]);
 
   const requestAccountDeletion = useCallback(async () => {
     if (mode === 'live') {
       const client = getBrowserSupabaseClient();
       await client!.rpc('request_account_deletion');
+      await hydrateLiveSession();
+      return;
     }
-    setSandbox((prev) => ({
+    setState((prev) => ({
       ...prev,
       deletionRequestedAt: new Date().toISOString(),
       coupleSpace: prev.coupleSpace
         ? { ...prev.coupleSpace, status: 'archived', archivedAt: new Date().toISOString() }
         : null,
     }));
-  }, [mode]);
+  }, [mode, hydrateLiveSession]);
 
   const cancelAccountDeletion = useCallback(async () => {
     if (mode === 'live') {
       const client = getBrowserSupabaseClient();
       await client!.rpc('cancel_account_deletion');
+      await hydrateLiveSession();
+      return;
     }
-    setSandbox((prev) => ({ ...prev, deletionRequestedAt: null }));
-  }, [mode]);
+    setState((prev) => ({ ...prev, deletionRequestedAt: null }));
+  }, [mode, hydrateLiveSession]);
 
   return (
     <AuthContext.Provider
       value={{
         mode,
-        user: sandbox.user,
-        partner: sandbox.partner,
-        coupleSpace: sandbox.coupleSpace,
-        pendingInvitation: sandbox.pendingInvitation,
-        deletionRequestedAt: sandbox.deletionRequestedAt,
+        loading,
+        user: state.user,
+        partner: state.partner,
+        coupleSpace: state.coupleSpace,
+        pendingInvitation: state.pendingInvitation,
+        deletionRequestedAt: state.deletionRequestedAt,
         login,
         register,
         logout,

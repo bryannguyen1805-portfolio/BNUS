@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { getBrowserSupabaseClient } from '@bnus/api';
 import {
   isValidStartDate,
   type Milestone,
@@ -92,7 +93,7 @@ interface CoupleDataContextValue extends CoupleDataState {
 const CoupleDataContext = createContext<CoupleDataContextValue | null>(null);
 
 export function CoupleDataProvider({ children }: { children: React.ReactNode }) {
-  const { coupleSpace, user } = useAuth();
+  const { mode, coupleSpace, user, partner } = useAuth();
   const activeSpaceId = coupleSpace?.id ?? null;
 
   const [data, setData] = useState<CoupleDataState>(() => loadSpaceData(activeSpaceId));
@@ -100,6 +101,70 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     setData(loadSpaceData(activeSpaceId));
   }, [activeSpaceId]);
+
+  // Hydrate real Couple Space data from Supabase in Live Mode
+  useEffect(() => {
+    if (mode !== 'live' || !activeSpaceId || !user) return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+
+    let cancelled = false;
+    (async () => {
+      const [msRes, propRes, moodRes] = await Promise.all([
+        client
+          .from('milestones')
+          .select('id, space_id, title, milestone_date, recurring')
+          .eq('space_id', activeSpaceId)
+          .order('milestone_date', { ascending: true }),
+        client
+          .from('start_date_proposals')
+          .select('id, space_id, proposed_by, proposed_date, status, created_at')
+          .eq('space_id', activeSpaceId)
+          .eq('status', 'pending')
+          .limit(1),
+        client
+          .from('couple_moods')
+          .select('user_id, mood, updated_at')
+          .eq('space_id', activeSpaceId),
+      ]);
+
+      if (cancelled) return;
+
+      const myMoodRow = (moodRes.data ?? []).find((m) => m.user_id === user.id);
+      const partnerMoodRow = (moodRes.data ?? []).find((m) => m.user_id !== user.id);
+      const pending = propRes.data?.[0];
+
+      setData((prev) => ({
+        ...prev,
+        startDate: coupleSpace?.relationshipStartDate ?? prev.startDate,
+        milestones: (msRes.data ?? []).map((m) => ({
+          id: m.id,
+          spaceId: m.space_id,
+          title: m.title,
+          date: m.milestone_date,
+          recurring: m.recurring,
+        })),
+        pendingProposal: pending
+          ? {
+              id: pending.id,
+              spaceId: pending.space_id,
+              proposedBy: pending.proposed_by,
+              proposedDate: pending.proposed_date,
+              status: pending.status,
+              createdAt: pending.created_at,
+            }
+          : null,
+        myMood: (myMoodRow?.mood as MoodOption) ?? prev.myMood,
+        partnerMood: (partnerMoodRow?.mood as MoodOption) ?? prev.partnerMood,
+        myAvatarUrl: user.avatarUrl ?? prev.myAvatarUrl,
+        partnerAvatarUrl: partner?.avatarUrl ?? prev.partnerAvatarUrl,
+      }));
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, activeSpaceId, user, partner, coupleSpace?.relationshipStartDate]);
 
   useEffect(() => {
     if (!activeSpaceId) return;
@@ -117,6 +182,10 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
       if (!isValidStartDate(newDate)) {
         return { ok: false, error: 'future_date' };
       }
+      if (mode === 'live' && activeSpaceId) {
+        const client = getBrowserSupabaseClient();
+        void client?.rpc('propose_start_date', { target_space_id: activeSpaceId, new_date: newDate });
+      }
       setData((prev) => ({
         ...prev,
         pendingProposal: {
@@ -130,30 +199,41 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
       }));
       return { ok: true };
     },
-    [activeSpaceId, user?.id]
+    [mode, activeSpaceId, user?.id]
   );
 
-  const respondStartDateProposal = useCallback((decision: 'accepted' | 'declined' | 'cancelled') => {
-    setData((prev) => {
-      if (!prev.pendingProposal) return prev;
-      return {
-        ...prev,
-        startDate: decision === 'accepted' ? prev.pendingProposal.proposedDate : prev.startDate,
-        pendingProposal: null,
-      };
-    });
-  }, []);
+  const respondStartDateProposal = useCallback(
+    (decision: 'accepted' | 'declined' | 'cancelled') => {
+      setData((prev) => {
+        if (!prev.pendingProposal) return prev;
+        if (mode === 'live' && !prev.pendingProposal.id.startsWith('prop-')) {
+          const client = getBrowserSupabaseClient();
+          void client?.rpc('respond_start_date_proposal', {
+            proposal_id: prev.pendingProposal.id,
+            decision,
+          });
+        }
+        return {
+          ...prev,
+          startDate: decision === 'accepted' ? prev.pendingProposal.proposedDate : prev.startDate,
+          pendingProposal: null,
+        };
+      });
+    },
+    [mode]
+  );
 
   const addMilestone = useCallback(
     (input: { title: string; date: string; recurring: boolean }) => {
       const cleanTitle = input.title.trim();
       if (!cleanTitle || !input.date) return;
+      const tempId = `ms-${Date.now()}`;
       setData((prev) => ({
         ...prev,
         milestones: [
           ...prev.milestones,
           {
-            id: `ms-${Date.now()}`,
+            id: tempId,
             spaceId: activeSpaceId ?? 'unpaired',
             title: cleanTitle,
             date: input.date,
@@ -161,28 +241,74 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
           },
         ],
       }));
+      if (mode === 'live' && activeSpaceId && user) {
+        const client = getBrowserSupabaseClient();
+        void client
+          ?.from('milestones')
+          .insert({
+            space_id: activeSpaceId,
+            title: cleanTitle,
+            milestone_date: input.date,
+            recurring: input.recurring,
+            created_by: user.id,
+          })
+          .select('id')
+          .maybeSingle()
+          .then(({ data: inserted }) => {
+            if (inserted?.id) {
+              setData((prev) => ({
+                ...prev,
+                milestones: prev.milestones.map((m) => (m.id === tempId ? { ...m, id: inserted.id } : m)),
+              }));
+            }
+          });
+      }
     },
-    [activeSpaceId]
+    [mode, activeSpaceId, user]
   );
 
-  const deleteMilestone = useCallback((id: string) => {
-    setData((prev) => ({
-      ...prev,
-      milestones: prev.milestones.filter((m) => m.id !== id),
-    }));
-  }, []);
+  const deleteMilestone = useCallback(
+    (id: string) => {
+      setData((prev) => ({
+        ...prev,
+        milestones: prev.milestones.filter((m) => m.id !== id),
+      }));
+      if (mode === 'live' && !id.startsWith('ms-')) {
+        const client = getBrowserSupabaseClient();
+        void client?.from('milestones').delete().eq('id', id);
+      }
+    },
+    [mode]
+  );
 
-  const setMyMood = useCallback((mood: MoodOption) => {
-    setData((prev) => ({
-      ...prev,
-      myMood: mood,
-      myMoodUpdatedLabel: 'now',
-    }));
-  }, []);
+  const setMyMood = useCallback(
+    (mood: MoodOption) => {
+      setData((prev) => ({
+        ...prev,
+        myMood: mood,
+        myMoodUpdatedLabel: 'now',
+      }));
+      if (mode === 'live' && activeSpaceId && user) {
+        const client = getBrowserSupabaseClient();
+        void client?.from('couple_moods').upsert(
+          { space_id: activeSpaceId, user_id: user.id, mood, updated_at: new Date().toISOString() },
+          { onConflict: 'space_id,user_id' }
+        );
+      }
+    },
+    [mode, activeSpaceId, user]
+  );
 
-  const setMyAvatarUrl = useCallback((url: string | null) => {
-    setData((prev) => ({ ...prev, myAvatarUrl: url }));
-  }, []);
+  const setMyAvatarUrl = useCallback(
+    (url: string | null) => {
+      setData((prev) => ({ ...prev, myAvatarUrl: url }));
+      if (mode === 'live' && user) {
+        const client = getBrowserSupabaseClient();
+        void client?.from('profiles').update({ avatar_url: url }).eq('id', user.id);
+      }
+    },
+    [mode, user]
+  );
 
   const setPartnerAvatarUrl = useCallback((url: string | null) => {
     setData((prev) => ({ ...prev, partnerAvatarUrl: url }));

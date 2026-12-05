@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { getBrowserSupabaseClient } from '@bnus/api';
 import {
   isLocationStale,
   obfuscateCoordinates,
@@ -115,7 +116,7 @@ function loadSpaceMapState(spaceId: string | null): MapPersistedState {
 }
 
 export function MapProvider({ children }: { children: React.ReactNode }) {
-  const { coupleSpace } = useAuth();
+  const { mode, coupleSpace, user } = useAuth();
   const activeSpaceId = coupleSpace?.id ?? null;
 
   // Policy 3A/5A: Location sharing ALWAYS starts OFF by default
@@ -125,6 +126,10 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
   const [myUpdatedAt, setMyUpdatedAt] = useState<string | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
 
+  const [partnerPrecision, setPartnerPrecision] = useState<LocationPrecision>(
+    mode === 'live' ? 'off' : 'exact'
+  );
+  const [partnerCoords, setPartnerCoords] = useState<Coordinates>(DEFAULT_PARTNER);
   const [partnerUpdatedAt, setPartnerUpdatedAt] = useState<string>(() => new Date().toISOString());
   const [persisted, setPersisted] = useState<MapPersistedState>(() => loadSpaceMapState(activeSpaceId));
 
@@ -133,7 +138,69 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
     setMyPrecision('off');
     setMyCoords(null);
     setMyUpdatedAt(null);
-  }, [activeSpaceId]);
+    if (mode === 'live') {
+      setPartnerPrecision('off');
+    }
+  }, [activeSpaceId, mode]);
+
+  // Hydrate real location_shares & saved_places in Live Mode
+  useEffect(() => {
+    if (mode !== 'live' || !activeSpaceId || !user) return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+
+    let cancelled = false;
+    (async () => {
+      const [locRes, placeRes] = await Promise.all([
+        client
+          .from('location_shares')
+          .select('user_id, precision_mode, lat, lng, updated_at')
+          .eq('space_id', activeSpaceId),
+        client
+          .from('saved_places')
+          .select('id, name, district, lat, lng, status, note, google_maps_url')
+          .eq('space_id', activeSpaceId)
+          .order('created_at', { ascending: false }),
+      ]);
+
+      if (cancelled) return;
+
+      const myRow = (locRes.data ?? []).find((r) => r.user_id === user.id);
+      const partnerRow = (locRes.data ?? []).find((r) => r.user_id !== user.id);
+
+      if (myRow) {
+        setMyPrecision(myRow.precision_mode as LocationPrecision);
+        setMyCoords(myRow.lat != null && myRow.lng != null ? { lat: myRow.lat, lng: myRow.lng } : null);
+        setMyUpdatedAt(myRow.updated_at);
+      }
+      if (partnerRow) {
+        setPartnerPrecision(partnerRow.precision_mode as LocationPrecision);
+        if (partnerRow.lat != null && partnerRow.lng != null) {
+          setPartnerCoords({ lat: partnerRow.lat, lng: partnerRow.lng });
+        }
+        setPartnerUpdatedAt(partnerRow.updated_at);
+      }
+
+      if (placeRes.data) {
+        setPersisted((prev) => ({
+          ...prev,
+          places: placeRes.data.map((p) => ({
+            id: p.id,
+            name: p.name,
+            district: p.district ?? '',
+            coords: { lat: p.lat, lng: p.lng },
+            status: p.status as PlaceStatus,
+            note: p.note ?? '',
+            googleMapsUrl: p.google_maps_url ?? undefined,
+          })),
+        }));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, activeSpaceId, user]);
 
   useEffect(() => {
     if (!activeSpaceId) return;
@@ -142,21 +209,41 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
     }
   }, [activeSpaceId, persisted]);
 
-  const setMySharingMode = useCallback((mode: LocationPrecision, withConsent = false) => {
-    setGpsError(null);
-    if (mode === 'off') {
-      // Policy 5A: immediately wipe coordinates when turned off
-      setMyPrecision('off');
-      setMyCoords(null);
-      setMyUpdatedAt(null);
-      return;
-    }
-    if (withConsent) setConsentAccepted(true);
-    setMyPrecision(mode);
-    const base = DEFAULT_Q7;
-    setMyCoords(mode === 'approximate' ? obfuscateCoordinates(base, 500) : base);
-    setMyUpdatedAt(new Date().toISOString());
-  }, []);
+  const syncLocationToSupabase = useCallback(
+    (precision: LocationPrecision, coords: Coordinates | null) => {
+      if (mode !== 'live' || !activeSpaceId) return;
+      const client = getBrowserSupabaseClient();
+      void client?.rpc('set_location_sharing', {
+        target_space_id: activeSpaceId,
+        new_precision: precision,
+        new_lat: precision === 'off' ? null : coords?.lat ?? null,
+        new_lng: precision === 'off' ? null : coords?.lng ?? null,
+      });
+    },
+    [mode, activeSpaceId]
+  );
+
+  const setMySharingMode = useCallback(
+    (nextMode: LocationPrecision, withConsent = false) => {
+      setGpsError(null);
+      if (nextMode === 'off') {
+        // Policy 5A: immediately wipe coordinates when turned off
+        setMyPrecision('off');
+        setMyCoords(null);
+        setMyUpdatedAt(null);
+        syncLocationToSupabase('off', null);
+        return;
+      }
+      if (withConsent) setConsentAccepted(true);
+      setMyPrecision(nextMode);
+      const base = DEFAULT_Q7;
+      const nextCoords = nextMode === 'approximate' ? obfuscateCoordinates(base, 500) : base;
+      setMyCoords(nextCoords);
+      setMyUpdatedAt(new Date().toISOString());
+      syncLocationToSupabase(nextMode, nextCoords);
+    },
+    [syncLocationToSupabase]
+  );
 
   const refreshBrowserGps = useCallback(() => {
     setGpsError(null);
@@ -167,15 +254,17 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const raw: Coordinates = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setMyCoords(myPrecision === 'approximate' ? obfuscateCoordinates(raw, 500) : raw);
+        const nextCoords = myPrecision === 'approximate' ? obfuscateCoordinates(raw, 500) : raw;
+        setMyCoords(nextCoords);
         setMyUpdatedAt(new Date().toISOString());
+        syncLocationToSupabase(myPrecision, nextCoords);
       },
       () => {
         setGpsError('Bạn chưa cấp quyền vị trí trên trình duyệt. Hãy bật quyền GPS trong cài đặt trình duyệt rồi thử lại.');
       },
       { enableHighAccuracy: myPrecision === 'exact', timeout: 8000 }
     );
-  }, [myPrecision]);
+  }, [myPrecision, syncLocationToSupabase]);
 
   const setShowDistanceLine = useCallback((next: boolean) => {
     setPersisted((prev) => ({ ...prev, showDistanceLine: next }));
@@ -189,27 +278,74 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  const addPlace = useCallback((input: Omit<FoodPlace, 'id'>) => {
-    const created: FoodPlace = { ...input, id: `pl-${Date.now()}` };
-    setPersisted((prev) => ({ ...prev, places: [created, ...prev.places] }));
-    return created;
-  }, []);
+  const addPlace = useCallback(
+    (input: Omit<FoodPlace, 'id'>) => {
+      const tempId = `pl-${Date.now()}`;
+      const created: FoodPlace = { ...input, id: tempId };
+      setPersisted((prev) => ({ ...prev, places: [created, ...prev.places] }));
+      if (mode === 'live' && activeSpaceId && user) {
+        const client = getBrowserSupabaseClient();
+        void client
+          ?.from('saved_places')
+          .insert({
+            space_id: activeSpaceId,
+            name: input.name,
+            district: input.district,
+            lat: input.coords.lat,
+            lng: input.coords.lng,
+            status: input.status,
+            note: input.note,
+            google_maps_url: input.googleMapsUrl ?? null,
+            created_by: user.id,
+          })
+          .select('id')
+          .maybeSingle()
+          .then(({ data: inserted }) => {
+            if (inserted?.id) {
+              setPersisted((prev) => ({
+                ...prev,
+                places: prev.places.map((p) => (p.id === tempId ? { ...p, id: inserted.id } : p)),
+              }));
+            }
+          });
+      }
+      return created;
+    },
+    [mode, activeSpaceId, user]
+  );
 
-  const togglePlaceStatus = useCallback((id: string) => {
-    setPersisted((prev) => ({
-      ...prev,
-      places: prev.places.map((p) =>
-        p.id === id ? { ...p, status: p.status === 'want' ? 'tried' : 'want' } : p
-      ),
-    }));
-  }, []);
+  const togglePlaceStatus = useCallback(
+    (id: string) => {
+      let nextStatus: PlaceStatus = 'tried';
+      setPersisted((prev) => ({
+        ...prev,
+        places: prev.places.map((p) => {
+          if (p.id !== id) return p;
+          nextStatus = p.status === 'want' ? 'tried' : 'want';
+          return { ...p, status: nextStatus };
+        }),
+      }));
+      if (mode === 'live' && !id.startsWith('pl-')) {
+        const client = getBrowserSupabaseClient();
+        void client?.from('saved_places').update({ status: nextStatus }).eq('id', id);
+      }
+    },
+    [mode]
+  );
 
-  const deletePlace = useCallback((id: string) => {
-    setPersisted((prev) => ({
-      ...prev,
-      places: prev.places.filter((p) => p.id !== id),
-    }));
-  }, []);
+  const deletePlace = useCallback(
+    (id: string) => {
+      setPersisted((prev) => ({
+        ...prev,
+        places: prev.places.filter((p) => p.id !== id),
+      }));
+      if (mode === 'live' && !id.startsWith('pl-')) {
+        const client = getBrowserSupabaseClient();
+        void client?.from('saved_places').delete().eq('id', id);
+      }
+    },
+    [mode]
+  );
 
   const partnerIsStale = isLocationStale(partnerUpdatedAt, Date.now(), 30);
   const referenceCoords = myCoords ?? DEFAULT_Q7;
@@ -221,8 +357,8 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
         consentAccepted,
         myCoords,
         myUpdatedAt,
-        partnerPrecision: 'exact',
-        partnerCoords: DEFAULT_PARTNER,
+        partnerPrecision,
+        partnerCoords,
         partnerUpdatedAt,
         partnerIsStale,
         referenceCoords,
