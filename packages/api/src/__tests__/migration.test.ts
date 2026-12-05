@@ -30,3 +30,20 @@ describe('Phase 03 SQL migration security invariants', () => {
     expect(sql).toMatch(/create or replace function public\.cancel_account_deletion/i);
   });
 });
+
+const sql04Path = path.resolve(__dirname, '../../../../supabase/migrations/0002_phase04_days_milestones_mood.sql');
+const sql04 = fs.readFileSync(sql04Path, 'utf8');
+
+describe('Phase 04 SQL migration security invariants', () => {
+  it('enables RLS on milestones, start_date_proposals, and couple_moods', () => {
+    expect(sql04).toMatch(/alter table public\.milestones enable row level security/i);
+    expect(sql04).toMatch(/alter table public\.start_date_proposals enable row level security/i);
+    expect(sql04).toMatch(/alter table public\.couple_moods enable row level security/i);
+  });
+
+  it('enforces max 1 pending proposal per space and blocks self-approval', () => {
+    expect(sql04).toMatch(/create unique index[\s\S]*?on public\.start_date_proposals/i);
+    expect(sql04).toMatch(/prop\.proposed_by = caller_id/i);
+    expect(sql04).toMatch(/Cannot self-approve/i);
+  });
+});

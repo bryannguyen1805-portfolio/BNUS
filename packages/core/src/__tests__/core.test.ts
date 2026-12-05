@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { calculateDaysTogether, haversineMeters, formatDistance } from '../index';
+import {
+  calculateDaysTogether,
+  calculateRelationshipBreakdown,
+  daysUntilNextOccurrence,
+  getTodayIsoInTimezone,
+  getUpcomingAutoMilestones,
+  isValidStartDate,
+  haversineMeters,
+  formatDistance,
+} from '../index';
 
 describe('@bnus/core date & geo utilities', () => {
   it('calculates exact days together from 2022-08-02 to 2026-12-05', () => {
@@ -9,6 +18,36 @@ describe('@bnus/core date & geo utilities', () => {
   it('never returns less than 1 for same-day or future start date', () => {
     expect(calculateDaysTogether('2026-12-05', '2026-12-05')).toBe(1);
     expect(calculateDaysTogether('2027-01-01', '2026-12-05')).toBe(1);
+  });
+
+  it('breaks down duration into years, months, weeks, days accurately', () => {
+    const b = calculateRelationshipBreakdown('2022-08-02', '2026-12-05');
+    expect(b).toEqual({
+      totalDays: 1586,
+      years: 4,
+      months: 4,
+      weeks: 0,
+      days: 3,
+    });
+  });
+
+  it('computes recurring annual and one-time milestone countdowns accurately', () => {
+    // Recurring birthday already passed in 2026 -> rolls to 2027
+    expect(daysUntilNextOccurrence('2000-02-04', true, '2026-12-05')).toBe(61);
+    // Upcoming one-time milestone
+    expect(daysUntilNextOccurrence('2026-12-19', false, '2026-12-05')).toBe(14);
+  });
+
+  it('auto-generates next 100-day and yearly anniversary milestones', () => {
+    const auto = getUpcomingAutoMilestones('2022-08-02', '2026-12-05');
+    expect(auto.some((m) => m.kind === 'hundred_days' && m.milestoneNumber === 1600 && m.daysLeft === 14)).toBe(true);
+    expect(auto.some((m) => m.kind === 'anniversary' && m.milestoneNumber === 5)).toBe(true);
+  });
+
+  it('rejects future start dates and returns valid YYYY-MM-DD in Asia/Ho_Chi_Minh timezone', () => {
+    expect(isValidStartDate('2022-08-02', '2026-12-05')).toBe(true);
+    expect(isValidStartDate('2026-12-06', '2026-12-05')).toBe(false);
+    expect(getTodayIsoInTimezone('Asia/Ho_Chi_Minh')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it('computes Haversine distance in meters between District 7 and District 5', () => {

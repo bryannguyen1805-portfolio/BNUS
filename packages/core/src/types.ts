@@ -68,3 +68,30 @@ export interface StorageAdapter {
   getSignedViewUrl(fileId: string): Promise<string>;
   deleteImage(fileId: string): Promise<void>;
 }
+
+export type MoodOption = 'happy' | 'missing_you' | 'relaxed' | 'focused' | 'excited' | 'need_hug';
+
+export interface CoupleMood {
+  userId: string;
+  mood: MoodOption;
+  updatedAt: string;
+}
+
+export interface Milestone {
+  id: string;
+  spaceId: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  recurring: boolean;
+  isAuto?: boolean;
+  createdBy?: string;
+}
+
+export interface StartDateProposal {
+  id: string;
+  spaceId: string;
+  proposedBy: string;
+  proposedDate: string; // YYYY-MM-DD
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled';
+  createdAt: string;
+}

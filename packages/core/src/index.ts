@@ -1,3 +1,11 @@
 export * from './types';
-export { calculateDaysTogether } from './date';
+export {
+  getTodayIsoInTimezone,
+  isValidStartDate,
+  calculateDaysTogether,
+  calculateRelationshipBreakdown,
+  daysUntilNextOccurrence,
+  getUpcomingAutoMilestones,
+} from './date';
+export type { RelationshipBreakdown, AutoMilestone } from './date';
 export { haversineMeters, formatDistance } from './geo';

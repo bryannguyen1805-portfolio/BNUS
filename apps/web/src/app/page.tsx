@@ -6,18 +6,31 @@ import {
   ArrowUpRight,
   CalendarHeart,
   Cloud,
+  Coffee,
   Compass,
+  Flame,
   Heart,
+  HeartHandshake,
   ImagePlus,
   MapPin,
   ShieldCheck,
+  Smile,
+  Sparkles,
+  Target,
   UtensilsCrossed,
 } from 'lucide-react';
-import { calculateDaysTogether, formatDistance } from '@bnus/core';
+import {
+  calculateRelationshipBreakdown,
+  formatDistance,
+  getTodayIsoInTimezone,
+  getUpcomingAutoMilestones,
+  type MoodOption,
+} from '@bnus/core';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/providers/LocaleProvider';
+import { useCoupleData } from '@/providers/CoupleDataProvider';
 
 const SAMPLE_SPOTS = [
   { id: 1, name: "Pizza 4P's Phú Mỹ Hưng", district: 'Quận 7', dist: 210, tried: true },
@@ -25,13 +38,32 @@ const SAMPLE_SPOTS = [
   { id: 3, name: 'Dimsum Bảo Ký', district: 'Quận 5', dist: 6250, tried: false },
 ];
 
+const MOOD_ITEMS: { id: MoodOption; icon: React.ComponentType<{ className?: string }>; tone: string }[] = [
+  { id: 'happy', icon: Smile, tone: 'text-emerald-600 dark:text-emerald-400' },
+  { id: 'missing_you', icon: Heart, tone: 'text-[#FF7FA3]' },
+  { id: 'relaxed', icon: Coffee, tone: 'text-[#08C9E8]' },
+  { id: 'focused', icon: Target, tone: 'text-[#075BEE] dark:text-[#08C9E8]' },
+  { id: 'excited', icon: Sparkles, tone: 'text-amber-500' },
+  { id: 'need_hug', icon: HeartHandshake, tone: 'text-rose-500' },
+];
+
 export default function TogetherPage() {
   const { locale, t, formatDate } = useI18n();
-  const days = calculateDaysTogether('2022-08-02', '2026-12-05');
+  const { startDate, milestones, myMood, myMoodUpdatedLabel, partnerMood, partnerMoodUpdatedLabel, setMyMood } =
+    useCoupleData();
+
+  const todayIso = getTodayIsoInTimezone('Asia/Ho_Chi_Minh');
+  const breakdown = calculateRelationshipBreakdown(startDate, todayIso);
+  const nextAuto = getUpcomingAutoMilestones(startDate, todayIso)[0];
+
+  const myMoodMeta = MOOD_ITEMS.find((m) => m.id === myMood) ?? MOOD_ITEMS[0];
+  const partnerMoodMeta = MOOD_ITEMS.find((m) => m.id === partnerMood) ?? MOOD_ITEMS[2];
+  const MyMoodIcon = myMoodMeta.icon;
+  const PartnerMoodIcon = partnerMoodMeta.icon;
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
-      {/* Left 7-column Hero & Recent Memories (Desktop Bento) */}
+      {/* Left 7-column Hero, Couple Mood & Recent Memories */}
       <div className="space-y-5 lg:col-span-7 lg:space-y-6">
         <Card elevated className="bnus-hero-surface border-[#08C9E8]/25 p-6 lg:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
@@ -58,40 +90,110 @@ export default function TogetherPage() {
                   Quang Trí (Bryan) &amp; Minh Thư (Krystal)
                 </h2>
                 <p className="text-xs font-medium text-[var(--text-secondary)]">
-                  {t.together.since} {formatDate('2022-08-02')}
+                  {t.together.since} {formatDate(startDate)}
                 </p>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[var(--bg-surface)]/80 px-5 py-4 text-left backdrop-blur sm:text-right">
+            <Link
+              href="/days"
+              className="rounded-2xl bg-[var(--bg-surface)]/85 px-5 py-4 text-left backdrop-blur transition-transform hover:scale-[1.02] sm:text-right"
+            >
               <div
                 className="bg-clip-text text-4xl font-extrabold tracking-tight text-transparent lg:text-5xl"
                 style={{ backgroundImage: 'var(--brand-gradient)' }}
               >
-                {days.toLocaleString()}
+                {breakdown.totalDays.toLocaleString()}
               </div>
               <div className="mt-1 text-xs font-bold tracking-wider text-[var(--text-muted)] uppercase">
                 {t.together.daysLabel}
               </div>
+            </Link>
+          </div>
+
+          {nextAuto && (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)]/70 pt-4">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+                <CalendarHeart className="h-4 w-4 text-[#075BEE] dark:text-[#08C9E8]" />
+                <span>
+                  {t.together.nextMilestone}:{' '}
+                  <strong className="text-[var(--text-primary)]">
+                    {nextAuto.kind === 'hundred_days'
+                      ? `${nextAuto.milestoneNumber.toLocaleString()} ${t.daysExtra.days}`
+                      : `${nextAuto.milestoneNumber} ${t.daysExtra.years}`}{' '}
+                    ({nextAuto.daysLeft}d)
+                  </strong>
+                </span>
+              </div>
+              <Link href="/days">
+                <Button variant="soft" size="sm">
+                  {t.nav.days}
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            </div>
+          )}
+        </Card>
+
+        {/* Couple Mood (Inspired by Private Space for Love, 100% Lucide + BNUS palette) */}
+        <Card className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-bold text-[var(--text-primary)]">{t.mood.sectionTitle}</h3>
+              <p className="text-xs text-[var(--text-muted)]">{t.mood.tapHint}</p>
+            </div>
+            <Badge tone="rose">
+              <Flame className="h-3.5 w-3.5" />
+              {breakdown.years}y {breakdown.months}m
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex items-center gap-3 rounded-2xl border border-[#08C9E8]/30 bg-[var(--bg-subtle)] p-3.5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--bg-surface)] shadow-sm">
+                <MyMoodIcon className={`h-5 w-5 ${myMoodMeta.tone}`} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-[var(--text-muted)]">Quang Trí (Bryan)</p>
+                <p className="text-sm font-bold text-[var(--text-primary)]">{t.mood[myMood]}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {myMoodUpdatedLabel === 'now' ? t.mood.justNow : myMoodUpdatedLabel}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--bg-surface)] shadow-sm">
+                <PartnerMoodIcon className={`h-5 w-5 ${partnerMoodMeta.tone}`} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-[var(--text-muted)]">Minh Thư (Krystal)</p>
+                <p className="text-sm font-bold text-[var(--text-primary)]">{t.mood[partnerMood]}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{partnerMoodUpdatedLabel}</p>
+              </div>
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)]/70 pt-4">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
-              <CalendarHeart className="h-4 w-4 text-[#075BEE] dark:text-[#08C9E8]" />
-              <span>
-                {t.together.nextMilestone}:{' '}
-                <strong className="text-[var(--text-primary)]">
-                  {locale === 'vi' ? 'Kỷ niệm 1.600 ngày (còn 14 ngày)' : '1,600 Days Together (in 14 days)'}
-                </strong>
-              </span>
-            </div>
-            <Link href="/days">
-              <Button variant="soft" size="sm">
-                {t.nav.days}
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
+          <div className="flex flex-wrap gap-2">
+            {MOOD_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = myMood === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setMyMood(item.id)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
+                    active
+                      ? 'border-[#08C9E8] bg-[#08C9E8]/15 text-[#075BEE] dark:text-[#08C9E8]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[#08C9E8]/50'
+                  }`}
+                >
+                  <Icon className={`h-3.5 w-3.5 ${item.tone}`} />
+                  <span>{t.mood[item.id]}</span>
+                </button>
+              );
+            })}
           </div>
         </Card>
 
@@ -110,9 +212,9 @@ export default function TogetherPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="group overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
+            <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
               <div
-                className="flex h-40 items-end p-4 text-white"
+                className="flex h-36 items-end p-4 text-white"
                 style={{ background: 'linear-gradient(135deg, #08C9E8 0%, #075BEE 58%, #FF7FA3 100%)' }}
               >
                 <div>
@@ -130,9 +232,9 @@ export default function TogetherPage() {
               </div>
             </div>
 
-            <div className="group overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
+            <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
               <div
-                className="flex h-40 items-end p-4 text-white"
+                className="flex h-36 items-end p-4 text-white"
                 style={{ background: 'linear-gradient(135deg, #152C49 0%, #075BEE 55%, #08C9E8 100%)' }}
               >
                 <div>
@@ -153,8 +255,38 @@ export default function TogetherPage() {
         </Card>
       </div>
 
-      {/* Right 5-column Location & Saved Food Spots */}
+      {/* Right 5-column Couple Stats Bento, Location & Saved Food Spots */}
       <div className="space-y-5 lg:col-span-5 lg:space-y-6">
+        {/* Couple Stats 2x2 Bento */}
+        <div className="grid grid-cols-2 gap-3.5">
+          <Link href="/map">
+            <Card className="h-full space-y-1 transition-colors hover:border-[#08C9E8]">
+              <p className="text-xs font-semibold text-[var(--text-muted)]">{t.daysExtra.statsPlaces}</p>
+              <p className="text-2xl font-extrabold text-[#075BEE] dark:text-[#08C9E8]">6</p>
+            </Card>
+          </Link>
+          <Link href="/memories">
+            <Card className="h-full space-y-1 transition-colors hover:border-[#FF7FA3]">
+              <p className="text-xs font-semibold text-[var(--text-muted)]">{t.daysExtra.statsMemories}</p>
+              <p className="text-2xl font-extrabold text-[#FF7FA3]">24</p>
+            </Card>
+          </Link>
+          <Link href="/days">
+            <Card className="h-full space-y-1 transition-colors hover:border-[#08C9E8]">
+              <p className="text-xs font-semibold text-[var(--text-muted)]">{t.daysExtra.statsMilestones}</p>
+              <p className="text-2xl font-extrabold text-[var(--text-primary)]">{milestones.length + 2}</p>
+            </Card>
+          </Link>
+          <Link href="/days">
+            <Card className="h-full space-y-1 transition-colors hover:border-[#08C9E8]">
+              <p className="text-xs font-semibold text-[var(--text-muted)]">{t.daysExtra.statsStreak}</p>
+              <p className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                {breakdown.years}y {breakdown.months}m
+              </p>
+            </Card>
+          </Link>
+        </div>
+
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
