@@ -1,0 +1,1992 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>bnus. — Phase 01 Interactive UX Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
+    :root {
+      --bg-outer: #eef4f9;
+      --bg-app: #f7fafc;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eff5fa;
+      --bg-card-tint: linear-gradient(135deg, #e0f7ff 0%, #eef2ff 60%, #fff1f5 100%);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --cyan: #06b6d4;
+      --blue: #2563eb;
+      --brand-grad: linear-gradient(135deg, #06b6d4 0%, #2563eb 100%);
+      --warm-rose: #f43f5e;
+      --warm-amber: #f59e0b;
+      --success: #10b981;
+      --danger: #ef4444;
+      --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.10);
+      --map-bg: #dbeafe;
+      --map-road: #ffffff;
+      --map-park: #bbf7d0;
+      --map-water: #93c5fd;
+    }
+
+    [data-theme="dark"] {
+      --bg-outer: #050a14;
+      --bg-app: #0b1220;
+      --bg-surface: #111c30;
+      --bg-subtle: #182640;
+      --bg-card-tint: linear-gradient(135deg, rgba(6, 182, 212, 0.22) 0%, rgba(37, 99, 235, 0.22) 60%, rgba(244, 63, 94, 0.14) 100%);
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: #233554;
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.45);
+      --map-bg: #0f2137;
+      --map-road: #1e3a5f;
+      --map-park: #113a34;
+      --map-water: #0c4a6e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-outer);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: background 0.25s, color 0.25s;
+    }
+
+    /* Prototype Control Bar */
+    .proto-bar {
+      width: 100%;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: var(--shadow-sm);
+    }
+    .proto-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .proto-badge {
+      background: var(--brand-grad);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .proto-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .ctrl-btn {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .ctrl-btn:hover { border-color: var(--cyan); }
+    .ctrl-btn.active {
+      background: var(--brand-grad);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    /* App Shell */
+    .stage {
+      width: 100%;
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      padding: 20px 16px 32px;
+    }
+    .app-shell {
+      width: 396px;
+      max-width: 100%;
+      min-height: 760px;
+      max-height: 860px;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: 32px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      transition: width 0.25s ease, border-radius 0.25s ease;
+    }
+    .app-shell.desktop-mode {
+      width: min(1340px, 96vw);
+      height: calc(100vh - 96px);
+      min-height: 700px;
+      max-height: 920px;
+      border-radius: 20px;
+      flex-direction: row;
+    }
+
+    /* Desktop Sidebar */
+    .desktop-sidebar {
+      display: none;
+      width: 248px;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      padding: 22px 16px;
+      flex-direction: column;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .app-shell.desktop-mode .desktop-sidebar { display: flex; }
+    .app-shell.desktop-mode .bottom-nav { display: none; }
+    .app-shell.desktop-mode .app-header { padding: 16px 24px; }
+    .app-shell.desktop-mode .app-content { padding: 22px 24px; gap: 18px; }
+    .app-shell.desktop-mode .mobile-only-note { display: none; }
+
+    /* True Desktop Multi-Column Layouts */
+    .desktop-bento { display: flex; flex-direction: column; gap: 14px; }
+    .app-shell.desktop-mode .desktop-bento {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .app-shell.desktop-mode .hero-card.desktop-hero-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 24px 28px;
+      text-align: left;
+    }
+    .app-shell.desktop-mode .hero-card.desktop-hero-row .couple-avatars { margin-bottom: 0; justify-content: flex-start; }
+    .app-shell.desktop-mode .hero-card.desktop-hero-row .days-big,
+    .app-shell.desktop-mode .hero-card.desktop-hero-row .days-sub { text-align: right; }
+
+    .desktop-map-split { display: flex; flex-direction: column; gap: 14px; }
+    .app-shell.desktop-mode .desktop-map-split {
+      display: grid;
+      grid-template-columns: 380px minmax(0, 1fr);
+      gap: 18px;
+      height: 100%;
+      min-height: 580px;
+    }
+    .map-side-panel { display: flex; flex-direction: column; gap: 14px; }
+    .app-shell.desktop-mode .map-side-panel {
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .map-main-stage { position: relative; display: flex; flex-direction: column; }
+    .app-shell.desktop-mode .map-main-stage .map-canvas {
+      height: 100%;
+      min-height: 580px;
+      border-radius: 22px;
+    }
+    .floating-place-card {
+      display: none;
+    }
+    .app-shell.desktop-mode .floating-place-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      width: 320px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-md);
+      z-index: 10;
+    }
+    .place-item.selected {
+      border-color: var(--cyan);
+      background: rgba(6, 182, 212, 0.10);
+    }
+
+    .desktop-days-grid { display: flex; flex-direction: column; gap: 14px; }
+    .app-shell.desktop-mode .desktop-days-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .milestones-grid { display: flex; flex-direction: column; gap: 10px; }
+    .app-shell.desktop-mode .milestones-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .memories-gallery { display: flex; flex-direction: column; gap: 14px; }
+    .app-shell.desktop-mode .memories-gallery {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    .app-shell.desktop-mode .memories-gallery .photo-box { height: 185px; }
+
+    .desktop-settings-grid { display: flex; flex-direction: column; gap: 14px; }
+    .app-shell.desktop-mode .desktop-settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .desktop-unpaired-grid { display: flex; flex-direction: column; gap: 14px; }
+    .app-shell.desktop-mode .desktop-unpaired-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .sidebar-couple-mini {
+      margin-top: 18px;
+      padding: 12px;
+      border-radius: 16px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .desktop-modal-center { align-items: flex-end; }
+    .app-shell.desktop-mode .modal-backdrop { align-items: center; }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .bn-placeholder {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--brand-grad);
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: -0.5px;
+      box-shadow: 0 4px 12px rgba(6, 182, 212, 0.35);
+      flex-shrink: 0;
+    }
+    .brand-wordmark {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.6px;
+      line-height: 1;
+    }
+    .brand-wordmark span { color: var(--cyan); }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .side-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 24px;
+    }
+    .side-nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: 0.15s;
+    }
+    .side-nav-btn:hover { background: var(--bg-subtle); color: var(--text-primary); }
+    .side-nav-btn.active {
+      background: rgba(6, 182, 212, 0.14);
+      color: var(--blue);
+    }
+    [data-theme="dark"] .side-nav-btn.active { color: #38bdf8; }
+
+    /* Main Column */
+    .app-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .app-header {
+      padding: 16px 18px 12px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .app-shell.desktop-mode .mobile-brand { display: none; }
+    .desktop-page-title { display: none; font-size: 18px; font-weight: 800; }
+    .app-shell.desktop-mode .desktop-page-title { display: block; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      font-size: 16px;
+    }
+    .notif-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--warm-rose);
+      border-radius: 50%;
+      position: absolute;
+      top: 6px;
+      right: 6px;
+    }
+
+    .app-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Cards & Components */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .hero-card {
+      background: var(--bg-card-tint);
+      border: 1px solid rgba(6, 182, 212, 0.25);
+      border-radius: 24px;
+      padding: 18px;
+    }
+    .couple-avatars {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .avatar {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+      border: 3px solid var(--bg-surface);
+      box-shadow: var(--shadow-sm);
+    }
+    .avatar-a { background: linear-gradient(135deg, #06b6d4, #2563eb); }
+    .avatar-b { background: linear-gradient(135deg, #fb7185, #f43f5e); }
+    .heart-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .days-big {
+      text-align: center;
+      font-size: 36px;
+      font-weight: 800;
+      background: var(--brand-grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+    .days-sub {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pill-live { background: rgba(6, 182, 212, 0.16); color: #0891b2; }
+    [data-theme="dark"] .pill-live { color: #22d3ee; }
+    .pill-stale { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+    [data-theme="dark"] .pill-stale { color: #fbbf24; }
+    .pill-off { background: var(--bg-subtle); color: var(--text-muted); }
+    .pill-ok { background: rgba(16, 185, 129, 0.16); color: #059669; }
+    [data-theme="dark"] .pill-ok { color: #34d399; }
+    .pill-warn { background: rgba(244, 63, 94, 0.15); color: #e11d48; }
+    [data-theme="dark"] .pill-warn { color: #fb7185; }
+
+    .btn {
+      border: none;
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: 0.15s;
+    }
+    .btn-primary { background: var(--brand-grad); color: #fff; }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-soft { background: var(--bg-subtle); color: var(--text-primary); border: 1px solid var(--border); }
+    .btn-soft:hover { border-color: var(--cyan); }
+    .btn-danger { background: rgba(239, 68, 68, 0.12); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.25); }
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 10px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Map Canvas */
+    .map-canvas {
+      position: relative;
+      height: 300px;
+      border-radius: 18px;
+      background: var(--map-bg);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .map-main-stage.full-map {
+      position: fixed;
+      inset: 16px;
+      z-index: 200;
+      background: var(--bg-surface);
+      border-radius: 22px;
+      box-shadow: var(--shadow-md);
+      padding: 0;
+    }
+    .map-main-stage.full-map .map-canvas {
+      height: 100% !important;
+      min-height: 100% !important;
+      border-radius: 22px;
+    }
+    .map-toolbar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 12;
+      pointer-events: none;
+    }
+    .map-toolbar > * { pointer-events: auto; }
+    .map-loc-switcher {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 999px;
+      box-shadow: var(--shadow-sm);
+    }
+    .map-loc-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .map-loc-btn.active {
+      background: var(--brand-grad);
+      color: #fff;
+    }
+    .map-zoom-stack {
+      display: flex;
+      gap: 6px;
+    }
+    .map-fab {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      font-family: inherit;
+    }
+    .map-fab:hover { border-color: var(--cyan); }
+    #realMapContainer {
+      width: 100%;
+      height: 100%;
+    }
+    .ml-marker {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 2px solid var(--cyan);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+      cursor: pointer;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .ml-marker.want { border-color: var(--warm-amber); }
+    .ml-marker.tried { border-color: var(--success); }
+    .ml-marker.partner { background: var(--warm-rose); border-color: #fff; color: #fff; }
+    .ml-marker.me { background: var(--blue); border-color: #fff; color: #fff; }
+    .ml-marker.selected { box-shadow: 0 0 0 4px rgba(6, 182, 212, 0.45); transform: scale(1.07); }
+    .map-road-h { position: absolute; left: 0; right: 0; height: 10px; background: var(--map-road); opacity: 0.85; }
+    .map-road-v { position: absolute; top: 0; bottom: 0; width: 10px; background: var(--map-road); opacity: 0.85; }
+    .map-park { position: absolute; border-radius: 16px; background: var(--map-park); opacity: 0.7; }
+    .map-district-tag {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: var(--shadow-sm);
+    }
+    .map-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.15s;
+      z-index: 3;
+    }
+    .map-pin:hover { transform: translate(-50%, -108%) scale(1.06); }
+    .pin-bubble {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 2px solid var(--cyan);
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: var(--shadow-sm);
+    }
+    .pin-bubble.food-want { border-color: var(--warm-amber); }
+    .pin-bubble.food-tried { border-color: var(--success); }
+    .pin-bubble.partner { border-color: var(--warm-rose); background: var(--warm-rose); color: #fff; }
+    .pin-bubble.me { border-color: var(--blue); background: var(--blue); color: #fff; }
+    .approx-ring {
+      position: absolute;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(6, 182, 212, 0.22);
+      border: 1.5px dashed var(--cyan);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    /* Segmented 3-level control */
+    .seg-control {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-subtle);
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+      border: 1px solid var(--border);
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 8px 6px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .seg-btn.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+    }
+    .seg-btn.active.live { color: var(--blue); }
+    [data-theme="dark"] .seg-btn.active.live { color: #38bdf8; }
+
+    /* Food List */
+    .place-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .place-item:hover { border-color: var(--cyan); }
+    .place-item + .place-item { margin-top: 8px; }
+
+    /* Memories Photo Mock */
+    .photo-box {
+      height: 150px;
+      border-radius: 14px;
+      display: flex;
+      align-items: flex-end;
+      padding: 12px;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      position: relative;
+      overflow: hidden;
+    }
+    .photo-grad-1 { background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 55%, #ec4899 100%); }
+    .photo-grad-2 { background: linear-gradient(135deg, #f59e0b 0%, #ef4444 60%, #8b5cf6 100%); }
+    .photo-grad-3 { background: linear-gradient(135deg, #10b981 0%, #06b6d4 60%, #3b82f6 100%); }
+
+    /* Settings Row */
+    .set-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .set-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .set-row:first-child { padding-top: 0; }
+
+    /* Toggle Switch */
+    .switch {
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--border);
+      position: relative;
+      cursor: pointer;
+      border: none;
+      transition: 0.2s;
+      flex-shrink: 0;
+    }
+    .switch.on { background: var(--cyan); }
+    .switch::after {
+      content: '';
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      transition: 0.2s;
+    }
+    .switch.on::after { left: 23px; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 8px 6px 12px;
+    }
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 2px;
+      border-radius: 10px;
+    }
+    .nav-btn .ico { font-size: 18px; line-height: 1; }
+    .nav-btn.active { color: var(--blue); }
+    [data-theme="dark"] .nav-btn.active { color: #38bdf8; }
+
+    /* Modal Overlay */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: var(--shadow-md);
+      max-height: 85%;
+      overflow-y: auto;
+    }
+    .input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+    .toast {
+      position: absolute;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 80;
+      white-space: nowrap;
+      max-width: 90%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast.show { opacity: 1; }
+    .muted { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .brand-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <!-- Prototype Control Bar -->
+  <div class="proto-bar">
+    <div class="proto-title">
+      <span class="proto-badge">PHASE 01 UX PROTOTYPE</span>
+      <span>bnus. — <em>Just us, always.</em> (BStudio Clickable Mockup)</span>
+    </div>
+    <div class="proto-controls">
+      <button class="ctrl-btn active" id="btnStatePaired" onclick="setPairState('paired')">💑 Đã kết nối</button>
+      <button class="ctrl-btn" id="btnStateEmpty" onclick="setPairState('unpaired')">✨ Chưa kết nối (Empty)</button>
+      <button class="ctrl-btn" id="btnTheme" onclick="toggleTheme()">🌙 Dark</button>
+      <button class="ctrl-btn" id="btnLang" onclick="toggleLang()">🌐 VI → EN</button>
+      <button class="ctrl-btn" id="btnViewport" onclick="toggleViewport()">💻 Desktop</button>
+    </div>
+  </div>
+
+  <!-- Main Interactive Stage -->
+  <div class="stage">
+    <div class="app-shell" id="appShell">
+      <!-- Desktop Sidebar -->
+      <aside class="desktop-sidebar">
+        <div>
+          <div class="brand-lockup">
+            <div class="bn-placeholder" title="Placeholder — Chờ Logo BN gốc từ Chủ dự án">BN</div>
+            <div>
+              <div class="brand-wordmark">bnus<span>.</span></div>
+              <div class="brand-sub">Couple · Just us, always.</div>
+            </div>
+          </div>
+          <nav class="side-nav" id="desktopNav"></nav>
+          <div class="sidebar-couple-mini" id="sidebarCoupleMini"></div>
+        </div>
+        <div class="brand-note" id="brandNoteDesktop"></div>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="app-main">
+        <header class="app-header">
+          <div class="brand-lockup mobile-brand">
+            <div class="bn-placeholder" title="Placeholder — Chờ Logo BN gốc">BN</div>
+            <div>
+              <div class="brand-wordmark">bnus<span>.</span></div>
+              <div class="brand-sub">Just us, always.</div>
+            </div>
+          </div>
+          <div class="desktop-page-title" id="desktopPageTitle">Together</div>
+          <div class="header-actions">
+            <button class="icon-btn" onclick="toggleTheme()" title="Light/Dark">🌓</button>
+            <button class="icon-btn" onclick="openNotifications()" title="Notifications">
+              🔔<span class="notif-dot"></span>
+            </button>
+          </div>
+        </header>
+
+        <main class="app-content" id="appContent"></main>
+
+        <nav class="bottom-nav" id="bottomNav"></nav>
+      </div>
+
+      <!-- Modal & Toast -->
+      <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+        <div class="modal-sheet" id="modalSheet"></div>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      lang: 'vi',
+      theme: 'light',
+      viewport: 'mobile',
+      pairState: 'paired', // 'paired' | 'unpaired'
+      pendingInviteSent: false,
+      activeTab: 'together', // 'together' | 'map' | 'days' | 'memories' | 'settings'
+      myLocationMode: 'off', // 'off' | 'approx' | 'exact'
+      locationConsentAccepted: false,
+      partnerLocationLive: true,
+      lastUpdatedText: { vi: 'Vừa xong', en: 'Just now' },
+      foodFilter: 'all', // 'all' | 'want' | 'tried'
+      selectedPlaceId: 4,
+      currentArea: 'q7', // 'q7' | 'q5' | 'all'
+      fullMap: false,
+      areas: {
+        q7: { name: 'Quận 7', lat: 10.7295, lng: 106.7195, zoom: 14.2 },
+        q5: { name: 'Quận 5', lat: 10.7536, lng: 106.6642, zoom: 14.4 },
+        all: { name: 'TP.HCM', lat: 10.7420, lng: 106.6920, zoom: 12.2 }
+      },
+      places: [
+        { id: 4, name: 'Pizza 4P\'s Phú Mỹ Hưng', district: 'Quận 7', area: 'q7', status: 'tried', note: 'Burrata Parma Ham chân ái của Trí & Thư ❤️', lat: 10.7289, lng: 106.7186 },
+        { id: 5, name: 'Lẩu Bò Nhà Gỗ Q7', district: 'Quận 7', area: 'q7', status: 'want', note: 'Lưu sẵn tối mưa Quận 7 đi ăn nóng hổi!', lat: 10.7332, lng: 106.7138 },
+        { id: 6, name: 'The Running Bean Crescent', district: 'Quận 7', area: 'q7', status: 'tried', note: 'Ngồi view hồ Bán Nguyệt cực chill.', lat: 10.7271, lng: 106.7224 },
+        { id: 1, name: 'Dimsum Bảo Ký', district: 'Quận 5', area: 'q5', status: 'want', note: 'Nghe khen há cảo tôm & chân gà tàu xì ngon lắm!', lat: 10.7541, lng: 106.6634 },
+        { id: 2, name: 'Chè Hà Ký', district: 'Quận 5', area: 'q5', status: 'tried', note: 'Đã ăn 2 lần! Hột gà trà & quy linh cao đỉnh.', lat: 10.7530, lng: 106.6672 },
+        { id: 3, name: 'Hủ Tiếu Sa Tế Nai', district: 'Quận 5', area: 'q5', status: 'want', note: 'Để dành tối mát đi date Quận 5 ghé thử.', lat: 10.7518, lng: 106.6601 }
+      ],
+      startDate: '2022-08-02',
+      pendingDateProposal: null,
+      milestones: [
+        { title: { vi: 'Kỷ niệm 1.600 ngày bên nhau', en: '1,600 Days Together' }, daysLeft: 14, date: '19/12/2026' },
+        { title: { vi: 'Kỷ niệm 5 năm yêu nhau', en: '5th Anniversary' }, daysLeft: 240, date: '02/08/2027' },
+        { title: { vi: 'Sinh nhật Minh Thư (Krystal)', en: "Minh Thu (Krystal)'s Birthday" }, daysLeft: 62, date: '04/02/2027' },
+        { title: { vi: 'Sinh nhật Quang Trí (Bryan)', en: "Quang Tri (Bryan)'s Birthday" }, daysLeft: 188, date: '11/06/2027' }
+      ],
+      driveConnected: true,
+      memoriesTab: 'timeline', // 'timeline' | 'albums'
+      uploadErrorDemo: false,
+      memories: [
+        { id: 1, title: { vi: 'Chuyến đi Đà Lạt cuối thu', en: 'Late Autumn Trip to Da Lat' }, caption: { vi: 'Quang Trí & Minh Thư uống cacao nóng lúc 6h sáng ❤️', en: 'Bryan & Krystal having hot cocoa at 6 AM ❤️' }, date: '02/12/2026', size: '420 KB (WebP)', grad: 'photo-grad-1', shared: true },
+        { id: 2, title: { vi: 'Date tối Quận 7 — Hồ Bán Nguyệt', en: 'District 7 Night Date — Crescent Lake' }, caption: { vi: 'Đi dạo gió mát rồi ghé Pizza 4P\'s!', en: 'Evening breeze walk & Pizza 4P\'s!' }, date: '24/11/2026', size: '385 KB (WebP)', grad: 'photo-grad-2', shared: true },
+        { id: 3, title: { vi: 'Food tour Quận 5 — Chè Hà Ký', en: 'District 5 Food Tour — Ha Ky Dessert' }, caption: { vi: 'Ăn no căng bụng vẫn ghé thêm chè ✨', en: 'Super full yet still stopped for dessert ✨' }, date: '15/11/2026', size: '405 KB (WebP)', grad: 'photo-grad-3', shared: true }
+      ],
+      notifPush: true,
+      notifEmailAnniv: true,
+      notifHideLockscreen: true
+    };
+
+    const i18n = {
+      vi: {
+        tabs: { together: 'Together', map: 'Map', days: 'Days', memories: 'Memories', settings: 'Cài đặt' },
+        brandNote: 'Logo BN tạm thời (placeholder) — sẽ thay bằng file Logo BN gốc của Chủ dự án ở Phase 02.',
+        together: {
+          daysLabel: 'NGÀY BÊN NHAU',
+          since: 'Bắt đầu từ',
+          nextMilestone: 'Sắp tới: Kỷ niệm 1.600 ngày (còn 14 ngày)',
+          locTitle: 'Trạng thái vị trí',
+          you: 'Quang Trí (Bryan)',
+          partner: 'Minh Thư (Krystal)',
+          off: 'Đang tắt',
+          approx: 'Gần đúng (~500m)',
+          exact: 'Chính xác (GPS)',
+          live: 'Trực tiếp',
+          stale: 'Gần nhất · 25p trước',
+          latestMem: 'Kỷ niệm gần nhất',
+          openMap: 'Mở Map & Quán ngon',
+          addMem: 'Đăng kỷ niệm mới'
+        },
+        map: {
+          district: '📍 Tự động theo GPS của bạn',
+          yourShare: 'Chia sẻ vị trí của bạn (Mặc định Tắt)',
+          modeOff: 'Tắt',
+          modeApprox: 'Gần đúng',
+          modeExact: 'Chính xác',
+          privacyHint: 'Chỉ Minh Thư (Krystal) thấy khi bạn bật. Không lưu lịch sử vị trí. Tắt bất kỳ lúc nào.',
+          refreshNow: 'Cập nhật ngay',
+          toggleStale: 'Giả lập vị trí cũ (25p)',
+          nearbyTitle: 'Quán đã lưu gần vị trí hiện tại',
+          pinNew: '+ Ghim quán',
+          filterAll: 'Tất cả',
+          filterWant: 'Muốn thử',
+          filterTried: 'Đã ăn',
+          wantTag: 'Muốn thử',
+          triedTag: 'Đã ăn & thích',
+          directions: 'Chỉ đường (Google Maps)'
+        },
+        days: {
+          title: 'Hành trình của Quang Trí & Minh Thư',
+          proposeBtn: 'Đề xuất đổi ngày',
+          pendingTitle: 'Đang chờ Minh Thư xác nhận (2 chiều)',
+          pendingDesc: 'Bạn đã đề xuất đổi ngày bắt đầu thành',
+          simApprove: 'Giả lập Minh Thư Đồng ý',
+          simReject: 'Giả lập Minh Thư Từ chối',
+          upcoming: 'Cột mốc sắp tới',
+          addMilestone: '+ Thêm mốc'
+        },
+        memories: {
+          driveOk: 'BYO Google Drive đã kết nối',
+          driveSub: 'Quyền tối thiểu (drive.file) · Tự nén WebP ~400KB · $0 lưu trữ',
+          driveOff: 'Chưa nối BYO Google Drive',
+          connectDrive: 'Kết nối Drive',
+          timeline: 'Dòng thời gian',
+          albums: 'Album chung',
+          addBtn: '+ Đăng ảnh',
+          retryBanner: 'Lỗi mạng khi tải ảnh lên Google Drive. Caption của bạn vẫn được giữ nguyên.',
+          retryBtn: 'Thử lại ngay',
+          simFail: 'Giả lập lỗi tải ảnh',
+          sharedBadge: 'Chung (2 người)'
+        },
+        settings: {
+          account: 'Tài khoản & Bảo mật (1B)',
+          accountSub: 'bryan@bnus.app · Đã xác minh email',
+          lang: 'Ngôn ngữ giao diện',
+          theme: 'Giao diện Sáng / Tối',
+          push: 'Web Push thông báo',
+          emailAnniv: 'Email nhắc ngày kỷ niệm (7d, 1d, đúng ngày)',
+          lockHide: 'Ẩn chi tiết nhạy cảm trên màn hình khóa',
+          drive: 'BYO Google Drive (7C-BYO)',
+          legal: 'Chính sách Quyền riêng tư & Điều khoản (Nghị định 13)',
+          viewLegal: 'Xem bản nháp',
+          dangerZone: 'Vòng đời Couple Space & Tài khoản (9A)',
+          leaveSpace: 'Rời Couple Space',
+          deleteAcc: 'Xóa tài khoản'
+        },
+        unpaired: {
+          title: 'Không gian riêng cho hai bạn',
+          sub: 'Kết nối với người yêu để mở BNUS Together, Map, Days và Memories. Không bao giờ tự động kết nối khi chưa có sự đồng ý hai chiều.',
+          byUser: 'Cách A: Tìm theo Username',
+          userPlaceholder: 'Nhập username người yêu (vd: @krystal.thu)',
+          sendReq: 'Gửi yêu cầu kết nối',
+          byCode: 'Cách B: Invitation Link / Code',
+          codeHint: 'Mã mời có hiệu lực 24h và có thể thu hồi bất kỳ lúc nào:',
+          copyCode: 'Sao chép mã mời',
+          pendingMsg: 'Đã gửi yêu cầu kết nối tới @krystal.thu — Đang chờ xác nhận.',
+          revoke: 'Thu hồi lời mời',
+          acceptDemo: 'Giả lập Minh Thư bấm Chấp nhận → Vào Couple Space'
+        }
+      },
+      en: {
+        tabs: { together: 'Together', map: 'Map', days: 'Days', memories: 'Memories', settings: 'Settings' },
+        brandNote: 'Temporary BN placeholder — will be replaced with the official BN monogram file in Phase 02.',
+        together: {
+          daysLabel: 'DAYS TOGETHER',
+          since: 'Since',
+          nextMilestone: 'Upcoming: 1,600 Days Together (in 14 days)',
+          locTitle: 'Location Sharing Status',
+          you: 'Quang Tri (Bryan)',
+          partner: 'Minh Thu (Krystal)',
+          off: 'Off',
+          approx: 'Approximate (~500m)',
+          exact: 'Precise (GPS)',
+          live: 'Live now',
+          stale: 'Last seen · 25m ago',
+          latestMem: 'Latest Memory',
+          openMap: 'Open Map & Food Pins',
+          addMem: 'Post New Memory'
+        },
+        map: {
+          district: '📍 Auto-synced to your GPS',
+          yourShare: 'Your Location Sharing (Off by default)',
+          modeOff: 'Off',
+          modeApprox: 'Approx',
+          modeExact: 'Precise',
+          privacyHint: 'Only Minh Thu (Krystal) can see when enabled. No location history stored. Turn off anytime.',
+          refreshNow: 'Update Now',
+          toggleStale: 'Simulate Stale (25m)',
+          nearbyTitle: 'Saved Food Spots Near You',
+          pinNew: '+ Pin Spot',
+          filterAll: 'All',
+          filterWant: 'Want to try',
+          filterTried: 'Tried',
+          wantTag: 'Want to try',
+          triedTag: 'Tried & loved',
+          directions: 'Directions (Google Maps)'
+        },
+        days: {
+          title: 'Bryan & Krystal Journey',
+          proposeBtn: 'Propose Date Change',
+          pendingTitle: 'Waiting for Krystal to confirm (2-step)',
+          pendingDesc: 'You proposed changing the start date to',
+          simApprove: 'Simulate Krystal Accepts',
+          simReject: 'Simulate Krystal Declines',
+          upcoming: 'Upcoming Milestones',
+          addMilestone: '+ Milestone'
+        },
+        memories: {
+          driveOk: 'BYO Google Drive Connected',
+          driveSub: 'Minimal scope (drive.file) · Auto WebP ~400KB · $0 storage',
+          driveOff: 'BYO Google Drive Disconnected',
+          connectDrive: 'Connect Drive',
+          timeline: 'Timeline',
+          albums: 'Shared Albums',
+          addBtn: '+ Add Photo',
+          retryBanner: 'Network error uploading to Google Drive. Your caption is safely preserved.',
+          retryBtn: 'Retry Upload',
+          simFail: 'Simulate Upload Error',
+          sharedBadge: 'Shared (2 people)'
+        },
+        settings: {
+          account: 'Account & Security (1B)',
+          accountSub: 'bryan@bnus.app · Email verified',
+          lang: 'App Language',
+          theme: 'Light / Dark Theme',
+          push: 'Web Push Notifications',
+          emailAnniv: 'Anniversary Email Reminders (7d, 1d, on day)',
+          lockHide: 'Hide sensitive details on lock screen',
+          drive: 'BYO Google Drive (7C-BYO)',
+          legal: 'Privacy Policy & Terms (Decree 13/2023)',
+          viewLegal: 'Preview Draft',
+          dangerZone: 'Couple Space & Account Lifecycle (9A)',
+          leaveSpace: 'Leave Couple Space',
+          deleteAcc: 'Delete Account'
+        },
+        unpaired: {
+          title: 'A private space just for two',
+          sub: 'Connect with your partner to unlock BNUS Together, Map, Days, and Memories. Connections always require mutual consent.',
+          byUser: 'Method A: Find by Username',
+          userPlaceholder: 'Enter partner username (e.g. @krystal.thu)',
+          sendReq: 'Send Connection Request',
+          byCode: 'Method B: Invitation Link / Code',
+          codeHint: 'Invite code expires in 24h and can be revoked anytime:',
+          copyCode: 'Copy Invite Code',
+          pendingMsg: 'Connection request sent to @krystal.thu — Awaiting confirmation.',
+          revoke: 'Revoke Request',
+          acceptDemo: 'Simulate Krystal Accepts → Enter Couple Space'
+        }
+      }
+    };
+
+    const t = () => i18n[state.lang];
+
+    function calcDays() {
+      const start = new Date(state.startDate + 'T00:00:00');
+      const now = new Date('2026-12-05T00:00:00');
+      return Math.max(1, Math.floor((now - start) / (1000 * 60 * 60 * 24)));
+    }
+
+    function formatDateVN(iso) {
+      const [y, m, d] = iso.split('-');
+      return state.lang === 'vi' ? `${d}/${m}/${y}` : `${m}/${d}/${y}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function openModal(html) {
+      document.getElementById('modalSheet').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.getElementById('btnTheme').textContent = state.theme === 'light' ? '🌙 Dark' : '☀️ Light';
+      render();
+    }
+
+    function toggleLang() {
+      state.lang = state.lang === 'vi' ? 'en' : 'vi';
+      document.getElementById('btnLang').textContent = state.lang === 'vi' ? '🌐 VI → EN' : '🌐 EN → VI';
+      render();
+    }
+
+    function toggleViewport() {
+      state.viewport = state.viewport === 'mobile' ? 'desktop' : 'mobile';
+      document.getElementById('appShell').classList.toggle('desktop-mode', state.viewport === 'desktop');
+      document.getElementById('btnViewport').textContent = state.viewport === 'mobile' ? '💻 Desktop' : '📱 Mobile';
+      render();
+    }
+
+    function setPairState(s) {
+      state.pairState = s;
+      document.getElementById('btnStatePaired').classList.toggle('active', s === 'paired');
+      document.getElementById('btnStateEmpty').classList.toggle('active', s === 'unpaired');
+      render();
+    }
+
+    function setTab(tab) {
+      state.activeTab = tab;
+      render();
+    }
+
+    function renderNav() {
+      const items = [
+        { id: 'together', ico: '💞', label: t().tabs.together },
+        { id: 'map', ico: '🗺️', label: t().tabs.map },
+        { id: 'days', ico: '📅', label: t().tabs.days },
+        { id: 'memories', ico: '📸', label: t().tabs.memories },
+        { id: 'settings', ico: '⚙️', label: t().tabs.settings }
+      ];
+      document.getElementById('bottomNav').innerHTML = items.map(it => `
+        <button class="nav-btn ${state.activeTab === it.id ? 'active' : ''}" onclick="setTab('${it.id}')">
+          <span class="ico">${it.ico}</span><span>${it.label}</span>
+        </button>
+      `).join('');
+      document.getElementById('desktopNav').innerHTML = items.map(it => `
+        <button class="side-nav-btn ${state.activeTab === it.id ? 'active' : ''}" onclick="setTab('${it.id}')">
+          <span>${it.ico}</span><span>${it.label}</span>
+        </button>
+      `).join('');
+      document.getElementById('desktopPageTitle').textContent = t().tabs[state.activeTab];
+      document.getElementById('brandNoteDesktop').textContent = t().brandNote;
+      document.getElementById('sidebarCoupleMini').innerHTML = state.pairState === 'paired'
+        ? `
+          <div class="row">
+            <strong style="font-size:12px;">💑 Bryan & Krystal</strong>
+            <span class="pill pill-live">${calcDays()}d</span>
+          </div>
+          <div class="muted" style="font-size:11px;">
+            ${state.lang === 'vi' ? 'Vị trí của bạn:' : 'Your location:'} <strong>${state.myLocationMode === 'off' ? t().map.modeOff : state.myLocationMode === 'approx' ? t().map.modeApprox : t().map.modeExact}</strong>
+          </div>
+        `
+        : `<div class="muted" style="font-size:11.5px;">✨ ${state.lang === 'vi' ? 'Chưa kết nối Couple Space' : 'Not paired yet'}</div>`;
+    }
+
+    function renderUnpaired() {
+      const u = t().unpaired;
+      return `
+        <div class="hero-card stack" style="text-align:center;">
+          <div style="font-size:34px;">💌</div>
+          <div style="font-size:18px; font-weight:800;">${u.title}</div>
+          <div class="muted">${u.sub}</div>
+        </div>
+        ${state.pendingInviteSent ? `
+          <div class="card stack" style="border-color: var(--cyan);">
+            <div class="pill pill-live">⏳ Pending</div>
+            <div style="font-size:13px; font-weight:700;">${u.pendingMsg}</div>
+            <div class="row">
+              <button class="btn btn-primary btn-sm" style="flex:1;" onclick="setPairState('paired'); state.pendingInviteSent=false; showToast('🎉 Couple Space activated!')">${u.acceptDemo}</button>
+            </div>
+            <button class="btn btn-soft btn-sm" onclick="state.pendingInviteSent=false; render(); showToast('Đã thu hồi lời mời')">${u.revoke}</button>
+          </div>
+        ` : `
+          <div class="desktop-unpaired-grid">
+            <div class="card stack">
+              <div class="section-title">${u.byUser}</div>
+              <input class="input" id="partnerUsernameInput" placeholder="${u.userPlaceholder}" value="@krystal.thu" />
+              <button class="btn btn-primary" onclick="state.pendingInviteSent=true; render(); showToast('Đã gửi yêu cầu kết nối!')">${u.sendReq}</button>
+            </div>
+            <div class="card stack">
+              <div class="section-title">${u.byCode}</div>
+              <div class="muted">${u.codeHint}</div>
+              <div class="row" style="background:var(--bg-subtle); padding:10px 14px; border-radius:12px; border:1px dashed var(--cyan);">
+                <strong style="letter-spacing:2px; font-size:16px; color:var(--blue);">BNUS-7429</strong>
+                <button class="btn btn-soft btn-sm" onclick="showToast('📋 Copied: https://bnus.bryanportfolio.io.vn/invite/BNUS-7429')">${u.copyCode}</button>
+              </div>
+            </div>
+          </div>
+        `}
+      `;
+    }
+
+    function renderTogether() {
+      const tg = t().together;
+      const myBadge = state.myLocationMode === 'off'
+        ? `<span class="pill pill-off">● ${tg.off}</span>`
+        : state.myLocationMode === 'approx'
+          ? `<span class="pill pill-live">● ${tg.approx}</span>`
+          : `<span class="pill pill-live">● ${tg.exact}</span>`;
+      const partnerBadge = state.partnerLocationLive
+        ? `<span class="pill pill-live">● ${tg.live}</span>`
+        : `<span class="pill pill-stale">● ${tg.stale}</span>`;
+      const recentMems = state.memories.slice(0, state.viewport === 'desktop' ? 2 : 1);
+      return `
+        <div class="desktop-bento">
+          <div class="stack" style="gap:16px;">
+            <div class="hero-card desktop-hero-row">
+              <div>
+                <div class="couple-avatars">
+                  <div class="avatar avatar-a">QT</div>
+                  <div class="heart-badge">❤️</div>
+                  <div class="avatar avatar-b">MT</div>
+                </div>
+                <div style="text-align:${state.viewport==='desktop'?'left':'center'}; font-weight:800; font-size:15.5px; margin-top:6px;">Quang Trí (Bryan) & Minh Thư (Krystal)</div>
+                <div class="muted" style="text-align:${state.viewport==='desktop'?'left':'center'};">${tg.since} ${formatDateVN(state.startDate)}</div>
+              </div>
+              <div>
+                <div class="days-big">${calcDays()}</div>
+                <div style="text-align:${state.viewport==='desktop'?'right':'center'}; font-size:11px; font-weight:800; letter-spacing:1.2px; color:var(--text-muted);">${tg.daysLabel}</div>
+                <div class="days-sub">${tg.nextMilestone}</div>
+              </div>
+            </div>
+
+            <div class="card stack">
+              <div class="section-head" style="margin-bottom:0;">
+                <span class="section-title">✨ ${tg.latestMem}</span>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <span class="pill pill-ok">BYO Google Drive</span>
+                  <button class="btn btn-soft btn-sm" onclick="setTab('memories')">${state.lang==='vi'?'Xem tất cả':'View all'} →</button>
+                </div>
+              </div>
+              <div class="${state.viewport==='desktop'?'grid-2':'stack'}">
+                ${recentMems.map(item => `
+                  <div class="stack" style="gap:6px;">
+                    <div class="photo-box ${item.grad}">
+                      <div>
+                        <div>${item.title[state.lang]}</div>
+                        <div style="font-size:11px; opacity:0.9; font-weight:500;">${item.date} · ${item.size}</div>
+                      </div>
+                    </div>
+                    <div class="muted">${item.caption[state.lang]}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="stack" style="gap:16px;">
+            <div class="card stack">
+              <div class="section-head" style="margin-bottom:2px;">
+                <span class="section-title">📍 ${tg.locTitle}</span>
+                <button class="btn btn-soft btn-sm" onclick="setTab('map')">Map →</button>
+              </div>
+              <div class="row">
+                <span style="font-size:13px; font-weight:600;">${tg.you}</span>
+                ${myBadge}
+              </div>
+              <div class="row">
+                <span style="font-size:13px; font-weight:600;">${tg.partner}</span>
+                ${partnerBadge}
+              </div>
+              <div class="grid-2" style="margin-top:4px;">
+                <button class="btn btn-primary btn-sm" onclick="setTab('map')">🍜 ${tg.openMap}</button>
+                <button class="btn btn-soft btn-sm" onclick="setTab('memories')">📸 ${tg.addMem}</button>
+              </div>
+            </div>
+
+            <div class="card stack">
+              <div class="section-head" style="margin-bottom:0;">
+                <span class="section-title">🍜 ${t().map.nearbyTitle} (${state.areas[state.currentArea].name})</span>
+                <button class="btn btn-soft btn-sm" onclick="setTab('map')">+ ${state.lang==='vi'?'Ghim':'Pin'}</button>
+              </div>
+              ${getSortedPlaces().slice(0, 3).map(p => `
+                <div class="place-item" onclick="state.selectedPlaceId=${p.id}; setTab('map');">
+                  <div>
+                    <div style="font-size:13px; font-weight:700;">${p.name}</div>
+                    <div class="muted">${p.district} · <strong>${formatDist(p.dist)}</strong></div>
+                  </div>
+                  <span class="pill ${p.status==='tried'?'pill-ok':'pill-stale'}">${p.status==='tried'?t().map.triedTag:t().map.wantTag}</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="brand-note mobile-only-note">${t().brandNote}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function requestLocationMode(mode) {
+      if (mode === 'off') {
+        state.myLocationMode = 'off';
+        render();
+        showToast(state.lang === 'vi' ? '🔒 Đã tắt chia sẻ vị trí & ẩn tọa độ ngay lập tức.' : '🔒 Location sharing turned off immediately.');
+        return;
+      }
+      if (!state.locationConsentAccepted) {
+        openModal(`
+          <div class="stack">
+            <div style="font-size:16px; font-weight:800;">🛡️ ${state.lang === 'vi' ? 'Xác nhận chia sẻ vị trí tự nguyện' : 'Voluntary Location Sharing Consent'}</div>
+            <div class="muted">
+              ${state.lang === 'vi'
+                ? '• Chỉ duy nhất <strong>Minh Thư (Krystal)</strong> trong Couple Space thấy vị trí của bạn.<br>• BNUS <strong>không lưu lịch sử di chuyển</strong> (chỉ giữ vị trí gần nhất).<br>• Trên Web App, vị trí chỉ cập nhật khi bạn đang mở trang.<br>• Bạn có thể <strong>Tắt bất kỳ lúc nào</strong> không cần sự đồng ý của đối phương.'
+                : '• Only <strong>Minh Thu (Krystal)</strong> in your Couple Space can see your location.<br>• BNUS stores <strong>no location history</strong> (last known location only).<br>• On Web App, location updates only while the app is open.<br>• You can turn it <strong>Off anytime</strong> unilaterally.'}
+            </div>
+            <div class="row" style="margin-top:6px;">
+              <button class="btn btn-soft" style="flex:1;" onclick="closeModal()">${state.lang === 'vi' ? 'Để sau' : 'Cancel'}</button>
+              <button class="btn btn-primary" style="flex:1;" onclick="state.locationConsentAccepted=true; state.myLocationMode='${mode}'; closeModal(); render(); showToast('✅ Đã bật chia sẻ vị trí!')">${state.lang === 'vi' ? 'Tôi đồng ý bật' : 'I Agree & Enable'}</button>
+            </div>
+          </div>
+        `);
+        return;
+      }
+      state.myLocationMode = mode;
+      render();
+      showToast(mode === 'approx'
+        ? (state.lang === 'vi' ? '📍 Đang chia sẻ vị trí gần đúng (~500m)' : '📍 Sharing approximate location (~500m)')
+        : (state.lang === 'vi' ? '📍 Đang chia sẻ vị trí chính xác (GPS)' : '📍 Sharing precise GPS location'));
+    }
+
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = x => x * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function formatDist(m) {
+      return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + 'm';
+    }
+
+    function getSortedPlaces() {
+      const ref = state.areas[state.currentArea];
+      return state.places
+        .map(p => ({ ...p, dist: haversineMeters(ref.lat, ref.lng, p.lat, p.lng) }))
+        .sort((a, b) => a.dist - b.dist);
+    }
+
+    function setArea(areaKey) {
+      state.currentArea = areaKey;
+      const sorted = getSortedPlaces();
+      if (sorted[0]) state.selectedPlaceId = sorted[0].id;
+      render();
+      showToast(`📍 ${state.lang === 'vi' ? 'Vị trí hiện tại:' : 'Current area:'} ${state.areas[areaKey].name}`);
+    }
+
+    function toggleFullMap() {
+      state.fullMap = !state.fullMap;
+      render();
+    }
+
+    function zoomMap(delta) {
+      if (window._bnusMap) {
+        if (delta > 0) window._bnusMap.zoomIn();
+        else window._bnusMap.zoomOut();
+      }
+    }
+
+    function openPlaceDetail(id) {
+      const p = getSortedPlaces().find(x => x.id === id);
+      if (!p) return;
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+      openModal(`
+        <div class="stack">
+          <div class="row">
+            <div style="font-size:17px; font-weight:800;">🍜 ${p.name}</div>
+            <span class="pill ${p.status === 'tried' ? 'pill-ok' : 'pill-stale'}">${p.status === 'tried' ? t().map.triedTag : t().map.wantTag}</span>
+          </div>
+          <div class="muted">📍 ${p.district} · ${state.lang === 'vi' ? 'Cách bạn' : 'Distance'} <strong>${formatDist(p.dist)}</strong></div>
+          <div class="card" style="background:var(--bg-subtle); padding:12px;">
+            <div style="font-size:12px; font-weight:700; margin-bottom:4px;">📝 ${state.lang === 'vi' ? 'Ghi chú của Trí & Thư:' : 'Bryan & Krystal note:'}</div>
+            <div style="font-size:13px;">${p.note}</div>
+          </div>
+          <a href="${gmapsUrl}" target="_blank" rel="noopener" class="btn btn-primary" style="text-decoration:none;">🧭 ${t().map.directions}</a>
+          <div class="row">
+            <button class="btn btn-soft btn-sm" style="flex:1;" onclick="togglePlaceStatus(${p.id})">
+              ${p.status === 'want' ? (state.lang === 'vi' ? '✅ Đánh dấu Đã ăn' : '✅ Mark as Tried') : (state.lang === 'vi' ? '⭐ Chuyển về Muốn thử' : '⭐ Move to Want to try')}
+            </button>
+            <button class="btn btn-soft btn-sm" onclick="closeModal()">${state.lang === 'vi' ? 'Đóng' : 'Close'}</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function togglePlaceStatus(id) {
+      const p = state.places.find(x => x.id === id);
+      if (p) p.status = p.status === 'want' ? 'tried' : 'want';
+      closeModal();
+      render();
+      showToast(state.lang === 'vi' ? '✅ Đã cập nhật trạng thái quán!' : '✅ Updated spot status!');
+    }
+
+    function openAddPlaceModal() {
+      openModal(`
+        <div class="stack">
+          <div style="font-size:16px; font-weight:800;">📌 ${state.lang === 'vi' ? 'Ghim quán ngon mới (Quận 5)' : 'Pin a New Food Spot'}</div>
+          <div>
+            <label style="font-size:12px; font-weight:700;">${state.lang === 'vi' ? 'Tên quán' : 'Spot name'}</label>
+            <input class="input" id="newPlaceName" placeholder="${state.lang === 'vi' ? 'vd: Mì vịt tiềm A Cón' : 'e.g. Duck Noodle A Con'}" />
+          </div>
+          <div>
+            <label style="font-size:12px; font-weight:700;">${state.lang === 'vi' ? 'Dán link Google Maps (hoặc dùng vị trí hiện tại)' : 'Paste Google Maps link (or use current location)'}</label>
+            <input class="input" id="newPlaceLink" placeholder="https://maps.app.goo.gl/..." />
+          </div>
+          <div>
+            <label style="font-size:12px; font-weight:700;">${state.lang === 'vi' ? 'Ghi chú chung' : 'Shared note'}</label>
+            <input class="input" id="newPlaceNote" placeholder="${state.lang === 'vi' ? 'Món nên gọi, giờ mở cửa...' : 'Must-try dishes, hours...'}" />
+          </div>
+          <div class="row" style="margin-top:4px;">
+            <button class="btn btn-soft" style="flex:1;" onclick="closeModal()">${state.lang === 'vi' ? 'Hủy' : 'Cancel'}</button>
+            <button class="btn btn-primary" style="flex:1;" onclick="saveNewPlace()">${state.lang === 'vi' ? 'Lưu ghim lên Map' : 'Save Pin'}</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveNewPlace() {
+      const area = state.areas[state.currentArea];
+      const name = (document.getElementById('newPlaceName').value || '').trim() || `Quán ngon mới (${area.name})`;
+      const note = (document.getElementById('newPlaceNote').value || '').trim() || 'Quán ngon mới lưu để Trí & Thư đi date cùng nhau!';
+      const newId = Date.now();
+      state.places.unshift({
+        id: newId,
+        name,
+        district: area.name,
+        area: state.currentArea,
+        status: 'want',
+        note,
+        lat: area.lat + (Math.random() - 0.5) * 0.004,
+        lng: area.lng + (Math.random() - 0.5) * 0.004
+      });
+      state.selectedPlaceId = newId;
+      closeModal();
+      render();
+      showToast(`📌 Đã ghim "${name}" tại ${area.name}!`);
+    }
+
+    function selectPlace(id) {
+      state.selectedPlaceId = id;
+      const p = state.places.find(x => x.id === id);
+      if (state.viewport === 'desktop' || state.fullMap) {
+        render();
+        if (window._bnusMap && p) {
+          window._bnusMap.flyTo({ center: [p.lng, p.lat], zoom: 15.2, duration: 600 });
+        }
+      } else {
+        openPlaceDetail(id);
+      }
+    }
+
+    function initRealMap() {
+      const container = document.getElementById('realMapContainer');
+      if (!container || typeof maplibregl === 'undefined') return;
+      if (window._bnusMap) {
+        window._bnusMap.remove();
+        window._bnusMap = null;
+      }
+      const area = state.areas[state.currentArea];
+      const styleUrl = state.theme === 'dark'
+        ? 'https://tiles.openfreemap.org/styles/dark'
+        : 'https://tiles.openfreemap.org/styles/positron';
+      const map = new maplibregl.Map({
+        container: 'realMapContainer',
+        style: styleUrl,
+        center: [area.lng, area.lat],
+        zoom: area.zoom,
+        attributionControl: false
+      });
+      window._bnusMap = map;
+
+      const filtered = getSortedPlaces().filter(p => state.foodFilter === 'all' || p.status === state.foodFilter);
+
+      // Partner marker (Minh Thu / Krystal)
+      const pEl = document.createElement('div');
+      pEl.className = 'ml-marker partner';
+      pEl.textContent = `❤️ Minh Thư ${state.partnerLocationLive ? '• Live' : '• 25p'}`;
+      pEl.onclick = () => showToast(`Minh Thư (Krystal): ${state.partnerLocationLive ? t().together.live : t().together.stale}`);
+      new maplibregl.Marker({ element: pEl }).setLngLat([area.lng + 0.0038, area.lat + 0.0022]).addTo(map);
+
+      // My marker (Quang Tri / Bryan)
+      if (state.myLocationMode !== 'off') {
+        const mEl = document.createElement('div');
+        mEl.className = 'ml-marker me';
+        mEl.textContent = `📍 Quang Trí ${state.myLocationMode === 'approx' ? '(~500m)' : '(GPS)'}`;
+        new maplibregl.Marker({ element: mEl }).setLngLat([area.lng - 0.0022, area.lat - 0.0014]).addTo(map);
+      }
+
+      // Food pins
+      filtered.forEach(p => {
+        const el = document.createElement('div');
+        el.className = `ml-marker ${p.status === 'tried' ? 'tried' : 'want'} ${state.selectedPlaceId === p.id ? 'selected' : ''}`;
+        el.textContent = `🍜 ${p.name}`;
+        el.onclick = () => selectPlace(p.id);
+        new maplibregl.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(map);
+      });
+    }
+
+    function renderMap() {
+      const m = t().map;
+      const sorted = getSortedPlaces();
+      const filtered = sorted.filter(p => state.foodFilter === 'all' || p.status === state.foodFilter);
+      const selected = filtered.find(p => p.id === state.selectedPlaceId) || filtered[0] || null;
+      const curAreaName = state.areas[state.currentArea].name;
+
+      const mapVisual = `
+        <div class="map-main-stage ${state.fullMap ? 'full-map' : ''}">
+          <div class="map-canvas">
+            <div class="map-toolbar">
+              <div class="map-loc-switcher">
+                <button class="map-loc-btn ${state.currentArea==='q7'?'active':''}" onclick="setArea('q7')">📍 Quận 7</button>
+                <button class="map-loc-btn ${state.currentArea==='q5'?'active':''}" onclick="setArea('q5')">📍 Quận 5</button>
+                <button class="map-loc-btn ${state.currentArea==='all'?'active':''}" onclick="setArea('all')">🗺️ Toàn TP.HCM</button>
+              </div>
+              <div class="map-zoom-stack">
+                <button class="map-fab" onclick="zoomMap(1)" title="Zoom In">＋</button>
+                <button class="map-fab" onclick="zoomMap(-1)" title="Zoom Out">－</button>
+                <button class="map-fab" onclick="toggleFullMap()">${state.fullMap ? '✕ Thu nhỏ' : '⛶ Full Map'}</button>
+              </div>
+            </div>
+            <div id="realMapContainer"></div>
+          </div>
+
+          ${selected ? `
+            <div class="floating-place-card">
+              <div class="row">
+                <strong style="font-size:15px;">🍜 ${selected.name}</strong>
+                <span class="pill ${selected.status==='tried'?'pill-ok':'pill-stale'}">${selected.status==='tried'?m.triedTag:m.wantTag}</span>
+              </div>
+              <div class="muted">📍 ${selected.district} · <strong>${formatDist(selected.dist)}</strong> ${state.lang==='vi'?'từ':'from'} ${curAreaName}</div>
+              <div style="font-size:12.5px; background:var(--bg-subtle); padding:10px; border-radius:12px;">${selected.note}</div>
+              <div class="row">
+                <a href="https://www.google.com/maps/dir/?api=1&destination=${selected.lat},${selected.lng}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="flex:1; text-decoration:none;">🧭 ${m.directions}</a>
+                <button class="btn btn-soft btn-sm" onclick="togglePlaceStatus(${selected.id})">${selected.status==='want'?'✅':'⭐'}</button>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      const controlsAndList = `
+        <div class="map-side-panel">
+          <div class="card stack">
+            <div class="row">
+              <span class="section-title">🛡️ ${m.yourShare}</span>
+              <span class="pill ${state.myLocationMode === 'off' ? 'pill-off' : 'pill-live'}">
+                ${state.myLocationMode === 'off' ? m.modeOff : state.myLocationMode === 'approx' ? m.modeApprox : m.modeExact}
+              </span>
+            </div>
+            <div class="seg-control">
+              <button class="seg-btn ${state.myLocationMode === 'off' ? 'active' : ''}" onclick="requestLocationMode('off')">${m.modeOff}</button>
+              <button class="seg-btn ${state.myLocationMode === 'approx' ? 'active live' : ''}" onclick="requestLocationMode('approx')">${m.modeApprox}</button>
+              <button class="seg-btn ${state.myLocationMode === 'exact' ? 'active live' : ''}" onclick="requestLocationMode('exact')">${m.modeExact}</button>
+            </div>
+            <div class="muted">${m.privacyHint}</div>
+            <div class="row">
+              <button class="btn btn-soft btn-sm" style="flex:1;" onclick="showToast('🔄 ${state.lang === 'vi' ? 'Đã cập nhật GPS tại ' + curAreaName : 'GPS updated at ' + curAreaName}')">🔄 ${m.refreshNow}</button>
+              <button class="btn btn-soft btn-sm" style="flex:1;" onclick="state.partnerLocationLive=!state.partnerLocationLive; render();">⏱️ ${m.toggleStale}</button>
+            </div>
+          </div>
+
+          <div class="card stack" style="flex:1;">
+            <div class="section-head" style="margin-bottom:0;">
+              <span class="section-title">🍜 ${m.nearbyTitle} (${curAreaName})</span>
+              <button class="btn btn-primary btn-sm" onclick="openAddPlaceModal()">${m.pinNew}</button>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="ctrl-btn ${state.foodFilter==='all'?'active':''}" onclick="state.foodFilter='all'; render();">${m.filterAll} (${state.places.length})</button>
+              <button class="ctrl-btn ${state.foodFilter==='want'?'active':''}" onclick="state.foodFilter='want'; render();">${m.filterWant}</button>
+              <button class="ctrl-btn ${state.foodFilter==='tried'?'active':''}" onclick="state.foodFilter='tried'; render();">${m.filterTried}</button>
+            </div>
+            <div>
+              ${filtered.map(p => `
+                <div class="place-item ${selected && selected.id===p.id && state.viewport==='desktop' ? 'selected' : ''}" onclick="selectPlace(${p.id})">
+                  <div>
+                    <div style="font-size:13px; font-weight:700;">${p.name}</div>
+                    <div class="muted">${p.district} · <strong>${formatDist(p.dist)}</strong> · ${p.status === 'tried' ? m.triedTag : m.wantTag}</div>
+                  </div>
+                  <span style="font-size:16px;">🧭</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      return state.viewport === 'desktop'
+        ? `<div class="desktop-map-split">${controlsAndList}${mapVisual}</div>`
+        : `<div class="desktop-map-split">${mapVisual}${controlsAndList}</div>`;
+    }
+
+    function openProposeDateModal() {
+      openModal(`
+        <div class="stack">
+          <div style="font-size:16px; font-weight:800;">📅 ${t().days.proposeBtn} (2A)</div>
+          <div class="muted">${state.lang === 'vi' ? 'Thay đổi ngày bắt đầu yêu nhau cần đối phương xác nhận đồng ý trước khi áp dụng.' : 'Changing the relationship start date requires your partner to confirm.'}</div>
+          <input type="date" class="input" id="proposeDateInput" value="2025-11-20" />
+          <div class="row" style="margin-top:6px;">
+            <button class="btn btn-soft" style="flex:1;" onclick="closeModal()">${state.lang === 'vi' ? 'Hủy' : 'Cancel'}</button>
+            <button class="btn btn-primary" style="flex:1;" onclick="submitDateProposal()">${state.lang === 'vi' ? 'Gửi đề xuất cho Minh Thư' : 'Send Proposal'}</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function submitDateProposal() {
+      const val = document.getElementById('proposeDateInput').value || '2025-11-20';
+      state.pendingDateProposal = { newDate: val };
+      closeModal();
+      render();
+      showToast(state.lang === 'vi' ? '📨 Đã gửi đề xuất đổi ngày cho Minh Thư!' : '📨 Date change proposal sent!');
+    }
+
+    function renderDays() {
+      const d = t().days;
+      return `
+        <div class="desktop-days-grid">
+          <div class="stack" style="gap:14px;">
+            <div class="hero-card stack" style="text-align:center; padding:26px 20px;">
+              <div style="font-size:13px; font-weight:700; color:var(--text-secondary);">${d.title}</div>
+              <div class="days-big" style="font-size:46px;">${calcDays()}</div>
+              <div style="font-size:11px; font-weight:800; letter-spacing:1.2px; color:var(--text-muted);">${t().together.daysLabel}</div>
+              <div class="days-sub">${t().together.since} <strong>${formatDateVN(state.startDate)}</strong></div>
+              <div style="margin-top:6px;">
+                <button class="btn btn-soft btn-sm" onclick="openProposeDateModal()">✏️ ${d.proposeBtn}</button>
+              </div>
+            </div>
+
+            ${state.pendingDateProposal ? `
+              <div class="card stack" style="border-color: var(--warm-amber);">
+                <div class="pill pill-stale">⏳ ${d.pendingTitle}</div>
+                <div style="font-size:13px;">${d.pendingDesc} <strong>${formatDateVN(state.pendingDateProposal.newDate)}</strong>.</div>
+                <div class="row">
+                  <button class="btn btn-primary btn-sm" style="flex:1;" onclick="state.startDate=state.pendingDateProposal.newDate; state.pendingDateProposal=null; render(); showToast('🎉 Đã cập nhật ngày bắt đầu mới!')">${d.simApprove}</button>
+                  <button class="btn btn-soft btn-sm" style="flex:1;" onclick="state.pendingDateProposal=null; render(); showToast('Đã hủy đề xuất đổi ngày')">${d.simReject}</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="card stack">
+            <div class="section-head" style="margin-bottom:4px;">
+              <span class="section-title">🎉 ${d.upcoming}</span>
+              <button class="btn btn-soft btn-sm" onclick="showToast('✨ Modal thêm cột mốc cá nhân/chung')">${d.addMilestone}</button>
+            </div>
+            <div class="milestones-grid">
+              ${state.milestones.map(ms => `
+                <div class="place-item" style="cursor:default; margin-top:0;">
+                  <div>
+                    <div style="font-size:13px; font-weight:700;">${ms.title[state.lang]}</div>
+                    <div class="muted">${ms.date} · Push + Email</div>
+                  </div>
+                  <span class="pill pill-live">${ms.daysLeft}d</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddMemoryModal() {
+      openModal(`
+        <div class="stack">
+          <div style="font-size:16px; font-weight:800;">📸 ${state.lang === 'vi' ? 'Đăng kỷ niệm lên BYO Google Drive' : 'Post Memory to BYO Google Drive'}</div>
+          <div class="muted">${state.lang === 'vi' ? 'Ảnh sẽ tự động nén WebP (~400KB) và lưu thẳng vào thư mục riêng BNUS trên Google Drive của 2 bạn.' : 'Photos auto-compress to WebP (~400KB) and save directly to your shared BYO Google Drive folder.'}</div>
+          <input class="input" id="memTitle" placeholder="${state.lang === 'vi' ? 'Tiêu đề kỷ niệm...' : 'Memory title...'}" />
+          <input class="input" id="memCaption" placeholder="${state.lang === 'vi' ? 'Viết vài dòng ghi chú...' : 'Write a short caption...'}" />
+          <div class="row" style="margin-top:4px;">
+            <button class="btn btn-soft" style="flex:1;" onclick="closeModal()">${state.lang === 'vi' ? 'Hủy' : 'Cancel'}</button>
+            <button class="btn btn-primary" style="flex:1;" onclick="saveMemory()">${state.lang === 'vi' ? 'Nén & Tải lên Drive' : 'Compress & Upload'}</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveMemory() {
+      const title = (document.getElementById('memTitle').value || '').trim() || (state.lang === 'vi' ? 'Buổi tối vui vẻ ở Quận 5' : 'Fun Evening in District 5');
+      const caption = (document.getElementById('memCaption').value || '').trim() || (state.lang === 'vi' ? 'Lưu lại khoảnh khắc đáng nhớ của hai đứa ✨' : 'Keeping our favorite moment ✨');
+      state.memories.unshift({
+        id: Date.now(),
+        title: { vi: title, en: title },
+        caption: { vi: caption, en: caption },
+        date: '05/12/2026',
+        size: '410 KB (WebP)',
+        grad: 'photo-grad-3',
+        shared: true
+      });
+      closeModal();
+      render();
+      showToast('☁️ Đã nén WebP & lưu vào BYO Google Drive!');
+    }
+
+    function renderMemories() {
+      const mm = t().memories;
+      return `
+        <div class="card row" style="padding:12px 14px;">
+          <div>
+            <div style="font-size:13px; font-weight:700;">${state.driveConnected ? '☁️ ' + mm.driveOk : '⚠️ ' + mm.driveOff}</div>
+            <div class="muted">${mm.driveSub}</div>
+          </div>
+          <button class="btn btn-soft btn-sm" onclick="state.driveConnected=!state.driveConnected; render();">${state.driveConnected ? 'OK' : mm.connectDrive}</button>
+        </div>
+
+        <div class="row">
+          <div style="display:flex; gap:6px;">
+            <button class="ctrl-btn ${state.memoriesTab==='timeline'?'active':''}" onclick="state.memoriesTab='timeline'; render();">${mm.timeline}</button>
+            <button class="ctrl-btn ${state.memoriesTab==='albums'?'active':''}" onclick="state.memoriesTab='albums'; render();">${mm.albums}</button>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="openAddMemoryModal()">${mm.addBtn}</button>
+        </div>
+
+        ${state.uploadErrorDemo ? `
+          <div class="card stack" style="border-color: var(--danger); background: rgba(239,68,68,0.06);">
+            <div style="font-size:12.5px; font-weight:700; color:var(--danger);">⚠️ ${mm.retryBanner}</div>
+            <button class="btn btn-primary btn-sm" onclick="state.uploadErrorDemo=false; render(); showToast('✅ Tải lại thành công lên Google Drive!')">🔄 ${mm.retryBtn}</button>
+          </div>
+        ` : `
+          <div><button class="btn btn-soft btn-sm" onclick="state.uploadErrorDemo=true; render();">🧪 ${mm.simFail}</button></div>
+        `}
+
+        <div class="memories-gallery">
+          ${state.memories.map(item => `
+            <div class="card stack">
+              <div class="photo-box ${item.grad}">
+                <div>
+                  <div>${item.title[state.lang]}</div>
+                  <div style="font-size:11px; opacity:0.9; font-weight:500;">${item.date} · ${item.size}</div>
+                </div>
+              </div>
+              <div class="row">
+                <span style="font-size:13px;">${item.caption[state.lang]}</span>
+              </div>
+              <div class="row">
+                <span class="pill pill-live">💑 ${mm.sharedBadge}</span>
+                <span class="muted">Google Drive</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openDestructiveModal(type) {
+      const isLeave = type === 'leave';
+      openModal(`
+        <div class="stack">
+          <div style="font-size:16px; font-weight:800; color:var(--danger);">⚠️ ${isLeave ? t().settings.leaveSpace : t().settings.deleteAcc}</div>
+          <div class="muted">
+            ${isLeave
+              ? (state.lang === 'vi'
+                ? '<strong>Hậu quả theo chính sách 9A:</strong><br>• Chia sẻ vị trí bị <strong>ngắt ngay lập tức</strong>.<br>• Couple Space chuyển sang chế độ <strong>Chỉ đọc (Archived) trong 30 ngày</strong> để hai bạn tải về dữ liệu.<br>• Ảnh gốc trên <strong>BYO Google Drive</strong> vẫn thuộc quyền sở hữu của chủ Drive; BNUS chỉ gỡ liên kết hiển thị.'
+                : '<strong>Consequences (Policy 9A):</strong><br>• Location sharing stops <strong>immediately</strong>.<br>• Couple Space enters <strong>Read-only Archived mode for 30 days</strong>.<br>• Original photos in <strong>BYO Google Drive</strong> remain yours; BNUS only revokes app links.')
+              : (state.lang === 'vi'
+                ? '<strong>Hậu quả theo chính sách 9A:</strong><br>• Tài khoản bị ẩn ngay và tự động rời Couple Space.<br>• Bạn có <strong>14 ngày chờ khôi phục</strong>, sau đó toàn bộ dữ liệu cá nhân bị xóa cứng vĩnh viễn theo Nghị định 13/2023.'
+                : '<strong>Consequences (Policy 9A):</strong><br>• Account hidden immediately and removed from Couple Space.<br>• <strong>14-day recovery window</strong> before permanent hard deletion.')}
+          </div>
+          <div class="row" style="margin-top:6px;">
+            <button class="btn btn-soft" style="flex:1;" onclick="closeModal()">${state.lang === 'vi' ? 'Quay lại an toàn' : 'Cancel'}</button>
+            <button class="btn btn-danger" style="flex:1;" onclick="closeModal(); showToast('🛡️ Demo: Đã xác nhận hộp thoại bảo vệ dữ liệu!')">${state.lang === 'vi' ? 'Tôi hiểu hậu quả' : 'I Understand'}</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function openLegalModal() {
+      openModal(`
+        <div class="stack">
+          <div style="font-size:16px; font-weight:800;">📜 ${t().settings.legal}</div>
+          <div class="muted">
+            ${state.lang === 'vi'
+              ? '<strong>Tóm tắt cam kết BNUS (12A):</strong><br>1. Vị trí là dữ liệu nhạy cảm theo Nghị định 13/2023/NĐ-CP — mặc định Tắt, không theo dõi ẩn, không lưu lịch sử.<br>2. Ảnh kỷ niệm lưu trực tiếp trên BYO Google Drive của cặp đôi với quyền tối thiểu <code>drive.file</code>.<br>3. Người dùng có toàn quyền rút lại sự đồng ý, xuất dữ liệu và yêu cầu xóa tài khoản bất kỳ lúc nào.'
+              : '<strong>BNUS Privacy Summary (12A):</strong><br>1. Location is treated as sensitive personal data — Off by default, no hidden tracking, no location history.<br>2. Photos are stored in your own BYO Google Drive using minimal <code>drive.file</code> scope.<br>3. Full right to withdraw consent, export data, and delete account anytime.'}
+          </div>
+          <button class="btn btn-primary" onclick="closeModal()">OK</button>
+        </div>
+      `);
+    }
+
+    function openNotifications() {
+      openModal(`
+        <div class="stack">
+          <div style="font-size:16px; font-weight:800;">🔔 ${state.lang === 'vi' ? 'Thông báo (8A+)' : 'Notifications (8A+)'}</div>
+          <div class="card" style="background:var(--bg-subtle); padding:11px;">
+            <div style="font-size:12px; font-weight:700;">🔒 ${state.lang === 'vi' ? 'Xem trước màn hình khóa (An toàn):' : 'Lock-screen Preview (Private):'}</div>
+            <div class="muted" style="margin-top:3px;">"bnus. — ${state.lang === 'vi' ? 'Bạn có một khoảnh khắc mới.' : 'You have a new moment.'}"</div>
+          </div>
+          <div class="place-item" style="cursor:default;">
+            <div>
+              <div style="font-size:13px; font-weight:700;">🎉 ${state.lang === 'vi' ? 'Nhắc kỷ niệm 400 ngày (Push + Email)' : '400 Days Reminder (Push + Email)'}</div>
+              <div class="muted">${state.lang === 'vi' ? 'Sẽ gửi trước 7 ngày, 1 ngày và đúng ngày' : 'Sent 7d, 1d before & on the day'}</div>
+            </div>
+          </div>
+          <button class="btn btn-soft" onclick="closeModal()">${state.lang === 'vi' ? 'Đóng' : 'Close'}</button>
+        </div>
+      `);
+    }
+
+    function renderSettings() {
+      const s = t().settings;
+      return `
+        <div class="desktop-settings-grid">
+          <div class="stack" style="gap:16px;">
+            <div class="card">
+              <div class="set-row">
+                <div>
+                  <div style="font-size:13px; font-weight:700;">👤 ${s.account}</div>
+                  <div class="muted">${s.accountSub}</div>
+                </div>
+                <span class="pill pill-ok">Verified</span>
+              </div>
+              <div class="set-row">
+                <div style="font-size:13px; font-weight:700;">🌐 ${s.lang}</div>
+                <button class="btn btn-soft btn-sm" onclick="toggleLang()">${state.lang === 'vi' ? 'Tiếng Việt' : 'English'}</button>
+              </div>
+              <div class="set-row">
+                <div style="font-size:13px; font-weight:700;">🌓 ${s.theme}</div>
+                <button class="btn btn-soft btn-sm" onclick="toggleTheme()">${state.theme === 'light' ? 'Light' : 'Dark'}</button>
+              </div>
+              <div class="set-row">
+                <div>
+                  <div style="font-size:13px; font-weight:600;">☁️ ${s.drive}</div>
+                  <div class="muted">drive.file · ${state.driveConnected ? 'Connected' : 'Disconnected'}</div>
+                </div>
+                <button class="btn btn-soft btn-sm" onclick="state.driveConnected=!state.driveConnected; render();">${state.driveConnected ? 'Connected' : 'Connect'}</button>
+              </div>
+            </div>
+
+            <div class="card stack">
+              <div class="section-title" style="color:var(--danger);">⚠️ ${s.dangerZone}</div>
+              <div class="muted">${state.lang==='vi'?'Mọi hành động phá hủy dữ liệu đều yêu cầu xác nhận rõ hậu quả theo chính sách 9A.':'All destructive actions require explicit confirmation under Policy 9A.'}</div>
+              <div class="grid-2">
+                <button class="btn btn-danger btn-sm" onclick="openDestructiveModal('leave')">${s.leaveSpace}</button>
+                <button class="btn btn-danger btn-sm" onclick="openDestructiveModal('delete')">${s.deleteAcc}</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="set-row">
+              <div style="font-size:13px; font-weight:600;">🔔 ${s.push}</div>
+              <button class="switch ${state.notifPush ? 'on' : ''}" onclick="state.notifPush=!state.notifPush; render();"></button>
+            </div>
+            <div class="set-row">
+              <div style="font-size:13px; font-weight:600;">📧 ${s.emailAnniv}</div>
+              <button class="switch ${state.notifEmailAnniv ? 'on' : ''}" onclick="state.notifEmailAnniv=!state.notifEmailAnniv; render();"></button>
+            </div>
+            <div class="set-row">
+              <div style="font-size:13px; font-weight:600;">🔒 ${s.lockHide}</div>
+              <button class="switch ${state.notifHideLockscreen ? 'on' : ''}" onclick="state.notifHideLockscreen=!state.notifHideLockscreen; render();"></button>
+            </div>
+            <div class="set-row">
+              <div style="font-size:13px; font-weight:600;">📜 ${s.legal}</div>
+              <button class="btn btn-soft btn-sm" onclick="openLegalModal()">${s.viewLegal}</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      renderNav();
+      const content = document.getElementById('appContent');
+      if (state.pairState === 'unpaired' && state.activeTab !== 'settings') {
+        content.innerHTML = renderUnpaired();
+        return;
+      }
+      if (state.activeTab === 'together') content.innerHTML = renderTogether();
+      else if (state.activeTab === 'map') {
+        content.innerHTML = renderMap();
+        setTimeout(initRealMap, 0);
+      }
+      else if (state.activeTab === 'days') content.innerHTML = renderDays();
+      else if (state.activeTab === 'memories') content.innerHTML = renderMemories();
+      else content.innerHTML = renderSettings();
+    }
+
+    render();
+  </script>
+</body>
+</html>
