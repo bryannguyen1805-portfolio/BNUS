@@ -33,16 +33,26 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Switch';
-import { BnusMapCanvas } from '@/components/map/BnusMapCanvas';
+import { BnusMapCanvas, type MapController } from '@/components/map/BnusMapCanvas';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useI18n } from '@/providers/LocaleProvider';
+import { useAuth } from '@/providers/AuthProvider';
 import { useMapData } from '@/providers/MapProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
 
+function getInitials(name?: string | null, fallback = 'BN'): string {
+  if (!name) return fallback;
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return fallback;
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export default function MapPage() {
   const { resolvedTheme } = useTheme();
   const { locale, t } = useI18n();
+  const { user, partner } = useAuth();
   const { startDate, myAvatarUrl, partnerAvatarUrl } = useCoupleData();
   const {
     myPrecision,
@@ -63,16 +73,31 @@ export default function MapPage() {
     deletePlace,
   } = useMapData();
 
-  const mapControllerRef = useRef<{
-    zoomIn: () => void;
-    zoomOut: () => void;
-    flyTo: (c: Coordinates) => void;
-  } | null>(null);
+  const mapControllerRef = useRef<MapController | null>(null);
 
   const [pendingConsentMode, setPendingConsentMode] = useState<LocationPrecision | null>(null);
   const [foodFilter, setFoodFilter] = useState<'all' | PlaceStatus>('all');
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [partnerFocused, setPartnerFocused] = useState(false);
   const [fullMap, setFullMap] = useState(false);
+
+  const myDisplayName = user?.displayName ?? 'Quang Trí';
+  const partnerDisplayName = partner?.displayName ?? 'Minh Thư';
+  const myInitials = getInitials(myDisplayName, 'QT');
+  const partnerInitials = getInitials(partnerDisplayName, 'MT');
+
+  function focusPartnerOnMap() {
+    setSelectedPlaceId(null);
+    setPartnerFocused(true);
+    mapControllerRef.current?.flyTo(partnerCoords, { zoom: 16.5, pitch: 42 });
+  }
+
+  function focusMeOnMap() {
+    if (!myCoords || myPrecision === 'off') return;
+    setSelectedPlaceId(null);
+    setPartnerFocused(false);
+    mapControllerRef.current?.flyTo(myCoords, { zoom: 16.2, pitch: 36 });
+  }
 
   // Add new food pin form
   const [showPinForm, setShowPinForm] = useState(false);
@@ -392,7 +417,7 @@ export default function MapPage() {
           <div className="pointer-events-none absolute top-4 right-4 left-4 z-10 flex flex-wrap items-center justify-between gap-2">
             <div className="bnus-glass pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] px-4 py-2 shadow-sm">
               <span className="text-xs font-extrabold text-[var(--text-primary)]">
-                Quang Trí &amp; Minh Thư · {daysTogether.toLocaleString()}d
+                {myDisplayName} &amp; {partnerDisplayName} · {daysTogether.toLocaleString()}d
               </span>
               <Badge tone={partnerIsStale ? 'amber' : 'cyan'}>
                 {partnerIsStale ? t.together.locationStale : t.together.locationLive}
@@ -434,21 +459,136 @@ export default function MapPage() {
             myCoords={myCoords}
             myPrecision={myPrecision}
             myAvatarUrl={myAvatarUrl}
+            myInitials={myInitials}
             partnerCoords={partnerCoords}
             partnerIsStale={partnerIsStale}
             partnerAvatarUrl={partnerAvatarUrl}
+            partnerInitials={partnerInitials}
             showDistanceLine={showDistanceLine}
             places={sortedPlaces}
             selectedPlaceId={selectedPlace?.id ?? null}
             pickMode={showPinForm}
-            onSelectPlace={(id) => setSelectedPlaceId((prev) => (prev === id ? null : id))}
-            onDismissPlace={() => setSelectedPlaceId(null)}
+            onSelectPlace={(id) => {
+              setPartnerFocused(false);
+              setSelectedPlaceId((prev) => (prev === id ? null : id));
+            }}
+            onSelectPartner={() => {
+              setSelectedPlaceId(null);
+              setPartnerFocused(true);
+            }}
+            onDismissPlace={() => {
+              setSelectedPlaceId(null);
+              setPartnerFocused(false);
+            }}
             onPickCoords={(coords) => {
               setPinCoords(coords);
               setLinkStatus(`Map pin: ${coords.lat}, ${coords.lng}`);
             }}
             mapRefOut={mapControllerRef}
           />
+
+          {/* Zenly / Bump Quick-Focus Avatar Dock (Bottom-Left) */}
+          <div className="pointer-events-auto absolute bottom-4 left-4 z-10 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={focusPartnerOnMap}
+              title={locale === 'vi' ? `Bay tới vị trí ${partnerDisplayName}` : `Fly to ${partnerDisplayName}`}
+              className={`bnus-glass group flex cursor-pointer items-center gap-2 rounded-full border p-1 pr-3 shadow-lg transition-all hover:scale-105 ${
+                partnerFocused
+                  ? 'border-[#FF7FA3] ring-2 ring-[#FF7FA3]/35'
+                  : 'border-[var(--border-subtle)] hover:border-[#FF7FA3]'
+              }`}
+            >
+              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#FF7FA3] bg-gradient-to-br from-[#FF7FA3] to-[#F43F5E] text-[11px] font-extrabold text-white">
+                {partnerAvatarUrl ? (
+                  <img src={partnerAvatarUrl} alt={partnerDisplayName} className="h-full w-full object-cover" />
+                ) : (
+                  partnerInitials
+                )}
+                <span
+                  className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border-2 border-white ${
+                    partnerIsStale ? 'bg-amber-500' : 'bg-emerald-500'
+                  }`}
+                />
+              </span>
+              <span className="text-left">
+                <span className="block max-w-[110px] truncate text-xs font-extrabold text-[var(--text-primary)]">
+                  {partnerDisplayName}
+                </span>
+                <span className="block text-[10px] font-semibold text-[#FF7FA3]">
+                  {locale === 'vi' ? 'Bấm để bay tới' : 'Tap to locate'}
+                </span>
+              </span>
+            </button>
+
+            {myCoords && myPrecision !== 'off' && (
+              <button
+                type="button"
+                onClick={focusMeOnMap}
+                title={locale === 'vi' ? 'Về vị trí của tôi' : 'Center on me'}
+                className="bnus-glass flex h-11 w-11 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-[#08C9E8] bg-gradient-to-br from-[#08C9E8] to-[#075BEE] text-[11px] font-extrabold text-white shadow-lg transition-transform hover:scale-105"
+              >
+                {myAvatarUrl ? (
+                  <img src={myAvatarUrl} alt={myDisplayName} className="h-full w-full object-cover" />
+                ) : (
+                  myInitials
+                )}
+              </button>
+            )}
+          </div>
+
+          {/* Floating Partner Zenly/Bump Focus Card */}
+          {partnerFocused && !selectedPlace && (
+            <div className="bnus-glass absolute right-4 bottom-4 z-10 w-[calc(100%-2rem)] max-w-xs rounded-2xl border border-[#FF7FA3]/40 p-4 shadow-lg">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#FF7FA3] bg-gradient-to-br from-[#FF7FA3] to-[#F43F5E] text-xs font-extrabold text-white">
+                    {partnerAvatarUrl ? (
+                      <img src={partnerAvatarUrl} alt={partnerDisplayName} className="h-full w-full object-cover" />
+                    ) : (
+                      partnerInitials
+                    )}
+                  </span>
+                  <div>
+                    <h4 className="text-sm font-extrabold text-[var(--text-primary)]">{partnerDisplayName}</h4>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      {partnerIsStale
+                        ? locale === 'vi'
+                          ? 'Vị trí gần nhất (>30p)'
+                          : 'Last known (>30m)'
+                        : locale === 'vi'
+                          ? 'Đang chia sẻ trực tiếp'
+                          : 'Sharing live'}
+                      {myCoords && myPrecision !== 'off'
+                        ? ` · ${formatDistance(haversineMeters(myCoords, partnerCoords))}`
+                        : ''}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close partner focus"
+                  onClick={() => setPartnerFocused(false)}
+                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="mt-3">
+                <a
+                  href={buildGoogleMapsDirectionsUrl(partnerCoords)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Button variant="primary" size="sm" className="w-full">
+                    <Navigation className="h-3.5 w-3.5" />
+                    {t.map.directions}
+                    <ExternalLink className="h-3 w-3" />
+                  </Button>
+                </a>
+              </div>
+            </div>
+          )}
 
           {/* Floating Selected Place Card (ONLY appears when user clicks a pin or place) */}
           {selectedPlace && (

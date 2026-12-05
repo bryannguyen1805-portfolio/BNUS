@@ -5,23 +5,32 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { formatDistance, haversineMeters, type Coordinates } from '@bnus/core';
 import type { FoodPlace } from '@/providers/MapProvider';
 
+export interface MapController {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  flyTo: (c: Coordinates, opts?: { zoom?: number; pitch?: number }) => void;
+}
+
 export interface BnusMapCanvasProps {
   theme: 'light' | 'dark';
   center: Coordinates;
   myCoords: Coordinates | null;
   myPrecision: 'off' | 'approximate' | 'exact';
   myAvatarUrl?: string | null;
+  myInitials?: string;
   partnerCoords: Coordinates;
   partnerIsStale: boolean;
   partnerAvatarUrl?: string | null;
+  partnerInitials?: string;
   showDistanceLine: boolean;
   places: FoodPlace[];
   selectedPlaceId: string | null;
   pickMode: boolean;
   onSelectPlace: (id: string) => void;
+  onSelectPartner?: () => void;
   onDismissPlace?: () => void;
   onPickCoords: (coords: Coordinates) => void;
-  mapRefOut?: React.MutableRefObject<{ zoomIn: () => void; zoomOut: () => void; flyTo: (c: Coordinates) => void } | null>;
+  mapRefOut?: React.MutableRefObject<MapController | null>;
 }
 
 export function BnusMapCanvas({
@@ -30,14 +39,17 @@ export function BnusMapCanvas({
   myCoords,
   myPrecision,
   myAvatarUrl,
+  myInitials = 'QT',
   partnerCoords,
   partnerIsStale,
   partnerAvatarUrl,
+  partnerInitials = 'MT',
   showDistanceLine,
   places,
   selectedPlaceId,
   pickMode,
   onSelectPlace,
+  onSelectPartner,
   onDismissPlace,
   onPickCoords,
   mapRefOut,
@@ -74,7 +86,14 @@ export function BnusMapCanvas({
         mapRefOut.current = {
           zoomIn: () => map.zoomIn(),
           zoomOut: () => map.zoomOut(),
-          flyTo: (c: Coordinates) => map.flyTo({ center: [c.lng, c.lat], zoom: 15, duration: 550 }),
+          flyTo: (c: Coordinates, opts?: { zoom?: number; pitch?: number }) =>
+            map.flyTo({
+              center: [c.lng, c.lat],
+              zoom: opts?.zoom ?? 15.8,
+              pitch: opts?.pitch ?? 38,
+              duration: 900,
+              essential: true,
+            }),
         };
       }
 
@@ -138,13 +157,30 @@ export function BnusMapCanvas({
           bgGradient: string;
           statusDotColor: string;
           caption: string;
+          pulse?: boolean;
+          onClick: () => void;
         }) {
-          const wrap = document.createElement('div');
-          wrap.className = 'flex flex-col items-center';
+          const wrap = document.createElement('button');
+          wrap.type = 'button';
+          wrap.className = 'group relative flex cursor-pointer flex-col items-center focus:outline-none';
+          wrap.onclick = (ev) => {
+            ev.stopPropagation();
+            opts.onClick();
+          };
+
+          const circleWrap = document.createElement('div');
+          circleWrap.className = 'relative flex items-center justify-center';
+
+          if (opts.pulse) {
+            const halo = document.createElement('span');
+            halo.className = 'absolute -inset-1.5 animate-ping rounded-full opacity-35';
+            halo.style.background = opts.ringColor;
+            circleWrap.appendChild(halo);
+          }
 
           const circle = document.createElement('div');
           circle.className =
-            'relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-[3px] text-xs font-extrabold text-white shadow-lg';
+            'relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-[3px] text-xs font-extrabold text-white shadow-lg transition-transform duration-200 group-hover:scale-110';
           circle.style.borderColor = opts.ringColor;
           circle.style.background = opts.bgGradient;
 
@@ -163,24 +199,37 @@ export function BnusMapCanvas({
           dot.style.background = opts.statusDotColor;
           circle.appendChild(dot);
 
+          circleWrap.appendChild(circle);
+
           const label = document.createElement('span');
           label.className =
             'mt-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold text-[#152C49] shadow-sm';
           label.textContent = opts.caption;
 
-          wrap.appendChild(circle);
+          wrap.appendChild(circleWrap);
           wrap.appendChild(label);
           return wrap;
         }
 
-        // Partner Avatar Pin (Minh Thu / Krystal)
+        // Partner Avatar Pin — Zenly/Bump click-to-fly & focus
         const partnerEl = createAvatarPin({
           avatarUrl: partnerAvatarUrl,
-          initials: 'MT',
+          initials: partnerInitials,
           ringColor: '#FF7FA3',
           bgGradient: 'linear-gradient(135deg, #FF7FA3, #F43F5E)',
           statusDotColor: partnerIsStale ? '#F59E0B' : '#10B981',
           caption: partnerIsStale ? 'Gần nhất' : 'Live',
+          pulse: !partnerIsStale,
+          onClick: () => {
+            map.flyTo({
+              center: [partnerCoords.lng, partnerCoords.lat],
+              zoom: 16.5,
+              pitch: 42,
+              duration: 900,
+              essential: true,
+            });
+            onSelectPartner?.();
+          },
         });
         markers.push(
           new maplibregl.Marker({ element: partnerEl })
@@ -188,15 +237,24 @@ export function BnusMapCanvas({
             .addTo(map)
         );
 
-        // My Avatar Pin (only when sharing is enabled)
+        // My Avatar Pin (only when sharing is enabled) — click-to-fly to self
         if (myCoords && myPrecision !== 'off') {
           const meEl = createAvatarPin({
             avatarUrl: myAvatarUrl,
-            initials: 'QT',
+            initials: myInitials,
             ringColor: '#08C9E8',
             bgGradient: 'linear-gradient(135deg, #08C9E8, #075BEE)',
             statusDotColor: '#08C9E8',
             caption: myPrecision === 'approximate' ? '~500m' : 'GPS',
+            onClick: () => {
+              map.flyTo({
+                center: [myCoords.lng, myCoords.lat],
+                zoom: 16.2,
+                pitch: 36,
+                duration: 850,
+                essential: true,
+              });
+            },
           });
           markers.push(
             new maplibregl.Marker({ element: meEl }).setLngLat([myCoords.lng, myCoords.lat]).addTo(map)
@@ -248,14 +306,17 @@ export function BnusMapCanvas({
     myCoords,
     myPrecision,
     myAvatarUrl,
+    myInitials,
     partnerCoords.lat,
     partnerCoords.lng,
     partnerIsStale,
     partnerAvatarUrl,
+    partnerInitials,
     showDistanceLine,
     places,
     selectedPlaceId,
     onSelectPlace,
+    onSelectPartner,
     onDismissPlace,
     onPickCoords,
     mapRefOut,
