@@ -42,7 +42,7 @@ import { useCoupleData } from '@/providers/CoupleDataProvider';
 export default function MapPage() {
   const { resolvedTheme } = useTheme();
   const { locale, t } = useI18n();
-  const { startDate } = useCoupleData();
+  const { startDate, myAvatarUrl, partnerAvatarUrl } = useCoupleData();
   const {
     myPrecision,
     consentAccepted,
@@ -429,8 +429,10 @@ export default function MapPage() {
             center={referenceCoords}
             myCoords={myCoords}
             myPrecision={myPrecision}
+            myAvatarUrl={myAvatarUrl}
             partnerCoords={partnerCoords}
             partnerIsStale={partnerIsStale}
+            partnerAvatarUrl={partnerAvatarUrl}
             showDistanceLine={showDistanceLine}
             places={sortedPlaces}
             selectedPlaceId={selectedPlace?.id ?? null}

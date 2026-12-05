@@ -21,6 +21,7 @@ import {
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { CoupleAvatars } from '@/components/ui/CoupleAvatars';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 
@@ -105,6 +106,9 @@ export default function DaysPage() {
       {/* Left 5-col Clean Modern Counter (No cheesy flowers/script fonts) */}
       <div className="space-y-5 lg:col-span-5">
         <Card elevated className="bnus-hero-surface flex flex-col items-center p-7 text-center lg:p-8">
+          <div className="mb-3">
+            <CoupleAvatars editable size="lg" />
+          </div>
           <Badge tone="rose" className="mb-4">
             <CalendarHeart className="h-3.5 w-3.5" />
             {t.days.title}

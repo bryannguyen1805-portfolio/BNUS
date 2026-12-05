@@ -18,6 +18,8 @@ interface CoupleDataState {
   myMoodUpdatedLabel: string;
   partnerMood: MoodOption;
   partnerMoodUpdatedLabel: string;
+  myAvatarUrl: string | null;
+  partnerAvatarUrl: string | null;
 }
 
 const INITIAL_DATA: CoupleDataState = {
@@ -43,6 +45,8 @@ const INITIAL_DATA: CoupleDataState = {
   myMoodUpdatedLabel: '5m',
   partnerMood: 'relaxed',
   partnerMoodUpdatedLabel: '21m',
+  myAvatarUrl: null,
+  partnerAvatarUrl: null,
 };
 
 interface CoupleDataContextValue extends CoupleDataState {
@@ -51,6 +55,8 @@ interface CoupleDataContextValue extends CoupleDataState {
   addMilestone: (input: { title: string; date: string; recurring: boolean }) => void;
   deleteMilestone: (id: string) => void;
   setMyMood: (mood: MoodOption) => void;
+  setMyAvatarUrl: (url: string | null) => void;
+  setPartnerAvatarUrl: (url: string | null) => void;
 }
 
 const CoupleDataContext = createContext<CoupleDataContextValue | null>(null);
@@ -136,6 +142,14 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
     }));
   }, []);
 
+  const setMyAvatarUrl = useCallback((url: string | null) => {
+    setData((prev) => ({ ...prev, myAvatarUrl: url }));
+  }, []);
+
+  const setPartnerAvatarUrl = useCallback((url: string | null) => {
+    setData((prev) => ({ ...prev, partnerAvatarUrl: url }));
+  }, []);
+
   return (
     <CoupleDataContext.Provider
       value={{
@@ -145,6 +159,8 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         addMilestone,
         deleteMilestone,
         setMyMood,
+        setMyAvatarUrl,
+        setPartnerAvatarUrl,
       }}
     >
       {children}

@@ -30,6 +30,7 @@ import {
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { CoupleAvatars } from '@/components/ui/CoupleAvatars';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { useMemories } from '@/providers/MemoriesProvider';
@@ -78,20 +79,7 @@ export default function TogetherPage() {
         <Card elevated className="bnus-hero-surface border-[#08C9E8]/25 p-6 lg:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
-              <div className="flex items-center -space-x-3">
-                <div
-                  className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[var(--bg-surface)] text-base font-extrabold text-white shadow-md"
-                  style={{ background: 'var(--brand-gradient)' }}
-                >
-                  QT
-                </div>
-                <div className="z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[#FF7FA3] shadow-sm">
-                  <Heart className="h-4 w-4 fill-[#FF7FA3]" />
-                </div>
-                <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[var(--bg-surface)] bg-gradient-to-br from-[#FF7FA3] to-[#F43F5E] text-base font-extrabold text-white shadow-md">
-                  MT
-                </div>
-              </div>
+              <CoupleAvatars editable size="md" />
               <div>
                 <Badge tone="rose" className="mb-1.5">
                   {t.brand.descriptor} · {t.brand.slogan}

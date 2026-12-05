@@ -10,8 +10,10 @@ export interface BnusMapCanvasProps {
   center: Coordinates;
   myCoords: Coordinates | null;
   myPrecision: 'off' | 'approximate' | 'exact';
+  myAvatarUrl?: string | null;
   partnerCoords: Coordinates;
   partnerIsStale: boolean;
+  partnerAvatarUrl?: string | null;
   showDistanceLine: boolean;
   places: FoodPlace[];
   selectedPlaceId: string | null;
@@ -26,8 +28,10 @@ export function BnusMapCanvas({
   center,
   myCoords,
   myPrecision,
+  myAvatarUrl,
   partnerCoords,
   partnerIsStale,
+  partnerAvatarUrl,
   showDistanceLine,
   places,
   selectedPlaceId,
@@ -123,23 +127,73 @@ export function BnusMapCanvas({
           markers.push(new maplibregl.Marker({ element: midEl }).setLngLat(midCoords).addTo(map));
         }
 
-        // Partner marker (Minh Thu / Krystal)
-        const partnerEl = document.createElement('div');
-        partnerEl.className =
-          'rounded-full border-2 border-white bg-[#FF7FA3] px-3 py-1 text-xs font-extrabold text-white shadow-md';
-        partnerEl.textContent = partnerIsStale ? 'Minh Thư · Gần nhất' : 'Minh Thư · Live';
+        function createAvatarPin(opts: {
+          avatarUrl?: string | null;
+          initials: string;
+          ringColor: string;
+          bgGradient: string;
+          statusDotColor: string;
+          caption: string;
+        }) {
+          const wrap = document.createElement('div');
+          wrap.className = 'flex flex-col items-center';
+
+          const circle = document.createElement('div');
+          circle.className =
+            'relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-[3px] text-xs font-extrabold text-white shadow-lg';
+          circle.style.borderColor = opts.ringColor;
+          circle.style.background = opts.bgGradient;
+
+          if (opts.avatarUrl) {
+            const img = document.createElement('img');
+            img.src = opts.avatarUrl;
+            img.alt = opts.caption;
+            img.className = 'h-full w-full object-cover';
+            circle.appendChild(img);
+          } else {
+            circle.textContent = opts.initials;
+          }
+
+          const dot = document.createElement('span');
+          dot.className = 'absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-white';
+          dot.style.background = opts.statusDotColor;
+          circle.appendChild(dot);
+
+          const label = document.createElement('span');
+          label.className =
+            'mt-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold text-[#152C49] shadow-sm';
+          label.textContent = opts.caption;
+
+          wrap.appendChild(circle);
+          wrap.appendChild(label);
+          return wrap;
+        }
+
+        // Partner Avatar Pin (Minh Thu / Krystal)
+        const partnerEl = createAvatarPin({
+          avatarUrl: partnerAvatarUrl,
+          initials: 'MT',
+          ringColor: '#FF7FA3',
+          bgGradient: 'linear-gradient(135deg, #FF7FA3, #F43F5E)',
+          statusDotColor: partnerIsStale ? '#F59E0B' : '#10B981',
+          caption: partnerIsStale ? 'Gần nhất' : 'Live',
+        });
         markers.push(
           new maplibregl.Marker({ element: partnerEl })
             .setLngLat([partnerCoords.lng, partnerCoords.lat])
             .addTo(map)
         );
 
-        // My marker (only when sharing is enabled)
+        // My Avatar Pin (only when sharing is enabled)
         if (myCoords && myPrecision !== 'off') {
-          const meEl = document.createElement('div');
-          meEl.className =
-            'rounded-full border-2 border-white bg-[#075BEE] px-3 py-1 text-xs font-extrabold text-white shadow-md';
-          meEl.textContent = myPrecision === 'approximate' ? 'Quang Trí (~500m)' : 'Quang Trí (GPS)';
+          const meEl = createAvatarPin({
+            avatarUrl: myAvatarUrl,
+            initials: 'QT',
+            ringColor: '#08C9E8',
+            bgGradient: 'linear-gradient(135deg, #08C9E8, #075BEE)',
+            statusDotColor: '#08C9E8',
+            caption: myPrecision === 'approximate' ? '~500m' : 'GPS',
+          });
           markers.push(
             new maplibregl.Marker({ element: meEl }).setLngLat([myCoords.lng, myCoords.lat]).addTo(map)
           );
@@ -175,9 +229,11 @@ export function BnusMapCanvas({
     center.lng,
     myCoords,
     myPrecision,
+    myAvatarUrl,
     partnerCoords.lat,
     partnerCoords.lng,
     partnerIsStale,
+    partnerAvatarUrl,
     showDistanceLine,
     places,
     selectedPlaceId,
