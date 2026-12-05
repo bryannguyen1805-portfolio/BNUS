@@ -69,6 +69,10 @@ const INITIAL_PLACES: FoodPlace[] = [
 interface MapPersistedState {
   places: FoodPlace[];
   showDistanceLine: boolean;
+  myPrecision?: LocationPrecision;
+  consentAccepted?: boolean;
+  myCoords?: Coordinates | null;
+  myUpdatedAt?: string | null;
 }
 
 interface MapContextValue {
@@ -118,12 +122,15 @@ function loadSpaceMapState(spaceId: string | null): MapPersistedState {
 export function MapProvider({ children }: { children: React.ReactNode }) {
   const { mode, coupleSpace, user } = useAuth();
   const activeSpaceId = coupleSpace?.id ?? null;
+  const userId = user?.id ?? null;
 
-  // Policy 3A/5A: Location sharing ALWAYS starts OFF by default
-  const [myPrecision, setMyPrecision] = useState<LocationPrecision>('off');
-  const [consentAccepted, setConsentAccepted] = useState(false);
-  const [myCoords, setMyCoords] = useState<Coordinates | null>(null);
-  const [myUpdatedAt, setMyUpdatedAt] = useState<string | null>(null);
+  const [persisted, setPersisted] = useState<MapPersistedState>(() => loadSpaceMapState(activeSpaceId));
+
+  // Policy 3A/5A: Location sharing starts OFF by default for new spaces, and persists once user explicitly enables it
+  const [myPrecision, setMyPrecision] = useState<LocationPrecision>(() => persisted.myPrecision ?? 'off');
+  const [consentAccepted, setConsentAccepted] = useState<boolean>(() => Boolean(persisted.consentAccepted));
+  const [myCoords, setMyCoords] = useState<Coordinates | null>(() => persisted.myCoords ?? null);
+  const [myUpdatedAt, setMyUpdatedAt] = useState<string | null>(() => persisted.myUpdatedAt ?? null);
   const [gpsError, setGpsError] = useState<string | null>(null);
 
   const [partnerPrecision, setPartnerPrecision] = useState<LocationPrecision>(
@@ -131,13 +138,14 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
   );
   const [partnerCoords, setPartnerCoords] = useState<Coordinates>(DEFAULT_PARTNER);
   const [partnerUpdatedAt, setPartnerUpdatedAt] = useState<string>(() => new Date().toISOString());
-  const [persisted, setPersisted] = useState<MapPersistedState>(() => loadSpaceMapState(activeSpaceId));
 
   useEffect(() => {
-    setPersisted(loadSpaceMapState(activeSpaceId));
-    setMyPrecision('off');
-    setMyCoords(null);
-    setMyUpdatedAt(null);
+    const loaded = loadSpaceMapState(activeSpaceId);
+    setPersisted(loaded);
+    setMyPrecision(loaded.myPrecision ?? 'off');
+    setConsentAccepted(Boolean(loaded.consentAccepted || (loaded.myPrecision && loaded.myPrecision !== 'off')));
+    setMyCoords(loaded.myPrecision && loaded.myPrecision !== 'off' ? loaded.myCoords ?? null : null);
+    setMyUpdatedAt(loaded.myPrecision && loaded.myPrecision !== 'off' ? loaded.myUpdatedAt ?? null : null);
     if (mode === 'live') {
       setPartnerPrecision('off');
     }
@@ -145,7 +153,7 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
 
   // Hydrate real location_shares & saved_places in Live Mode
   useEffect(() => {
-    if (mode !== 'live' || !activeSpaceId || !user) return;
+    if (mode !== 'live' || !activeSpaceId || !userId) return;
     const client = getBrowserSupabaseClient();
     if (!client) return;
 
@@ -165,13 +173,23 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
 
       if (cancelled) return;
 
-      const myRow = (locRes.data ?? []).find((r) => r.user_id === user.id);
-      const partnerRow = (locRes.data ?? []).find((r) => r.user_id !== user.id);
+      const myRow = (locRes.data ?? []).find((r) => r.user_id === userId);
+      const partnerRow = (locRes.data ?? []).find((r) => r.user_id !== userId);
 
       if (myRow) {
-        setMyPrecision(myRow.precision_mode as LocationPrecision);
-        setMyCoords(myRow.lat != null && myRow.lng != null ? { lat: myRow.lat, lng: myRow.lng } : null);
-        setMyUpdatedAt(myRow.updated_at);
+        const nextPrec = myRow.precision_mode as LocationPrecision;
+        const nextCoords = myRow.lat != null && myRow.lng != null ? { lat: myRow.lat, lng: myRow.lng } : null;
+        setMyPrecision(nextPrec);
+        setMyCoords(nextPrec === 'off' ? null : nextCoords);
+        setMyUpdatedAt(nextPrec === 'off' ? null : myRow.updated_at);
+        if (nextPrec !== 'off') setConsentAccepted(true);
+        setPersisted((prev) => ({
+          ...prev,
+          myPrecision: nextPrec,
+          consentAccepted: prev.consentAccepted || nextPrec !== 'off',
+          myCoords: nextPrec === 'off' ? null : nextCoords,
+          myUpdatedAt: nextPrec === 'off' ? null : myRow.updated_at,
+        }));
       }
       if (partnerRow) {
         setPartnerPrecision(partnerRow.precision_mode as LocationPrecision);
@@ -200,7 +218,7 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [mode, activeSpaceId, user]);
+  }, [mode, activeSpaceId, userId]);
 
   useEffect(() => {
     if (!activeSpaceId) return;
@@ -213,12 +231,15 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
     (precision: LocationPrecision, coords: Coordinates | null) => {
       if (mode !== 'live' || !activeSpaceId) return;
       const client = getBrowserSupabaseClient();
-      void client?.rpc('set_location_sharing', {
-        target_space_id: activeSpaceId,
-        new_precision: precision,
-        new_lat: precision === 'off' ? null : coords?.lat ?? null,
-        new_lng: precision === 'off' ? null : coords?.lng ?? null,
-      });
+      if (!client) return;
+      void client
+        .rpc('set_location_sharing', {
+          target_space_id: activeSpaceId,
+          new_precision: precision,
+          new_lat: precision === 'off' ? null : coords?.lat ?? null,
+          new_lng: precision === 'off' ? null : coords?.lng ?? null,
+        })
+        .then(() => {});
     },
     [mode, activeSpaceId]
   );
@@ -231,18 +252,32 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
         setMyPrecision('off');
         setMyCoords(null);
         setMyUpdatedAt(null);
+        setPersisted((prev) => ({
+          ...prev,
+          myPrecision: 'off',
+          myCoords: null,
+          myUpdatedAt: null,
+        }));
         syncLocationToSupabase('off', null);
         return;
       }
       if (withConsent) setConsentAccepted(true);
       setMyPrecision(nextMode);
-      const base = DEFAULT_Q7;
+      const base = myCoords ?? DEFAULT_Q7;
       const nextCoords = nextMode === 'approximate' ? obfuscateCoordinates(base, 500) : base;
+      const nowIso = new Date().toISOString();
       setMyCoords(nextCoords);
-      setMyUpdatedAt(new Date().toISOString());
+      setMyUpdatedAt(nowIso);
+      setPersisted((prev) => ({
+        ...prev,
+        myPrecision: nextMode,
+        consentAccepted: prev.consentAccepted || withConsent || true,
+        myCoords: nextCoords,
+        myUpdatedAt: nowIso,
+      }));
       syncLocationToSupabase(nextMode, nextCoords);
     },
-    [syncLocationToSupabase]
+    [myCoords, syncLocationToSupabase]
   );
 
   const refreshBrowserGps = useCallback(() => {
@@ -327,7 +362,7 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
       }));
       if (mode === 'live' && !id.startsWith('pl-')) {
         const client = getBrowserSupabaseClient();
-        void client?.from('saved_places').update({ status: nextStatus }).eq('id', id);
+        void client?.from('saved_places').update({ status: nextStatus }).eq('id', id).then(() => {});
       }
     },
     [mode]
@@ -341,7 +376,7 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
       }));
       if (mode === 'live' && !id.startsWith('pl-')) {
         const client = getBrowserSupabaseClient();
-        void client?.from('saved_places').delete().eq('id', id);
+        void client?.from('saved_places').delete().eq('id', id).then(() => {});
       }
     },
     [mode]

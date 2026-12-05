@@ -184,7 +184,9 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
       }
       if (mode === 'live' && activeSpaceId) {
         const client = getBrowserSupabaseClient();
-        void client?.rpc('propose_start_date', { target_space_id: activeSpaceId, new_date: newDate });
+        void client
+          ?.rpc('propose_start_date', { target_space_id: activeSpaceId, new_date: newDate })
+          .then(() => {});
       }
       setData((prev) => ({
         ...prev,
@@ -208,10 +210,12 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         if (!prev.pendingProposal) return prev;
         if (mode === 'live' && !prev.pendingProposal.id.startsWith('prop-')) {
           const client = getBrowserSupabaseClient();
-          void client?.rpc('respond_start_date_proposal', {
-            proposal_id: prev.pendingProposal.id,
-            decision,
-          });
+          void client
+            ?.rpc('respond_start_date_proposal', {
+              proposal_id: prev.pendingProposal.id,
+              decision,
+            })
+            .then(() => {});
         }
         return {
           ...prev,
@@ -275,7 +279,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
       }));
       if (mode === 'live' && !id.startsWith('ms-')) {
         const client = getBrowserSupabaseClient();
-        void client?.from('milestones').delete().eq('id', id);
+        void client?.from('milestones').delete().eq('id', id).then(() => {});
       }
     },
     [mode]
@@ -290,10 +294,13 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
       }));
       if (mode === 'live' && activeSpaceId && user) {
         const client = getBrowserSupabaseClient();
-        void client?.from('couple_moods').upsert(
-          { space_id: activeSpaceId, user_id: user.id, mood, updated_at: new Date().toISOString() },
-          { onConflict: 'space_id,user_id' }
-        );
+        void client
+          ?.from('couple_moods')
+          .upsert(
+            { space_id: activeSpaceId, user_id: user.id, mood, updated_at: new Date().toISOString() },
+            { onConflict: 'space_id,user_id' }
+          )
+          .then(() => {});
       }
     },
     [mode, activeSpaceId, user]
@@ -304,7 +311,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
       setData((prev) => ({ ...prev, myAvatarUrl: url }));
       if (mode === 'live' && user) {
         const client = getBrowserSupabaseClient();
-        void client?.from('profiles').update({ avatar_url: url }).eq('id', user.id);
+        void client?.from('profiles').update({ avatar_url: url }).eq('id', user.id).then(() => {});
       }
     },
     [mode, user]

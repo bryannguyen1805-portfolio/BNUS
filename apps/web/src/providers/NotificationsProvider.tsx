@@ -159,16 +159,19 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     }) => {
       if (mode !== 'live' || !userId) return;
       const client = getBrowserSupabaseClient();
-      void client?.from('notification_preferences').upsert(
-        {
-          user_id: userId,
-          web_push_enabled: next.webPushEnabled,
-          email_anniversary_enabled: next.emailAnniversaryEnabled,
-          hide_lockscreen_details: next.hideLockscreenDetails,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id' }
-      );
+      void client
+        ?.from('notification_preferences')
+        .upsert(
+          {
+            user_id: userId,
+            web_push_enabled: next.webPushEnabled,
+            email_anniversary_enabled: next.emailAnniversaryEnabled,
+            hide_lockscreen_details: next.hideLockscreenDetails,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        )
+        .then(() => {});
     },
     [mode, userId]
   );
@@ -217,7 +220,8 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
         ?.from('notifications')
         .update({ read_at: new Date().toISOString() })
         .eq('user_id', userId)
-        .is('read_at', null);
+        .is('read_at', null)
+        .then(() => {});
     }
   }, [mode, userId]);
 
