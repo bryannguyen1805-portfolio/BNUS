@@ -215,31 +215,34 @@ export default function TogetherPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {sharedMemories.slice(0, 2).map((item) => (
-              <Link
-                key={item.id}
-                href="/memories"
-                className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] transition-colors hover:border-[#08C9E8]"
-              >
-                <div
-                  className="flex h-36 items-end bg-cover bg-center p-4 text-white"
-                  style={{
-                    backgroundImage: item.previewUrl ? `url(${item.previewUrl})` : item.fallbackGradient,
-                  }}
+            {sharedMemories.slice(0, 2).map((item) => {
+              const cover = item.photos[0];
+              return (
+                <Link
+                  key={item.id}
+                  href="/memories"
+                  className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] transition-colors hover:border-[#08C9E8]"
                 >
-                  <div>
-                    <p className="text-sm font-bold">{item.title}</p>
-                    <p className="text-xs opacity-90">
-                      {formatDate(item.takenAt)} · {item.totalSizeLabel}
-                    </p>
+                  <div
+                    className="flex h-36 items-end bg-cover bg-center p-4 text-white"
+                    style={{
+                      backgroundImage: cover?.previewUrl ? `url(${cover.previewUrl})` : cover?.fallbackGradient,
+                    }}
+                  >
+                    <div>
+                      <p className="text-sm font-bold">{item.title}</p>
+                      <p className="text-xs opacity-90">
+                        {formatDate(item.takenAt)} · {item.photos.length} photos
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center justify-between px-4 py-3 text-xs text-[var(--text-secondary)]">
-                  <span className="truncate">{item.caption}</span>
-                  <Cloud className="h-4 w-4 shrink-0 text-emerald-500" />
-                </div>
-              </Link>
-            ))}
+                  <div className="flex items-center justify-between px-4 py-3 text-xs text-[var(--text-secondary)]">
+                    <span className="truncate">{item.caption}</span>
+                    <Cloud className="h-4 w-4 shrink-0 text-emerald-500" />
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </Card>
       </div>

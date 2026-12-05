@@ -3,11 +3,16 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Cloud,
   ImagePlus,
+  Images,
   LayoutGrid,
   List,
   Lock,
+  Plus,
   RefreshCw,
   Trash2,
   Users,
@@ -18,29 +23,55 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/providers/LocaleProvider';
-import { useMemories, type MemoryRecord } from '@/providers/MemoriesProvider';
+import { useMemories, type AlbumPhoto } from '@/providers/MemoriesProvider';
 
 type AuthorFilter = 'all' | 'me' | 'partner' | 'private';
 
+async function readImagePreviews(files: File[]): Promise<(string | undefined)[]> {
+  return Promise.all(
+    files.map(
+      (f) =>
+        new Promise<string | undefined>((resolve) => {
+          if (!/^image\/(jpeg|png|webp)$/i.test(f.type) || typeof FileReader === 'undefined') {
+            resolve(undefined);
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : undefined);
+          reader.onerror = () => resolve(undefined);
+          reader.readAsDataURL(f);
+        })
+    )
+  );
+}
+
 export default function MemoriesPage() {
-  const { t, formatDate } = useI18n();
-  const { driveMode, driveConnected, toggleDriveConnection, memories, addMemory, deleteMemory } = useMemories();
+  const { locale, t, formatDate } = useI18n();
+  const { driveMode, driveConnected, toggleDriveConnection, memories, addMemory, addPhotosToAlbum, deleteMemory } =
+    useMemories();
 
   const [viewMode, setViewMode] = useState<'timeline' | 'grid'>('timeline');
   const [filter, setFilter] = useState<AuthorFilter>('all');
-  const [showComposer, setShowComposer] = useState(false);
-  const [lightboxItem, setLightboxItem] = useState<MemoryRecord | null>(null);
+  const [openAlbumId, setOpenAlbumId] = useState<string | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  // Composer state (preserved across network error for Retry!)
+  // New Album composer state (preserved across network error for Retry!)
+  const [showComposer, setShowComposer] = useState(false);
   const [title, setTitle] = useState('');
   const [caption, setCaption] = useState('');
   const [takenAt, setTakenAt] = useState('2026-12-05');
   const [visibility, setVisibility] = useState<'shared' | 'private'>('shared');
   const [selectedFiles, setSelectedFiles] = useState<UploadFileDescriptor[]>([]);
-  const [previewUrl, setPreviewUrl] = useState<string | undefined>(undefined);
+  const [previewUrls, setPreviewUrls] = useState<(string | undefined)[]>([]);
   const [simulateError, setSimulateError] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+
+  // Add photo into open album state
+  const [showAddToAlbum, setShowAddToAlbum] = useState(false);
+  const [appendCaption, setAppendCaption] = useState('');
+  const [appendFiles, setAppendFiles] = useState<UploadFileDescriptor[]>([]);
+  const [appendPreviews, setAppendPreviews] = useState<(string | undefined)[]>([]);
 
   const filtered = useMemo(() => {
     return memories.filter((m) => {
@@ -51,19 +82,26 @@ export default function MemoriesPage() {
     });
   }, [memories, filter]);
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  const openAlbum = useMemo(
+    () => (openAlbumId ? memories.find((m) => m.id === openAlbumId) ?? null : null),
+    [memories, openAlbumId]
+  );
+
+  const sortedAlbumPhotos: AlbumPhoto[] = useMemo(() => {
+    if (!openAlbum) return [];
+    return [...openAlbum.photos].sort((a, b) => a.takenAt.localeCompare(b.takenAt));
+  }, [openAlbum]);
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const fileList = e.target.files ? Array.from(e.target.files) : [];
     setSelectedFiles(fileList.map((f) => ({ name: f.name, type: f.type, size: f.size })));
-    const first = fileList[0];
-    if (first && /^image\/(jpeg|png|webp)$/i.test(first.type) && typeof FileReader !== 'undefined') {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') setPreviewUrl(reader.result);
-      };
-      reader.readAsDataURL(first);
-    } else {
-      setPreviewUrl(undefined);
-    }
+    setPreviewUrls(await readImagePreviews(fileList));
+  }
+
+  async function handleAppendFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const fileList = e.target.files ? Array.from(e.target.files) : [];
+    setAppendFiles(fileList.map((f) => ({ name: f.name, type: f.type, size: f.size })));
+    setAppendPreviews(await readImagePreviews(fileList));
   }
 
   async function submitMemory(forceRetryWithoutError = false) {
@@ -76,7 +114,7 @@ export default function MemoriesPage() {
       takenAt,
       visibility,
       files: selectedFiles,
-      previewUrl,
+      previewUrls,
       simulateNetworkError: forceRetryWithoutError ? false : simulateError,
     });
     setUploading(false);
@@ -87,11 +125,201 @@ export default function MemoriesPage() {
     setTitle('');
     setCaption('');
     setSelectedFiles([]);
-    setPreviewUrl(undefined);
+    setPreviewUrls([]);
     setSimulateError(false);
     setShowComposer(false);
   }
 
+  async function handleAppendSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!openAlbum) return;
+    const res = await addPhotosToAlbum({
+      albumId: openAlbum.id,
+      caption: appendCaption,
+      files: appendFiles,
+      previewUrls: appendPreviews,
+    });
+    if (res.ok) {
+      setAppendCaption('');
+      setAppendFiles([]);
+      setAppendPreviews([]);
+      setShowAddToAlbum(false);
+    }
+  }
+
+  // ==================== ALBUM DETAIL VIEW (All photos inside ordered chronologically) ====================
+  if (openAlbum) {
+    const activeLightboxPhoto = lightboxIndex !== null ? sortedAlbumPhotos[lightboxIndex] ?? null : null;
+    return (
+      <div className="space-y-5 lg:space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button
+            variant="soft"
+            size="sm"
+            onClick={() => {
+              setOpenAlbumId(null);
+              setLightboxIndex(null);
+              setShowAddToAlbum(false);
+            }}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {locale === 'vi' ? 'Quay lại danh sách Album' : 'Back to Albums'}
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => setShowAddToAlbum((v) => !v)}>
+            <Plus className="h-4 w-4" />
+            {locale === 'vi' ? 'Thêm ảnh vào Album này' : 'Add Photos to Album'}
+          </Button>
+        </div>
+
+        <Card elevated className="bnus-hero-surface space-y-2 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-extrabold text-[var(--text-primary)]">{openAlbum.title}</h2>
+            <div className="flex items-center gap-2">
+              <Badge tone="cyan">
+                <Images className="h-3.5 w-3.5" />
+                {sortedAlbumPhotos.length} {locale === 'vi' ? 'ảnh gốc' : 'original photos'}
+              </Badge>
+              <Badge tone={openAlbum.visibility === 'shared' ? 'emerald' : 'rose'}>
+                {openAlbum.visibility === 'shared' ? t.memories.sharedTag : t.memoriesExtra.privateTag}
+              </Badge>
+            </div>
+          </div>
+          <p className="text-sm text-[var(--text-secondary)]">{openAlbum.caption}</p>
+          <p className="text-xs text-[var(--text-muted)]">
+            {formatDate(openAlbum.takenAt)} · {openAlbum.authorName} · BYO Google Drive (`BNUS Memories / {openAlbum.title}`)
+          </p>
+        </Card>
+
+        {showAddToAlbum && (
+          <Card className="space-y-3 border-[#08C9E8]/40">
+            <h3 className="text-sm font-bold text-[var(--text-primary)]">
+              {locale === 'vi' ? 'Thêm ảnh mới vào Album theo dòng thời gian' : 'Add original photos to this album'}
+            </h3>
+            <form onSubmit={handleAppendSubmit} className="space-y-3">
+              <input
+                aria-label="New photo caption"
+                value={appendCaption}
+                onChange={(e) => setAppendCaption(e.target.value)}
+                placeholder={locale === 'vi' ? 'Ghi chú cho khoảnh khắc này...' : 'Caption for this moment...'}
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 text-sm text-[var(--text-primary)]"
+              />
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                multiple
+                onChange={handleAppendFileChange}
+                className="block text-xs text-[var(--text-muted)]"
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="soft" size="sm" onClick={() => setShowAddToAlbum(false)}>
+                  {t.common.cancel}
+                </Button>
+                <Button type="submit" variant="primary" size="sm">
+                  {locale === 'vi' ? 'Lưu vào Album' : 'Save to Album'}
+                </Button>
+              </div>
+            </form>
+          </Card>
+        )}
+
+        {/* Chronological Vertical Timeline of ALL Photos inside the Album */}
+        <div className="relative space-y-5 pl-6 before:absolute before:top-2 before:bottom-2 before:left-2 before:w-0.5 before:bg-[var(--border-subtle)]">
+          {sortedAlbumPhotos.map((photo, idx) => (
+            <div key={photo.id} className="relative">
+              <span className="absolute top-3 -left-[22px] h-3 w-3 rounded-full border-2 border-[var(--bg-app)] bg-[#08C9E8]" />
+              <p className="mb-2 text-xs font-bold text-[var(--text-muted)]">
+                {photo.takenAt} · {photo.authorName}
+              </p>
+              <Card className="overflow-hidden p-0">
+                <div className="grid grid-cols-1 md:grid-cols-12">
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIndex(idx)}
+                    className="flex h-56 w-full cursor-pointer items-end bg-cover bg-center p-4 text-left text-white md:col-span-6 md:h-64"
+                    style={{
+                      backgroundImage: photo.previewUrl ? `url(${photo.previewUrl})` : photo.fallbackGradient,
+                    }}
+                  >
+                    <span className="rounded-xl bg-black/40 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
+                      {photo.filename} · {photo.sizeLabel}
+                    </span>
+                  </button>
+                  <div className="flex flex-col justify-between p-5 md:col-span-6">
+                    <p className="text-sm leading-relaxed font-medium text-[var(--text-primary)]">{photo.caption}</p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      #{idx + 1} / {sortedAlbumPhotos.length} · BYO Google Drive
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            </div>
+          ))}
+        </div>
+
+        {/* Album Lightbox with Prev / Next */}
+        {activeLightboxPhoto && lightboxIndex !== null && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setLightboxIndex(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          >
+            <Card elevated onClick={(e) => e.stopPropagation()} className="w-full max-w-3xl overflow-hidden p-0">
+              <div
+                className="relative flex h-80 items-center justify-between bg-cover bg-center p-4 sm:h-[440px]"
+                style={{
+                  backgroundImage: activeLightboxPhoto.previewUrl
+                    ? `url(${activeLightboxPhoto.previewUrl})`
+                    : activeLightboxPhoto.fallbackGradient,
+                }}
+              >
+                <button
+                  type="button"
+                  aria-label="Previous photo"
+                  disabled={lightboxIndex === 0}
+                  onClick={() => setLightboxIndex((i) => (i !== null && i > 0 ? i - 1 : i))}
+                  className="cursor-pointer rounded-full bg-black/50 p-2 text-white disabled:opacity-30"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Close lightbox"
+                  onClick={() => setLightboxIndex(null)}
+                  className="absolute top-4 right-4 cursor-pointer rounded-full bg-black/50 p-2 text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next photo"
+                  disabled={lightboxIndex >= sortedAlbumPhotos.length - 1}
+                  onClick={() =>
+                    setLightboxIndex((i) => (i !== null && i < sortedAlbumPhotos.length - 1 ? i + 1 : i))
+                  }
+                  className="cursor-pointer rounded-full bg-black/50 p-2 text-white disabled:opacity-30"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="space-y-1.5 p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-bold text-[var(--text-primary)]">{activeLightboxPhoto.caption}</p>
+                  <Badge tone="emerald">{activeLightboxPhoto.sizeLabel}</Badge>
+                </div>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {activeLightboxPhoto.takenAt} · {activeLightboxPhoto.authorName} · {activeLightboxPhoto.filename} (
+                  {lightboxIndex + 1}/{sortedAlbumPhotos.length})
+                </p>
+              </div>
+            </Card>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ==================== ALBUMS LIST VIEW ====================
   return (
     <div className="space-y-5 lg:space-y-6">
       {/* BYO Google Drive Status Bar */}
@@ -122,7 +350,7 @@ export default function MemoriesPage() {
         </div>
       </Card>
 
-      {/* Author Filters & Timeline/Grid Toggle (Where memories live) */}
+      {/* Author Filters & Timeline/Grid Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {(
@@ -178,7 +406,7 @@ export default function MemoriesPage() {
         </div>
       </div>
 
-      {/* Upload Composer with Original Quality & Retry */}
+      {/* New Album Upload Composer */}
       {showComposer && (
         <Card elevated className="space-y-4 border-[#08C9E8]/40">
           <div className="flex items-center justify-between">
@@ -302,136 +530,128 @@ export default function MemoriesPage() {
         </Card>
       )}
 
-      {/* Vertical Timeline View (Clean vertical stem inspired by "Where memories live") */}
+      {/* Vertical Timeline of Albums */}
       {viewMode === 'timeline' ? (
         <div className="relative space-y-6 pl-6 before:absolute before:top-2 before:bottom-2 before:left-2 before:w-0.5 before:bg-[var(--border-subtle)]">
-          {filtered.map((item) => (
-            <div key={item.id} className="relative">
-              <span
-                className="absolute top-3 -left-[22px] h-3 w-3 rounded-full border-2 border-[var(--bg-app)]"
-                style={{ background: item.visibility === 'private' ? '#FF7FA3' : '#08C9E8' }}
-              />
-              <p className="mb-2 text-xs font-bold text-[var(--text-muted)]">
-                {formatDate(item.takenAt)} · {item.authorName}
-              </p>
-              <Card className="overflow-hidden p-0">
-                <div className="grid grid-cols-1 md:grid-cols-12">
-                  <button
-                    type="button"
-                    onClick={() => setLightboxItem(item)}
-                    className="relative flex h-56 w-full cursor-pointer items-end bg-cover bg-center p-5 text-left text-white md:col-span-5 md:h-auto md:min-h-[220px]"
-                    style={{
-                      backgroundImage: item.previewUrl ? `url(${item.previewUrl})` : item.fallbackGradient,
-                    }}
-                  >
-                    <div className="rounded-xl bg-black/35 px-3 py-1.5 backdrop-blur-sm">
-                      <p className="text-xs font-semibold">{item.totalSizeLabel}</p>
-                    </div>
-                  </button>
-                  <div className="flex flex-col justify-between gap-4 p-5 md:col-span-7">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-lg font-extrabold text-[var(--text-primary)]">{item.title}</h3>
-                        <Badge tone={item.visibility === 'shared' ? 'cyan' : 'rose'}>
-                          {item.visibility === 'shared' ? <Users className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
-                          {item.visibility === 'shared' ? t.memories.sharedTag : t.memoriesExtra.privateTag}
-                        </Badge>
+          {filtered.map((item) => {
+            const cover = item.photos[0];
+            return (
+              <div key={item.id} className="relative">
+                <span
+                  className="absolute top-3 -left-[22px] h-3 w-3 rounded-full border-2 border-[var(--bg-app)]"
+                  style={{ background: item.visibility === 'private' ? '#FF7FA3' : '#08C9E8' }}
+                />
+                <p className="mb-2 text-xs font-bold text-[var(--text-muted)]">
+                  {formatDate(item.takenAt)} · {item.authorName}
+                </p>
+                <Card className="overflow-hidden p-0 transition-colors hover:border-[#08C9E8]/60">
+                  <div className="grid grid-cols-1 md:grid-cols-12">
+                    <button
+                      type="button"
+                      onClick={() => setOpenAlbumId(item.id)}
+                      className="relative flex h-56 w-full cursor-pointer items-end justify-between bg-cover bg-center p-4 text-left text-white md:col-span-5 md:h-auto md:min-h-[220px]"
+                      style={{
+                        backgroundImage: cover?.previewUrl ? `url(${cover.previewUrl})` : cover?.fallbackGradient,
+                      }}
+                    >
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-black/45 px-3 py-1.5 text-xs font-bold backdrop-blur-sm">
+                        <Images className="h-3.5 w-3.5" />
+                        {item.photos.length} {locale === 'vi' ? 'ảnh trong Album' : 'photos in Album'}
+                      </span>
+                    </button>
+                    <div className="flex flex-col justify-between gap-4 p-5 md:col-span-7">
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setOpenAlbumId(item.id)}
+                            className="cursor-pointer text-left text-lg font-extrabold text-[var(--text-primary)] hover:text-[#075BEE] dark:hover:text-[#08C9E8]"
+                          >
+                            {item.title}
+                          </button>
+                          <Badge tone={item.visibility === 'shared' ? 'cyan' : 'rose'}>
+                            {item.visibility === 'shared' ? <Users className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                            {item.visibility === 'shared' ? t.memories.sharedTag : t.memoriesExtra.privateTag}
+                          </Badge>
+                        </div>
+                        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{item.caption}</p>
+
+                        {/* Mini thumbnail strip of photos inside this album */}
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          {item.photos.slice(0, 4).map((ph) => (
+                            <button
+                              key={ph.id}
+                              type="button"
+                              onClick={() => setOpenAlbumId(item.id)}
+                              className="h-12 w-16 cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-cover bg-center transition-transform hover:scale-105"
+                              style={{
+                                backgroundImage: ph.previewUrl ? `url(${ph.previewUrl})` : ph.fallbackGradient,
+                              }}
+                              title={ph.caption}
+                            />
+                          ))}
+                          <Button variant="soft" size="sm" onClick={() => setOpenAlbumId(item.id)}>
+                            {locale === 'vi' ? 'Mở Album →' : 'Open Album →'}
+                          </Button>
+                        </div>
                       </div>
-                      <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{item.caption}</p>
+
+                      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-muted)]">
+                        <span>{item.photos.map((p) => p.filename).join(', ')}</span>
+                        {item.authorId === 'usr-bryan' && (
+                          <button
+                            type="button"
+                            aria-label={`${t.memoriesExtra.deleteMemory} ${item.title}`}
+                            onClick={() => deleteMemory(item.id, 'usr-bryan')}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 font-semibold text-rose-500 hover:bg-rose-500/10"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-muted)]">
-                      <span>{item.originalFilenames.join(', ')}</span>
-                      {item.authorId === 'usr-bryan' && (
-                        <button
-                          type="button"
-                          aria-label={`${t.memoriesExtra.deleteMemory} ${item.title}`}
-                          onClick={() => deleteMemory(item.id, 'usr-bryan')}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 font-semibold text-rose-500 hover:bg-rose-500/10"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
+                  </div>
+                </Card>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        /* Desktop 3-column Album Grid */
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((item) => {
+            const cover = item.photos[0];
+            return (
+              <Card key={item.id} className="overflow-hidden p-0">
+                <button
+                  type="button"
+                  onClick={() => setOpenAlbumId(item.id)}
+                  className="flex h-48 w-full cursor-pointer items-end justify-between bg-cover bg-center p-4 text-left text-white"
+                  style={{
+                    backgroundImage: cover?.previewUrl ? `url(${cover.previewUrl})` : cover?.fallbackGradient,
+                  }}
+                >
+                  <div className="rounded-xl bg-black/40 px-3 py-1.5 backdrop-blur-sm">
+                    <h3 className="text-sm font-bold">{item.title}</h3>
+                    <p className="text-[11px] opacity-90">
+                      {formatDate(item.takenAt)} · {item.photos.length} {locale === 'vi' ? 'ảnh' : 'photos'}
+                    </p>
+                  </div>
+                </button>
+                <div className="space-y-3 p-4">
+                  <p className="line-clamp-2 text-sm text-[var(--text-secondary)]">{item.caption}</p>
+                  <div className="flex items-center justify-between">
+                    <Badge tone={item.visibility === 'shared' ? 'cyan' : 'rose'}>
+                      {item.visibility === 'shared' ? t.memories.sharedTag : t.memoriesExtra.privateTag}
+                    </Badge>
+                    <Button variant="ghost" size="sm" onClick={() => setOpenAlbumId(item.id)}>
+                      {locale === 'vi' ? 'Mở Album →' : 'Open →'}
+                    </Button>
                   </div>
                 </div>
               </Card>
-            </div>
-          ))}
-        </div>
-      ) : (
-        /* Desktop 3-column Photo Grid View */
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((item) => (
-            <Card key={item.id} className="overflow-hidden p-0">
-              <button
-                type="button"
-                onClick={() => setLightboxItem(item)}
-                className="flex h-48 w-full cursor-pointer items-end bg-cover bg-center p-5 text-left text-white"
-                style={{
-                  backgroundImage: item.previewUrl ? `url(${item.previewUrl})` : item.fallbackGradient,
-                }}
-              >
-                <div className="rounded-xl bg-black/35 px-3 py-1.5 backdrop-blur-sm">
-                  <h3 className="text-sm font-bold">{item.title}</h3>
-                  <p className="text-[11px] opacity-90">
-                    {formatDate(item.takenAt)} · {item.totalSizeLabel}
-                  </p>
-                </div>
-              </button>
-              <div className="space-y-3 p-4">
-                <p className="line-clamp-2 text-sm text-[var(--text-secondary)]">{item.caption}</p>
-                <div className="flex items-center justify-between">
-                  <Badge tone={item.visibility === 'shared' ? 'cyan' : 'rose'}>
-                    {item.visibility === 'shared' ? t.memories.sharedTag : t.memoriesExtra.privateTag}
-                  </Badge>
-                  <span className="text-xs font-medium text-[var(--text-muted)]">{item.authorName}</span>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {/* Simple Clean Lightbox */}
-      {lightboxItem && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setLightboxItem(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-        >
-          <Card
-            elevated
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl overflow-hidden p-0"
-          >
-            <div
-              className="flex h-72 items-start justify-end bg-cover bg-center p-4 sm:h-96"
-              style={{
-                backgroundImage: lightboxItem.previewUrl
-                  ? `url(${lightboxItem.previewUrl})`
-                  : lightboxItem.fallbackGradient,
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setLightboxItem(null)}
-                className="cursor-pointer rounded-full bg-black/50 p-2 text-white hover:bg-black/70"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="space-y-2 p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-lg font-extrabold text-[var(--text-primary)]">{lightboxItem.title}</h3>
-                <Badge tone="emerald">{lightboxItem.totalSizeLabel}</Badge>
-              </div>
-              <p className="text-sm text-[var(--text-secondary)]">{lightboxItem.caption}</p>
-              <p className="text-xs text-[var(--text-muted)]">
-                {formatDate(lightboxItem.takenAt)} · {lightboxItem.authorName} · {lightboxItem.originalFilenames.join(', ')}
-              </p>
-            </div>
-          </Card>
+            );
+          })}
         </div>
       )}
     </div>

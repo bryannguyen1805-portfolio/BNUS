@@ -52,4 +52,21 @@ describe('MemoriesPage (Author Filter, Vertical Timeline, Original Quality & Ret
       expect(screen.getByText('Cà phê sáng cuối tuần')).toBeInTheDocument();
     });
   });
+
+  it('opens an album to show all photos in chronological timeline and appends new photos', async () => {
+    render(wrap(<MemoriesPage />));
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyến đi Đà Lạt cuối thu' }));
+
+    expect(screen.getByText(/6h sáng uống cacao nóng/i)).toBeInTheDocument();
+    expect(screen.getByText(/Bánh căn nóng giòn/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hoàng hôn Cầu Đất/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /thêm ảnh vào album này/i }));
+    fireEvent.change(screen.getByLabelText('New photo caption'), { target: { value: 'Lẩu gà lá é buổi tối' } });
+    fireEvent.click(screen.getByRole('button', { name: /lưu vào album/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Lẩu gà lá é buổi tối')).toBeInTheDocument();
+    });
+  });
 });
