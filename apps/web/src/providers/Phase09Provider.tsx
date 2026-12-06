@@ -153,6 +153,13 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
           void hydrateLive();
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'love_letters', filter: `space_id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLive();
+        }
+      )
       .subscribe();
 
     return () => {

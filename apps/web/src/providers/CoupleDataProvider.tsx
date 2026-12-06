@@ -121,84 +121,137 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
     setData(loadSpaceData(activeSpaceId));
   }, [activeSpaceId]);
 
-  // Hydrate real Couple Space data from Supabase in Live Mode
+  // Hydrate & subscribe Realtime for Couple Space data in Live Mode
+  const hydrateLive = useCallback(async () => {
+    if (mode !== 'live' || !activeSpaceId || !user) return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+
+    const [msRes, propRes, moodRes, spaceRes, profilesRes] = await Promise.all([
+      client
+        .from('milestones')
+        .select('id, space_id, title, milestone_date, recurring')
+        .eq('space_id', activeSpaceId)
+        .order('milestone_date', { ascending: true }),
+      client
+        .from('start_date_proposals')
+        .select('id, space_id, proposed_by, proposed_date, status, created_at')
+        .eq('space_id', activeSpaceId)
+        .eq('status', 'pending')
+        .limit(1),
+      client
+        .from('couple_moods')
+        .select('user_id, mood, updated_at')
+        .eq('space_id', activeSpaceId),
+      client
+        .from('spaces')
+        .select('relationship_start_date, cover_photo_url, ring_position')
+        .eq('id', activeSpaceId)
+        .maybeSingle(),
+      client
+        .from('profiles')
+        .select('id, avatar_url, birthday')
+        .in('id', partner ? [user.id, partner.id] : [user.id]),
+    ]);
+
+    const myMoodRow = (moodRes.data ?? []).find((m) => m.user_id === user.id);
+    const partnerMoodRow = (moodRes.data ?? []).find((m) => m.user_id !== user.id);
+    const myProf = (profilesRes.data ?? []).find((p) => p.id === user.id);
+    const partnerProf = partner ? (profilesRes.data ?? []).find((p) => p.id === partner.id) : null;
+    const pending = propRes.data?.[0];
+
+    setData((prev) => ({
+      ...prev,
+      startDate: spaceRes.data?.relationship_start_date ?? coupleSpace?.relationshipStartDate ?? prev.startDate,
+      milestones: (msRes.data ?? []).map((m) => ({
+        id: m.id,
+        spaceId: m.space_id,
+        title: m.title,
+        date: m.milestone_date,
+        recurring: m.recurring,
+      })),
+      pendingProposal: pending
+        ? {
+            id: pending.id,
+            spaceId: pending.space_id,
+            proposedBy: pending.proposed_by,
+            proposedDate: pending.proposed_date,
+            status: pending.status,
+            createdAt: pending.created_at,
+          }
+        : null,
+      myMood: (myMoodRow?.mood as MoodOption) ?? prev.myMood,
+      partnerMood: (partnerMoodRow?.mood as MoodOption) ?? prev.partnerMood,
+      myAvatarUrl: myProf?.avatar_url ?? user.avatarUrl ?? null,
+      partnerAvatarUrl: partnerProf?.avatar_url ?? partner?.avatarUrl ?? null,
+      coverPhotoUrl: spaceRes.data?.cover_photo_url ?? null,
+      ringPosition: (spaceRes.data?.ring_position as RingPosition) ?? prev.ringPosition ?? 'top',
+      myBirthday: myProf?.birthday ?? prev.myBirthday ?? null,
+      partnerBirthday: partnerProf?.birthday ?? prev.partnerBirthday ?? null,
+    }));
+  }, [mode, activeSpaceId, user, partner, coupleSpace?.relationshipStartDate]);
+
   useEffect(() => {
     if (mode !== 'live' || !activeSpaceId || !user) return;
     const client = getBrowserSupabaseClient();
     if (!client) return;
 
-    let cancelled = false;
-    (async () => {
-      const [msRes, propRes, moodRes, spaceRes, profilesRes] = await Promise.all([
-        client
-          .from('milestones')
-          .select('id, space_id, title, milestone_date, recurring')
-          .eq('space_id', activeSpaceId)
-          .order('milestone_date', { ascending: true }),
-        client
-          .from('start_date_proposals')
-          .select('id, space_id, proposed_by, proposed_date, status, created_at')
-          .eq('space_id', activeSpaceId)
-          .eq('status', 'pending')
-          .limit(1),
-        client
-          .from('couple_moods')
-          .select('user_id, mood, updated_at')
-          .eq('space_id', activeSpaceId),
-        client
-          .from('spaces')
-          .select('cover_photo_url, ring_position')
-          .eq('id', activeSpaceId)
-          .maybeSingle(),
-        client
-          .from('profiles')
-          .select('id, avatar_url, birthday')
-          .in('id', partner ? [user.id, partner.id] : [user.id]),
-      ]);
+    void hydrateLive();
 
-      if (cancelled) return;
+    let channel = client
+      .channel(`bnus-couple-data-${activeSpaceId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'spaces', filter: `id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLive();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${user.id}` },
+        () => {
+          void hydrateLive();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'milestones', filter: `space_id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLive();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'couple_moods', filter: `space_id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLive();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'start_date_proposals', filter: `space_id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLive();
+        }
+      );
 
-      const myMoodRow = (moodRes.data ?? []).find((m) => m.user_id === user.id);
-      const partnerMoodRow = (moodRes.data ?? []).find((m) => m.user_id !== user.id);
-      const myProf = (profilesRes.data ?? []).find((p) => p.id === user.id);
-      const partnerProf = partner ? (profilesRes.data ?? []).find((p) => p.id === partner.id) : null;
-      const pending = propRes.data?.[0];
+    if (partner?.id) {
+      channel = channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${partner.id}` },
+        () => {
+          void hydrateLive();
+        }
+      );
+    }
 
-      setData((prev) => ({
-        ...prev,
-        startDate: coupleSpace?.relationshipStartDate ?? prev.startDate,
-        milestones: (msRes.data ?? []).map((m) => ({
-          id: m.id,
-          spaceId: m.space_id,
-          title: m.title,
-          date: m.milestone_date,
-          recurring: m.recurring,
-        })),
-        pendingProposal: pending
-          ? {
-              id: pending.id,
-              spaceId: pending.space_id,
-              proposedBy: pending.proposed_by,
-              proposedDate: pending.proposed_date,
-              status: pending.status,
-              createdAt: pending.created_at,
-            }
-          : null,
-        myMood: (myMoodRow?.mood as MoodOption) ?? prev.myMood,
-        partnerMood: (partnerMoodRow?.mood as MoodOption) ?? prev.partnerMood,
-        myAvatarUrl: myProf?.avatar_url ?? user.avatarUrl ?? null,
-        partnerAvatarUrl: partnerProf?.avatar_url ?? partner?.avatarUrl ?? null,
-        coverPhotoUrl: spaceRes.data?.cover_photo_url ?? null,
-        ringPosition: (spaceRes.data?.ring_position as RingPosition) ?? prev.ringPosition ?? 'top',
-        myBirthday: myProf?.birthday ?? prev.myBirthday ?? null,
-        partnerBirthday: partnerProf?.birthday ?? prev.partnerBirthday ?? null,
-      }));
-    })();
+    channel.subscribe();
 
     return () => {
-      cancelled = true;
+      void client.removeChannel(channel);
     };
-  }, [mode, activeSpaceId, user, partner, coupleSpace?.relationshipStartDate]);
+  }, [mode, activeSpaceId, user, partner?.id, hydrateLive]);
 
   useEffect(() => {
     if (!activeSpaceId) return;

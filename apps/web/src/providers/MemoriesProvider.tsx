@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { isGoogleDriveConfigured, validateImageBatch, type UploadFileDescriptor } from '@bnus/storage-adapter';
 import { useAuth } from '@/providers/AuthProvider';
+import { getBrowserSupabaseClient } from '@bnus/api';
 
 const DEMO_SPACE_ID = 'spc-bryan-krystal';
 
@@ -12,7 +13,7 @@ export interface AlbumPhoto {
   caption: string;
   takenAt: string; // YYYY-MM-DD HH:mm
   sizeLabel: string;
-  authorId: 'usr-bryan' | 'usr-krystal';
+  authorId: string;
   authorName: string;
   previewUrl?: string;
   fallbackGradient: string;
@@ -20,7 +21,7 @@ export interface AlbumPhoto {
 
 export interface MemoryRecord {
   id: string;
-  authorId: 'usr-bryan' | 'usr-krystal';
+  authorId: string;
   authorName: string;
   title: string;
   caption: string;
@@ -186,7 +187,7 @@ function loadSpaceMemories(spaceId: string | null): MemoryRecord[] {
 }
 
 export function MemoriesProvider({ children }: { children: React.ReactNode }) {
-  const { coupleSpace } = useAuth();
+  const { mode, coupleSpace, user, partner } = useAuth();
   const activeSpaceId = coupleSpace?.id ?? null;
   const driveMode: 'live' | 'sandbox' = isGoogleDriveConfigured() ? 'live' : 'sandbox';
   const [driveConnected, setDriveConnected] = useState(true);
@@ -195,6 +196,98 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMemories(loadSpaceMemories(activeSpaceId));
   }, [activeSpaceId]);
+
+  const hydrateLive = useCallback(async () => {
+    if (mode !== 'live' || !activeSpaceId || !user) return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+
+    const { data: memRows } = await client
+      .from('memories')
+      .select('id, space_id, author_id, title, caption, taken_at, visibility, created_at')
+      .eq('space_id', activeSpaceId)
+      .order('taken_at', { ascending: false });
+
+    const rows = memRows ?? [];
+    if (rows.length === 0) {
+      setMemories([]);
+      return;
+    }
+
+    const memIds = rows.map((r) => r.id);
+    const { data: mediaRows } = await client
+      .from('memory_media')
+      .select('id, memory_id, drive_file_id, original_filename, size_bytes, sort_order, created_at')
+      .in('memory_id', memIds)
+      .order('sort_order', { ascending: true });
+
+    const mediaByMem = new Map<string, AlbumPhoto[]>();
+    for (const m of mediaRows ?? []) {
+      const parent = rows.find((r) => r.id === m.memory_id);
+      const authorId = parent?.author_id ?? user.id;
+      const authorName =
+        authorId === user.id ? user.displayName : partner?.displayName ?? 'Partner';
+      const isUrl =
+        typeof m.drive_file_id === 'string' &&
+        (m.drive_file_id.startsWith('data:') || m.drive_file_id.startsWith('http'));
+      const photo: AlbumPhoto = {
+        id: m.id,
+        filename: m.original_filename,
+        caption: parent?.caption ?? m.original_filename,
+        takenAt: (parent?.taken_at ?? '').slice(0, 10),
+        sizeLabel: `${(Number(m.size_bytes ?? 0) / (1024 * 1024)).toFixed(1)} MB · Original`,
+        authorId,
+        authorName,
+        previewUrl: isUrl ? m.drive_file_id : undefined,
+        fallbackGradient: 'linear-gradient(135deg, #08C9E8 0%, #075BEE 55%, #FF7FA3 100%)',
+      };
+      const list = mediaByMem.get(m.memory_id) ?? [];
+      list.push(photo);
+      mediaByMem.set(m.memory_id, list);
+    }
+
+    const mapped: MemoryRecord[] = rows.map((r) => ({
+      id: r.id,
+      authorId: r.author_id,
+      authorName: r.author_id === user.id ? user.displayName : partner?.displayName ?? 'Partner',
+      title: r.title,
+      caption: r.caption,
+      takenAt: r.taken_at,
+      visibility: r.visibility === 'private' ? 'private' : 'shared',
+      photos: mediaByMem.get(r.id) ?? [],
+    }));
+    setMemories(mapped);
+  }, [mode, activeSpaceId, user, partner]);
+
+  useEffect(() => {
+    if (mode !== 'live' || !activeSpaceId || !user) return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+
+    void hydrateLive();
+
+    const channel = client
+      .channel(`bnus-memories-${activeSpaceId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'memories', filter: `space_id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLive();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'memory_media' },
+        () => {
+          void hydrateLive();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [mode, activeSpaceId, user, hydrateLive]);
 
   useEffect(() => {
     if (!activeSpaceId) return;
@@ -234,22 +327,32 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'network_error' };
       }
 
+      const authorId = user?.id ?? 'usr-bryan';
+      const authorName = user?.displayName ?? 'Quang Trí (Bryan)';
+      const memoryId =
+        mode === 'live' && typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `mem-${Date.now()}`;
+
       const photos: AlbumPhoto[] = filesToValidate.map((f, idx) => ({
-        id: `ph-${Date.now()}-${idx}`,
+        id:
+          mode === 'live' && typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `ph-${Date.now()}-${idx}`,
         filename: f.name,
         caption: input.caption.trim() || f.name,
         takenAt: `${input.takenAt} ${String(9 + idx).padStart(2, '0')}:00`,
         sizeLabel: `${(f.size / (1024 * 1024)).toFixed(1)} MB · Original`,
-        authorId: 'usr-bryan',
-        authorName: 'Quang Trí (Bryan)',
+        authorId,
+        authorName,
         previewUrl: input.previewUrls?.[idx],
         fallbackGradient: 'linear-gradient(135deg, #08C9E8 0%, #075BEE 55%, #FF7FA3 100%)',
       }));
 
       const newRecord: MemoryRecord = {
-        id: `mem-${Date.now()}`,
-        authorId: 'usr-bryan',
-        authorName: 'Quang Trí (Bryan)',
+        id: memoryId,
+        authorId,
+        authorName,
         title: input.title.trim(),
         caption: input.caption.trim(),
         takenAt: input.takenAt,
@@ -258,9 +361,40 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
       };
 
       setMemories((prev) => [newRecord, ...prev]);
+
+      if (mode === 'live' && activeSpaceId && user) {
+        const client = getBrowserSupabaseClient();
+        if (client) {
+          const { error: memErr } = await client.from('memories').insert({
+            id: memoryId,
+            space_id: activeSpaceId,
+            author_id: user.id,
+            title: newRecord.title,
+            caption: newRecord.caption,
+            taken_at: newRecord.takenAt,
+            visibility: newRecord.visibility,
+          });
+          if (!memErr && photos.length > 0) {
+            await client.from('memory_media').insert(
+              photos.map((p, idx) => ({
+                id: p.id,
+                memory_id: memoryId,
+                storage_provider: 'google_drive',
+                drive_file_id: p.previewUrl ?? `local-${p.id}`,
+                original_filename: p.filename,
+                mime_type: filesToValidate[idx]?.type || 'image/jpeg',
+                size_bytes: filesToValidate[idx]?.size || 0,
+                preserved_original: true,
+                sort_order: idx,
+              }))
+            );
+          }
+        }
+      }
+
       return { ok: true };
     },
-    [driveConnected]
+    [driveConnected, mode, activeSpaceId, user]
   );
 
   const addPhotosToAlbum = useCallback(
@@ -278,15 +412,20 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
       const validation = validateImageBatch(filesToValidate);
       if (!validation.valid) return { ok: false, error: validation.reason };
 
+      const authorId = user?.id ?? 'usr-bryan';
+      const authorName = user?.displayName ?? 'Quang Trí (Bryan)';
       const nowIso = new Date().toISOString().slice(0, 16).replace('T', ' ');
       const newPhotos: AlbumPhoto[] = filesToValidate.map((f, idx) => ({
-        id: `ph-${Date.now()}-${idx}`,
+        id:
+          mode === 'live' && typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `ph-${Date.now()}-${idx}`,
         filename: f.name,
         caption: input.caption.trim() || f.name,
         takenAt: nowIso,
         sizeLabel: `${(f.size / (1024 * 1024)).toFixed(1)} MB · Original`,
-        authorId: 'usr-bryan',
-        authorName: 'Quang Trí (Bryan)',
+        authorId,
+        authorName,
         previewUrl: input.previewUrls?.[idx],
         fallbackGradient: 'linear-gradient(135deg, #08C9E8 0%, #075BEE 60%, #FF7FA3 100%)',
       }));
@@ -296,24 +435,49 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
           m.id === input.albumId ? { ...m, photos: [...m.photos, ...newPhotos] } : m
         )
       );
+
+      if (mode === 'live' && activeSpaceId && user) {
+        const client = getBrowserSupabaseClient();
+        await client?.from('memory_media').insert(
+          newPhotos.map((p, idx) => ({
+            id: p.id,
+            memory_id: input.albumId,
+            storage_provider: 'google_drive',
+            drive_file_id: p.previewUrl ?? `local-${p.id}`,
+            original_filename: p.filename,
+            mime_type: filesToValidate[idx]?.type || 'image/jpeg',
+            size_bytes: filesToValidate[idx]?.size || 0,
+            preserved_original: true,
+            sort_order: idx,
+          }))
+        );
+      }
+
       return { ok: true };
     },
-    [driveConnected]
+    [driveConnected, mode, activeSpaceId, user]
   );
 
-  const deleteMemory = useCallback((id: string, currentUserId: string) => {
-    let deleted = false;
-    setMemories((prev) =>
-      prev.filter((m) => {
-        if (m.id === id && m.authorId === currentUserId) {
-          deleted = true;
-          return false;
-        }
-        return true;
-      })
-    );
-    return deleted;
-  }, []);
+  const deleteMemory = useCallback(
+    (id: string, currentUserId: string) => {
+      let deleted = false;
+      setMemories((prev) =>
+        prev.filter((m) => {
+          if (m.id === id && m.authorId === currentUserId) {
+            deleted = true;
+            return false;
+          }
+          return true;
+        })
+      );
+      if (deleted && mode === 'live') {
+        const client = getBrowserSupabaseClient();
+        void client?.from('memories').delete().eq('id', id).then(() => {});
+      }
+      return deleted;
+    },
+    [mode]
+  );
 
   return (
     <MemoriesContext.Provider
