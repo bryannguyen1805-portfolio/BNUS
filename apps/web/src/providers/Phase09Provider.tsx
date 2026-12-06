@@ -1,0 +1,316 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { getBrowserSupabaseClient } from '@bnus/api';
+import type { LetterMode, PetAccessoryId } from '@bnus/core';
+import { useAuth } from '@/providers/AuthProvider';
+
+export interface LoveLetterItem {
+  id: string;
+  spaceId: string;
+  senderId: string;
+  title: string;
+  bodyText: string | null;
+  mode: LetterMode;
+  unlockAt: string | null;
+  openWhenPrompt: string | null;
+  openedAt: string | null;
+  isLocked: boolean;
+  createdAt: string;
+}
+
+export interface CompanionPetState {
+  name: string;
+  xp: number;
+  hunger: number;
+  accessory: PetAccessoryId;
+  lastFedAt: string | null;
+}
+
+interface Phase09Persisted {
+  letters: LoveLetterItem[];
+  pet: CompanionPetState;
+}
+
+const DEFAULT_PET: CompanionPetState = {
+  name: 'Mochi',
+  xp: 35,
+  hunger: 80,
+  accessory: 'scarf_cyan',
+  lastFedAt: null,
+};
+
+function loadLocalPhase09(spaceId: string | null): Phase09Persisted {
+  if (!spaceId) return { letters: [], pet: DEFAULT_PET };
+  if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
+    try {
+      const raw = window.localStorage.getItem(`bnus-phase09-${spaceId}`);
+      if (raw) return JSON.parse(raw) as Phase09Persisted;
+    } catch {
+      // ignore invalid cache
+    }
+  }
+  return { letters: [], pet: DEFAULT_PET };
+}
+
+interface Phase09ContextValue {
+  letters: LoveLetterItem[];
+  pet: CompanionPetState;
+  sendLetter: (input: {
+    title: string;
+    bodyText: string;
+    mode: LetterMode;
+    unlockAt?: string | null;
+    openWhenPrompt?: string | null;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  openLetter: (id: string) => Promise<{ ok: boolean; bodyText?: string; error?: string }>;
+  feedPet: () => void;
+  renamePet: (name: string) => void;
+  equipPetAccessory: (accessory: PetAccessoryId) => void;
+}
+
+const Phase09Context = createContext<Phase09ContextValue | null>(null);
+
+export function Phase09Provider({ children }: { children: React.ReactNode }) {
+  const { mode, coupleSpace, user } = useAuth();
+  const activeSpaceId = coupleSpace?.id ?? null;
+  const userId = user?.id ?? null;
+
+  const [state, setState] = useState<Phase09Persisted>(() => loadLocalPhase09(activeSpaceId));
+
+  useEffect(() => {
+    setState(loadLocalPhase09(activeSpaceId));
+  }, [activeSpaceId]);
+
+  useEffect(() => {
+    if (!activeSpaceId) return;
+    if (typeof window !== 'undefined' && typeof window.localStorage?.setItem === 'function') {
+      try {
+        window.localStorage.setItem(`bnus-phase09-${activeSpaceId}`, JSON.stringify(state));
+      } catch {
+        // ignore quota exceeded
+      }
+    }
+  }, [activeSpaceId, state]);
+
+  const hydrateLive = useCallback(async () => {
+    if (mode !== 'live' || !activeSpaceId || !userId) return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+
+    const [lettersRes, petRes] = await Promise.all([
+      client.rpc('list_love_letters', { target_space_id: activeSpaceId }),
+      client
+        .from('companion_pets')
+        .select('name, xp, hunger, accessory, last_fed_at')
+        .eq('space_id', activeSpaceId)
+        .maybeSingle(),
+    ]);
+
+    const mappedLetters: LoveLetterItem[] = Array.isArray(lettersRes.data)
+      ? lettersRes.data.map((row) => ({
+          id: row.id,
+          spaceId: row.space_id,
+          senderId: row.sender_id,
+          title: row.title,
+          bodyText: row.body_text ?? null,
+          mode: row.mode as LetterMode,
+          unlockAt: row.unlock_at ?? null,
+          openWhenPrompt: row.open_when_prompt ?? null,
+          openedAt: row.opened_at ?? null,
+          isLocked: Boolean(row.is_locked),
+          createdAt: row.created_at,
+        }))
+      : [];
+
+    setState((prev) => ({
+      letters: mappedLetters,
+      pet: petRes.data
+        ? {
+            name: petRes.data.name,
+            xp: petRes.data.xp,
+            hunger: petRes.data.hunger,
+            accessory: petRes.data.accessory as PetAccessoryId,
+            lastFedAt: petRes.data.last_fed_at ?? null,
+          }
+        : prev.pet,
+    }));
+  }, [mode, activeSpaceId, userId]);
+
+  useEffect(() => {
+    if (mode !== 'live' || !activeSpaceId || !userId) return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+
+    void hydrateLive();
+
+    const channel = client
+      .channel(`bnus-p09-${activeSpaceId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'companion_pets', filter: `space_id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLive();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [mode, activeSpaceId, userId, hydrateLive]);
+
+  const persistPet = useCallback(
+    (nextPet: CompanionPetState) => {
+      if (mode !== 'live' || !activeSpaceId) return;
+      const client = getBrowserSupabaseClient();
+      void client
+        ?.from('companion_pets')
+        .upsert(
+          {
+            space_id: activeSpaceId,
+            name: nextPet.name,
+            xp: nextPet.xp,
+            hunger: nextPet.hunger,
+            accessory: nextPet.accessory,
+            last_fed_at: nextPet.lastFedAt,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'space_id' }
+        )
+        .then(() => {});
+    },
+    [mode, activeSpaceId]
+  );
+
+  const sendLetter = useCallback(
+    async (input: {
+      title: string;
+      bodyText: string;
+      mode: LetterMode;
+      unlockAt?: string | null;
+      openWhenPrompt?: string | null;
+    }) => {
+      const cleanTitle = input.title.trim();
+      const cleanBody = input.bodyText.trim();
+      if (!cleanTitle || !cleanBody) return { ok: false, error: 'empty_fields' };
+      if (!activeSpaceId || !userId) return { ok: false, error: 'no_space' };
+
+      if (mode === 'live') {
+        const client = getBrowserSupabaseClient();
+        if (!client) return { ok: false, error: 'no_client' };
+        const { error } = await client.from('love_letters').insert({
+          space_id: activeSpaceId,
+          sender_id: userId,
+          title: cleanTitle,
+          body_text: cleanBody,
+          mode: input.mode,
+          unlock_at: input.mode === 'time_capsule' ? input.unlockAt ?? null : null,
+          open_when_prompt: input.mode === 'open_when' ? input.openWhenPrompt ?? null : null,
+        });
+        if (error) return { ok: false, error: error.message };
+        await hydrateLive();
+        return { ok: true };
+      }
+
+      const created: LoveLetterItem = {
+        id: `ltr-${Date.now()}`,
+        spaceId: activeSpaceId,
+        senderId: userId,
+        title: cleanTitle,
+        bodyText: cleanBody,
+        mode: input.mode,
+        unlockAt: input.mode === 'time_capsule' ? input.unlockAt ?? null : null,
+        openWhenPrompt: input.mode === 'open_when' ? input.openWhenPrompt ?? null : null,
+        openedAt: null,
+        isLocked: false,
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({ ...prev, letters: [created, ...prev.letters] }));
+      return { ok: true };
+    },
+    [mode, activeSpaceId, userId, hydrateLive]
+  );
+
+  const openLetter = useCallback(
+    async (id: string) => {
+      if (mode === 'live' && !id.startsWith('ltr-')) {
+        const client = getBrowserSupabaseClient();
+        if (!client) return { ok: false, error: 'no_client' };
+        const { data, error } = await client.rpc('open_love_letter', { target_letter_id: id });
+        if (error) return { ok: false, error: error.message };
+        await hydrateLive();
+        return { ok: true, bodyText: String(data ?? '') };
+      }
+      const found = state.letters.find((l) => l.id === id);
+      if (!found) return { ok: false, error: 'not_found' };
+      setState((prev) => ({
+        ...prev,
+        letters: prev.letters.map((l) =>
+          l.id === id ? { ...l, openedAt: new Date().toISOString(), isLocked: false } : l
+        ),
+      }));
+      return { ok: true, bodyText: found.bodyText ?? '' };
+    },
+    [mode, state.letters, hydrateLive]
+  );
+
+  const feedPet = useCallback(() => {
+    setState((prev) => {
+      const nextPet: CompanionPetState = {
+        ...prev.pet,
+        xp: prev.pet.xp + 15,
+        hunger: Math.min(100, prev.pet.hunger + 20),
+        lastFedAt: new Date().toISOString(),
+      };
+      persistPet(nextPet);
+      return { ...prev, pet: nextPet };
+    });
+  }, [persistPet]);
+
+  const renamePet = useCallback(
+    (name: string) => {
+      const clean = name.trim().slice(0, 24);
+      if (!clean) return;
+      setState((prev) => {
+        const nextPet: CompanionPetState = { ...prev.pet, name: clean };
+        persistPet(nextPet);
+        return { ...prev, pet: nextPet };
+      });
+    },
+    [persistPet]
+  );
+
+  const equipPetAccessory = useCallback(
+    (accessory: PetAccessoryId) => {
+      setState((prev) => {
+        const nextPet: CompanionPetState = { ...prev.pet, accessory };
+        persistPet(nextPet);
+        return { ...prev, pet: nextPet };
+      });
+    },
+    [persistPet]
+  );
+
+  return (
+    <Phase09Context.Provider
+      value={{
+        letters: state.letters,
+        pet: state.pet,
+        sendLetter,
+        openLetter,
+        feedPet,
+        renamePet,
+        equipPetAccessory,
+      }}
+    >
+      {children}
+    </Phase09Context.Provider>
+  );
+}
+
+export function usePhase09(): Phase09ContextValue {
+  const ctx = useContext(Phase09Context);
+  if (!ctx) throw new Error('usePhase09 must be used within Phase09Provider');
+  return ctx;
+}

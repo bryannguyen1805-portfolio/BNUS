@@ -109,6 +109,7 @@ interface AuthContextValue {
   createInviteCode: () => Promise<{ ok: boolean; code?: string; error?: string }>;
   revokePendingInvitation: () => Promise<void>;
   acceptInvitationCode: (codeOrId: string) => Promise<{ ok: boolean; error?: string }>;
+  startSoloSandbox: () => Promise<{ ok: boolean; error?: string }>;
   leaveCoupleSpace: () => Promise<void>;
   requestAccountDeletion: () => Promise<void>;
   cancelAccountDeletion: () => Promise<void>;
@@ -215,7 +216,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .order('created_at', { ascending: false });
 
         const chosen =
-          (spacesRows ?? []).find((s) => s.status === 'active') ?? (spacesRows ?? [])[0] ?? null;
+          (spacesRows ?? []).find((s) => s.status === 'active') ??
+          (spacesRows ?? []).find((s) => s.status === 'solo_draft') ??
+          (spacesRows ?? [])[0] ??
+          null;
 
         if (chosen) {
           coupleSpace = {
@@ -651,6 +655,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [mode, hydrateLiveSession, notifyAuthAudit]
   );
 
+  const startSoloSandbox = useCallback(async () => {
+    if (!state.user) return { ok: false, error: 'not_authenticated' };
+    if (mode === 'live') {
+      const client = getBrowserSupabaseClient();
+      const { error } = await client!.rpc('start_solo_sandbox');
+      if (error) return { ok: false, error: error.message };
+      await hydrateLiveSession();
+      return { ok: true };
+    }
+    setState((prev) => ({
+      ...prev,
+      coupleSpace: {
+        id: `spc-solo-${Date.now()}`,
+        spaceType: 'couple',
+        status: 'solo_draft',
+        relationshipStartDate: new Date().toISOString().slice(0, 10),
+        timezone: 'Asia/Ho_Chi_Minh',
+        archivedAt: null,
+      },
+    }));
+    return { ok: true };
+  }, [mode, state.user, hydrateLiveSession]);
+
   const leaveCoupleSpace = useCallback(async () => {
     if (mode === 'live' && state.coupleSpace) {
       const client = getBrowserSupabaseClient();
@@ -712,6 +739,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         createInviteCode,
         revokePendingInvitation,
         acceptInvitationCode,
+        startSoloSandbox,
         leaveCoupleSpace,
         requestAccountDeletion,
         cancelAccountDeletion,

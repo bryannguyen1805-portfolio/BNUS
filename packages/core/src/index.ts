@@ -41,3 +41,17 @@ export type {
   OnThisDayCandidate,
   OnThisDayMatch,
 } from './rituals';
+export {
+  PET_ACCESSORIES,
+  OPEN_WHEN_PRESETS,
+  computePetLevel,
+  canUnlockLetter,
+} from './phase09';
+export type {
+  LetterMode,
+  PetAccessoryId,
+  PetAccessoryOption,
+  PetLevelInfo,
+  OpenWhenPreset,
+  LetterUnlockInput,
+} from './phase09';

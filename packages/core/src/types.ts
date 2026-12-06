@@ -1,6 +1,6 @@
 export type PlanTier = 'free' | 'plus';
 export type SpaceType = 'couple' | 'friends';
-export type SpaceStatus = 'active' | 'archived';
+export type SpaceStatus = 'solo_draft' | 'active' | 'archived';
 export type LocationPrecision = 'off' | 'approximate' | 'exact';
 export type PlaceStatus = 'want' | 'tried';
 

@@ -35,6 +35,8 @@ import { TactilePulseBar } from '@/components/rituals/TactilePulseBar';
 import { DailyQuestionCard } from '@/components/rituals/DailyQuestionCard';
 import { TodaysFrameCard } from '@/components/rituals/TodaysFrameCard';
 import { OnThisDayAndRhythm } from '@/components/rituals/OnThisDayAndRhythm';
+import { CompanionPetCard } from '@/components/phase09/CompanionPetCard';
+import { LoveLettersCard } from '@/components/phase09/LoveLettersCard';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
@@ -155,6 +157,9 @@ export default function TogetherPage() {
         {/* Phase 08.3 — Weekly Rhythm & On This Day */}
         <OnThisDayAndRhythm />
 
+        {/* Phase 09 — Time Capsule & Open When Letters */}
+        <LoveLettersCard />
+
         {/* Couple Mood (Inspired by Private Space for Love, 100% Lucide + BNUS palette) */}
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
@@ -264,8 +269,11 @@ export default function TogetherPage() {
         </Card>
       </div>
 
-      {/* Right 5-column Couple Stats Bento, Location & Saved Food Spots */}
+      {/* Right 5-column Couple Stats Bento, Companion Pet, Location & Saved Food Spots */}
       <div className="space-y-5 lg:col-span-5 lg:space-y-6">
+        {/* Phase 09 — BNUS Minimalist Companion Pet */}
+        <CompanionPetCard />
+
         {/* Couple Stats 2x2 Bento */}
         <div className="grid grid-cols-2 gap-3.5">
           <Link href="/map">
