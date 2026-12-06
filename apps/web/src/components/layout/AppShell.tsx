@@ -167,8 +167,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Right Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Bar (Compact Brand on Mobile, Contextual Header on Desktop) */}
-        <header className="bnus-glass sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[var(--border-subtle)] px-4 lg:px-8">
+        {/* Top Bar (Edge-to-edge hero on Mobile '/', contextual header on Desktop & subpages) */}
+        <header
+          className={`bnus-glass sticky top-0 z-30 h-16 items-center justify-between border-b border-[var(--border-subtle)] px-4 lg:px-8 ${
+            pathname === '/' ? 'hidden lg:flex' : 'flex'
+          }`}
+        >
           <div className="flex items-center gap-3">
             <Link href="/" className="lg:hidden">
               <BrandLogo variant="compact" theme={resolvedTheme} className="h-8 w-auto" />
@@ -298,7 +302,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Main Scrollable Content */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-28 lg:px-8 lg:py-7">
+        <main
+          className={`mx-auto w-full max-w-[1440px] flex-1 pb-28 lg:px-8 lg:py-7 ${
+            pathname === '/' ? 'px-0 pt-0' : 'px-4 pt-5'
+          }`}
+        >
           {children}
         </main>
       </div>

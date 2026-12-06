@@ -26,7 +26,8 @@ import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { useRituals } from '@/providers/RitualsProvider';
 
 function getInitials(name: string, fallback: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const cleaned = name.replace(/\([^)]*\)/g, '').trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
   if (parts.length === 0) return fallback;
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -225,7 +226,7 @@ export function CoupleHeroBanner() {
   return (
     <>
       <section
-        className={`overflow-hidden rounded-[30px] border bg-[var(--bg-surface)] shadow-[var(--shadow-card)] transition-all duration-500 ${
+        className={`overflow-hidden rounded-none border-x-0 border-t-0 border-b bg-[var(--bg-surface)] shadow-[var(--shadow-card)] transition-all duration-500 lg:rounded-[30px] lg:border ${
           warmGlowActive
             ? 'border-[#FF7FA3] shadow-[0_0_40px_rgba(255,127,163,0.4)] ring-2 ring-[#FF7FA3]/40'
             : 'border-[var(--border-subtle)]'
@@ -233,7 +234,7 @@ export function CoupleHeroBanner() {
       >
         {/* Full-Screen Dominant Couple Wallpaper + Positionable Counter Ring */}
         <div
-          className={`relative flex min-h-[calc(100dvh-16rem)] flex-col items-center bg-cover bg-center px-4 sm:min-h-[calc(100dvh-13rem)] ${
+          className={`relative flex min-h-[calc(100dvh-13.5rem)] flex-col items-center bg-cover bg-center px-4 sm:min-h-[calc(100dvh-12rem)] ${
             ringPosition === 'top'
               ? 'justify-start pt-16 pb-20 sm:pt-16'
               : ringPosition === 'bottom'

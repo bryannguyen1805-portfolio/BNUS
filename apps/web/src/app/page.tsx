@@ -15,7 +15,7 @@ export default function TodayHomePage() {
         <CoupleHeroBanner />
 
         {/* Below the Fold: Today's Rituals (2 Snaps Side-by-Side, Daily Question, Weekly Rhythm) */}
-        <div id="today-rituals" className="scroll-mt-20 space-y-5">
+        <div id="today-rituals" className="scroll-mt-20 space-y-5 px-4 lg:px-0">
           <TodaysFrameCard />
           <DailyQuestionCard />
           <OnThisDayAndRhythm />
