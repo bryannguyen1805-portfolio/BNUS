@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { getBrowserSupabaseClient } from '@bnus/api';
+import { uploadImageToDriveOrFallback } from '@/lib/drive/client';
 import {
   getDailyPromptForDate,
   getTodayIsoInTimezone,
@@ -315,6 +316,21 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
       }));
 
       if (mode === 'live' && activeSpaceId && userId) {
+        let finalImageUrl = input.imageUrl;
+        if (input.imageUrl.startsWith('data:')) {
+          const uploaded = await uploadImageToDriveOrFallback({
+            spaceId: activeSpaceId,
+            filename: `locket-${todayIso}-${userId.slice(0, 6)}.jpg`,
+            dataUrl: input.imageUrl,
+          });
+          if (uploaded.storedInDrive && uploaded.url) {
+            finalImageUrl = uploaded.url;
+            setState((prev) => ({
+              ...prev,
+              myFrame: prev.myFrame ? { ...prev.myFrame, imageUrl: finalImageUrl } : prev.myFrame,
+            }));
+          }
+        }
         const client = getBrowserSupabaseClient();
         if (!client) return;
         await client.from('daily_frames').upsert(
@@ -322,7 +338,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
             space_id: activeSpaceId,
             frame_date: todayIso,
             user_id: userId,
-            image_url: input.imageUrl,
+            image_url: finalImageUrl,
             frame_style: input.frameStyle,
             caption: input.caption.trim(),
             updated_at: new Date().toISOString(),

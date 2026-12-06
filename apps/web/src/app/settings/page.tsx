@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Bell, FileText, Globe, LogOut, Moon, Save, ShieldAlert, Sun, UserCheck } from 'lucide-react';
+import { Bell, FileText, Globe, HardDrive, LogOut, Moon, Save, ShieldAlert, Sun, Unplug, UserCheck } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +12,12 @@ import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useNotifications } from '@/providers/NotificationsProvider';
 import { BnusPlusCard } from '@/components/phase10/BnusPlusCard';
+import {
+  disconnectDrive,
+  fetchDriveStatus,
+  startDriveConnectRedirect,
+  type DriveConnectionStatus,
+} from '@/lib/drive/client';
 
 export default function SettingsPage() {
   const { resolvedTheme, toggleTheme } = useTheme();
@@ -32,6 +38,18 @@ export default function SettingsPage() {
   const [username, setUsername] = useState(user?.username ?? 'bryan.tri');
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'leave' | 'delete' | null>(null);
+  const [driveStatus, setDriveStatus] = useState<DriveConnectionStatus | null>(null);
+  const [driveBusy, setDriveBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void fetchDriveStatus(coupleSpace?.id ?? null).then((status) => {
+      if (active) setDriveStatus(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, [coupleSpace?.id]);
   const {
     webPushEnabled,
     emailAnniversaryEnabled,
@@ -100,6 +118,89 @@ export default function SettingsPage() {
                 {t.auth.loginCta}
               </Button>
             </Link>
+          )}
+        </Card>
+
+        <Card className="space-y-4 border-[#08C9E8]/30">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <HardDrive className="h-5 w-5 text-[#075BEE] dark:text-[#08C9E8]" />
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                {locale === 'vi' ? 'Google Drive Lưu trữ Ảnh (BYO)' : 'Google Drive Photo Storage (BYO)'}
+              </h2>
+            </div>
+            <Badge tone={driveStatus?.connected ? 'cyan' : 'neutral'}>
+              {driveStatus?.connected
+                ? locale === 'vi'
+                  ? 'Đã kết nối'
+                  : 'Connected'
+                : locale === 'vi'
+                  ? 'Chưa kết nối'
+                  : 'Not connected'}
+            </Badge>
+          </div>
+
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            {locale === 'vi'
+              ? 'Chỉ cần 1 trong 2 người kết nối Google Drive. Toàn bộ ảnh Locket, Together Booth, Album Kỷ niệm, Ảnh nền và Avatar sẽ được lưu thẳng vào thư mục "BNUS Memories" trên Drive đó — không lưu ảnh trên Supabase.'
+              : 'Only one partner needs to connect Google Drive. All Locket snaps, Together Booth strips, Memory Albums, Cover Photo, and Avatars are saved directly into that "BNUS Memories" folder — never stored on Supabase.'}
+          </p>
+
+          {driveStatus?.connected ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#08C9E8]/30 bg-[#08C9E8]/8 px-4 py-3 text-xs">
+              <div>
+                <p className="font-bold text-[var(--text-primary)]">
+                  {driveStatus.connectedEmail ?? (locale === 'vi' ? 'Tài khoản Google Drive chung' : 'Shared Google Drive')}
+                </p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {locale === 'vi' ? `Thư mục: ${driveStatus.folderName}` : `Folder: ${driveStatus.folderName}`}
+                </p>
+              </div>
+              <Button
+                variant="soft"
+                size="sm"
+                disabled={driveBusy}
+                onClick={async () => {
+                  if (!coupleSpace?.id) return;
+                  setDriveBusy(true);
+                  await disconnectDrive(coupleSpace.id);
+                  const next = await fetchDriveStatus(coupleSpace.id);
+                  setDriveStatus(next);
+                  setDriveBusy(false);
+                }}
+              >
+                <Unplug className="h-3.5 w-3.5" />
+                {locale === 'vi' ? 'Ngắt kết nối' : 'Disconnect'}
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {driveStatus && !driveStatus.configured ? (
+                <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                  {locale === 'vi'
+                    ? 'Cần thêm GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET vào biến môi trường Vercel để kích hoạt nút kết nối.'
+                    : 'Add GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET to Vercel env vars to enable Google OAuth connection.'}
+                </p>
+              ) : (
+                <span className="text-xs text-[var(--text-muted)]">
+                  {locale === 'vi'
+                    ? 'Quyền tối thiểu: chỉ truy cập thư mục BNUS Memories (drive.file).'
+                    : 'Minimal scope: BNUS Memories folder only (drive.file).'}
+                </span>
+              )}
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={!coupleSpace?.id || !driveStatus?.configured}
+                onClick={() => {
+                  if (!coupleSpace?.id) return;
+                  void startDriveConnectRedirect(coupleSpace.id);
+                }}
+              >
+                <HardDrive className="h-3.5 w-3.5" />
+                {locale === 'vi' ? 'Kết nối Google Drive' : 'Connect Google Drive'}
+              </Button>
+            </div>
           )}
         </Card>
 

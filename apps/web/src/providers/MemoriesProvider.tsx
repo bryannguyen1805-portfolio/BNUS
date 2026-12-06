@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { isGoogleDriveConfigured, validateImageBatch, type UploadFileDescriptor } from '@bnus/storage-adapter';
 import { useAuth } from '@/providers/AuthProvider';
 import { getBrowserSupabaseClient } from '@bnus/api';
+import { uploadImageToDriveOrFallback } from '@/lib/drive/client';
 
 const DEMO_SPACE_ID = 'spc-bryan-krystal';
 
@@ -229,7 +230,16 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
         authorId === user.id ? user.displayName : partner?.displayName ?? 'Partner';
       const isUrl =
         typeof m.drive_file_id === 'string' &&
-        (m.drive_file_id.startsWith('data:') || m.drive_file_id.startsWith('http'));
+        (m.drive_file_id.startsWith('data:') ||
+          m.drive_file_id.startsWith('http') ||
+          m.drive_file_id.startsWith('/api/drive/image/'));
+      const resolvedUrl = isUrl
+        ? m.drive_file_id
+        : typeof m.drive_file_id === 'string' &&
+            m.drive_file_id.length > 0 &&
+            !m.drive_file_id.startsWith('local-')
+          ? `/api/drive/image/${encodeURIComponent(m.drive_file_id)}?spaceId=${encodeURIComponent(activeSpaceId)}`
+          : undefined;
       const photo: AlbumPhoto = {
         id: m.id,
         filename: m.original_filename,
@@ -238,7 +248,7 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
         sizeLabel: `${(Number(m.size_bytes ?? 0) / (1024 * 1024)).toFixed(1)} MB · Original`,
         authorId,
         authorName,
-        previewUrl: isUrl ? m.drive_file_id : undefined,
+        previewUrl: resolvedUrl,
         fallbackGradient: 'linear-gradient(135deg, #08C9E8 0%, #075BEE 55%, #FF7FA3 100%)',
       };
       const list = mediaByMem.get(m.memory_id) ?? [];
@@ -363,6 +373,20 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
       setMemories((prev) => [newRecord, ...prev]);
 
       if (mode === 'live' && activeSpaceId && user) {
+        const uploadedPhotos = await Promise.all(
+          photos.map(async (p) => {
+            if (p.previewUrl && p.previewUrl.startsWith('data:')) {
+              const up = await uploadImageToDriveOrFallback({
+                spaceId: activeSpaceId,
+                filename: p.filename,
+                dataUrl: p.previewUrl,
+              });
+              return { ...p, fileIdOrUrl: up.fileId ?? up.url ?? `local-${p.id}`, previewUrl: up.url ?? p.previewUrl };
+            }
+            return { ...p, fileIdOrUrl: p.previewUrl ?? `local-${p.id}` };
+          })
+        );
+
         const client = getBrowserSupabaseClient();
         if (client) {
           const { error: memErr } = await client.from('memories').insert({
@@ -374,13 +398,13 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
             taken_at: newRecord.takenAt,
             visibility: newRecord.visibility,
           });
-          if (!memErr && photos.length > 0) {
+          if (!memErr && uploadedPhotos.length > 0) {
             await client.from('memory_media').insert(
-              photos.map((p, idx) => ({
+              uploadedPhotos.map((p, idx) => ({
                 id: p.id,
                 memory_id: memoryId,
                 storage_provider: 'google_drive',
-                drive_file_id: p.previewUrl ?? `local-${p.id}`,
+                drive_file_id: p.fileIdOrUrl,
                 original_filename: p.filename,
                 mime_type: filesToValidate[idx]?.type || 'image/jpeg',
                 size_bytes: filesToValidate[idx]?.size || 0,
@@ -437,13 +461,26 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
       );
 
       if (mode === 'live' && activeSpaceId && user) {
+        const uploadedPhotos = await Promise.all(
+          newPhotos.map(async (p) => {
+            if (p.previewUrl && p.previewUrl.startsWith('data:')) {
+              const up = await uploadImageToDriveOrFallback({
+                spaceId: activeSpaceId,
+                filename: p.filename,
+                dataUrl: p.previewUrl,
+              });
+              return { ...p, fileIdOrUrl: up.fileId ?? up.url ?? `local-${p.id}` };
+            }
+            return { ...p, fileIdOrUrl: p.previewUrl ?? `local-${p.id}` };
+          })
+        );
         const client = getBrowserSupabaseClient();
         await client?.from('memory_media').insert(
-          newPhotos.map((p, idx) => ({
+          uploadedPhotos.map((p, idx) => ({
             id: p.id,
             memory_id: input.albumId,
             storage_provider: 'google_drive',
-            drive_file_id: p.previewUrl ?? `local-${p.id}`,
+            drive_file_id: p.fileIdOrUrl,
             original_filename: p.filename,
             mime_type: filesToValidate[idx]?.type || 'image/jpeg',
             size_bytes: filesToValidate[idx]?.size || 0,

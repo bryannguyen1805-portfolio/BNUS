@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { getBrowserSupabaseClient } from '@bnus/api';
+import { fetchDriveStatus, uploadImageToDriveOrFallback } from '@/lib/drive/client';
 import {
   isValidStartDate,
   type Milestone,
@@ -197,6 +198,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
     if (!client) return;
 
     void hydrateLive();
+    void fetchDriveStatus(activeSpaceId);
 
     let channel = client
       .channel(`bnus-couple-data-${activeSpaceId}`)
@@ -205,6 +207,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         { event: '*', schema: 'public', table: 'spaces', filter: `id=eq.${activeSpaceId}` },
         () => {
           void hydrateLive();
+    void fetchDriveStatus(activeSpaceId);
         }
       )
       .on(
@@ -212,6 +215,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${user.id}` },
         () => {
           void hydrateLive();
+    void fetchDriveStatus(activeSpaceId);
         }
       )
       .on(
@@ -219,6 +223,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         { event: '*', schema: 'public', table: 'milestones', filter: `space_id=eq.${activeSpaceId}` },
         () => {
           void hydrateLive();
+    void fetchDriveStatus(activeSpaceId);
         }
       )
       .on(
@@ -226,6 +231,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         { event: '*', schema: 'public', table: 'couple_moods', filter: `space_id=eq.${activeSpaceId}` },
         () => {
           void hydrateLive();
+    void fetchDriveStatus(activeSpaceId);
         }
       )
       .on(
@@ -233,6 +239,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         { event: '*', schema: 'public', table: 'start_date_proposals', filter: `space_id=eq.${activeSpaceId}` },
         () => {
           void hydrateLive();
+    void fetchDriveStatus(activeSpaceId);
         }
       );
 
@@ -242,6 +249,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${partner.id}` },
         () => {
           void hydrateLive();
+    void fetchDriveStatus(activeSpaceId);
         }
       );
     }
@@ -423,11 +431,25 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
     (url: string | null) => {
       setData((prev) => ({ ...prev, myAvatarUrl: url }));
       if (mode === 'live' && user) {
-        const client = getBrowserSupabaseClient();
-        void client?.from('profiles').update({ avatar_url: url }).eq('id', user.id).then(() => {});
+        void (async () => {
+          let finalUrl = url;
+          if (url && url.startsWith('data:') && activeSpaceId) {
+            const uploaded = await uploadImageToDriveOrFallback({
+              spaceId: activeSpaceId,
+              filename: `avatar-${user.id}.jpg`,
+              dataUrl: url,
+            });
+            finalUrl = uploaded.url ?? url;
+            if (uploaded.storedInDrive && finalUrl) {
+              setData((prev) => ({ ...prev, myAvatarUrl: finalUrl }));
+            }
+          }
+          const client = getBrowserSupabaseClient();
+          await client?.from('profiles').update({ avatar_url: finalUrl }).eq('id', user.id);
+        })();
       }
     },
-    [mode, user]
+    [mode, user, activeSpaceId]
   );
 
   const setPartnerAvatarUrl = useCallback((url: string | null) => {
@@ -438,12 +460,25 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
     (url: string | null) => {
       setData((prev) => ({ ...prev, coverPhotoUrl: url }));
       if (mode === 'live' && activeSpaceId) {
-        const client = getBrowserSupabaseClient();
-        void client
-          ?.from('spaces')
-          .update({ cover_photo_url: url, updated_at: new Date().toISOString() })
-          .eq('id', activeSpaceId)
-          .then(() => {});
+        void (async () => {
+          let finalUrl = url;
+          if (url && url.startsWith('data:')) {
+            const uploaded = await uploadImageToDriveOrFallback({
+              spaceId: activeSpaceId,
+              filename: `cover-${activeSpaceId}.jpg`,
+              dataUrl: url,
+            });
+            finalUrl = uploaded.url ?? url;
+            if (uploaded.storedInDrive && finalUrl) {
+              setData((prev) => ({ ...prev, coverPhotoUrl: finalUrl }));
+            }
+          }
+          const client = getBrowserSupabaseClient();
+          await client
+            ?.from('spaces')
+            .update({ cover_photo_url: finalUrl, updated_at: new Date().toISOString() })
+            .eq('id', activeSpaceId);
+        })();
       }
     },
     [mode, activeSpaceId]
