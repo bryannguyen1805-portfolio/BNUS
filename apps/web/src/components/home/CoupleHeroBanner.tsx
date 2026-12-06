@@ -234,7 +234,7 @@ export function CoupleHeroBanner() {
       >
         {/* Full-Screen Dominant Couple Wallpaper + Positionable Counter Ring */}
         <div
-          className={`relative flex min-h-[calc(100dvh-13.5rem)] flex-col items-center bg-cover bg-center px-4 sm:min-h-[calc(100dvh-12rem)] ${
+          className={`relative flex min-h-[calc(100dvh-13.5rem)] flex-col items-center bg-cover bg-center px-4 sm:min-h-[calc(100dvh-12rem)] xl:min-h-[480px] ${
             ringPosition === 'top'
               ? 'justify-start pt-16 pb-20 sm:pt-16'
               : ringPosition === 'bottom'
