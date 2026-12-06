@@ -31,7 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { resolvedTheme, toggleTheme } = useTheme();
   const { locale, t, toggleLocale } = useI18n();
-  const { user, partner, coupleSpace } = useAuth();
+  const { user, partner, coupleSpace, loading } = useAuth();
   const { startDate } = useCoupleData();
   const { items, unreadCount, hideLockscreenDetails, markAllRead } = useNotifications();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -87,58 +87,68 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Desktop Mini Couple Card (Synced with real account & Couple Space) */}
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4">
-            {isPaired ? (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-bold text-[var(--text-primary)]">
-                    {user!.displayName} &amp; {partner!.displayName}
-                  </span>
-                  <Badge tone="cyan">{daysTogether.toLocaleString()}d</Badge>
-                </div>
-                <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-                  {t.together.since} {formattedStartDate}
-                </p>
-              </>
+            {loading ? (
+              <div className="animate-pulse space-y-2.5">
+                <div className="h-3.5 w-3/4 rounded-full bg-[var(--border-subtle)]" />
+                <div className="h-3 w-1/2 rounded-full bg-[var(--border-subtle)]" />
+                <div className="h-3 w-2/3 rounded-full bg-[var(--border-subtle)]" />
+              </div>
             ) : (
               <>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-bold text-[var(--text-primary)]">
-                    {user ? user.displayName : 'bnus.'}
+                {isPaired ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-bold text-[var(--text-primary)]">
+                        {user!.displayName} &amp; {partner!.displayName}
+                      </span>
+                      <Badge tone="cyan">{daysTogether.toLocaleString()}d</Badge>
+                    </div>
+                    <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+                      {t.together.since} {formattedStartDate}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-bold text-[var(--text-primary)]">
+                        {user ? user.displayName : 'bnus.'}
+                      </span>
+                      <Badge tone="neutral">
+                        {locale === 'vi' ? 'Chưa ghép đôi' : 'Not paired'}
+                      </Badge>
+                    </div>
+                    <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+                      {user
+                        ? locale === 'vi'
+                          ? 'Kết nối với người yêu để bắt đầu đếm ngày.'
+                          : 'Pair with your partner to start counting days.'
+                        : locale === 'vi'
+                          ? 'Đăng nhập để mở không gian riêng.'
+                          : 'Sign in to open your private space.'}
+                    </p>
+                  </>
+                )}
+                <Link
+                  href={user ? '/pair' : '/auth/login'}
+                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#075BEE] hover:underline dark:text-[#08C9E8]"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>
+                    {user
+                      ? isPaired
+                        ? locale === 'vi'
+                          ? 'Quản lý Couple Space'
+                          : 'Manage Couple Space'
+                        : locale === 'vi'
+                          ? 'Kết nối Couple Space'
+                          : 'Connect Couple Space'
+                      : locale === 'vi'
+                        ? 'Đăng nhập / Đăng ký'
+                        : 'Sign in / Register'}
                   </span>
-                  <Badge tone="neutral">
-                    {locale === 'vi' ? 'Chưa ghép đôi' : 'Not paired'}
-                  </Badge>
-                </div>
-                <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-                  {user
-                    ? locale === 'vi'
-                      ? 'Kết nối với người yêu để bắt đầu đếm ngày.'
-                      : 'Pair with your partner to start counting days.'
-                    : locale === 'vi'
-                      ? 'Đăng nhập để mở không gian riêng.'
-                      : 'Sign in to open your private space.'}
-                </p>
+                </Link>
               </>
             )}
-            <Link
-              href={user ? '/pair' : '/auth/login'}
-              className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#075BEE] hover:underline dark:text-[#08C9E8]"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>
-                {user
-                  ? isPaired
-                    ? locale === 'vi'
-                      ? 'Quản lý Couple Space'
-                      : 'Manage Couple Space'
-                    : locale === 'vi'
-                      ? 'Kết nối Couple Space'
-                      : 'Connect Couple Space'
-                  : locale === 'vi'
-                    ? 'Đăng nhập / Đăng ký'
-                    : 'Sign in / Register'}
-              </span>
-            </Link>
           </div>
         </div>
 

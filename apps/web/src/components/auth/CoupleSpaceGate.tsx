@@ -9,9 +9,23 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useI18n } from '@/providers/LocaleProvider';
 
 export function CoupleSpaceGate({ children }: { children: React.ReactNode }) {
-  const { user, coupleSpace, startSoloSandbox } = useAuth();
+  const { user, coupleSpace, loading, startSoloSandbox } = useAuth();
   const { locale, t } = useI18n();
   const [startingSolo, setStartingSolo] = useState(false);
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-4xl px-4 py-6 lg:px-0">
+        <div className="animate-pulse space-y-5">
+          <div className="h-[420px] w-full rounded-[28px] bg-[var(--bg-subtle)] sm:h-[480px]" />
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="h-44 rounded-3xl bg-[var(--bg-subtle)]" />
+            <div className="h-44 rounded-3xl bg-[var(--bg-subtle)]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
