@@ -1,11 +1,18 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
-import { BookmarkCheck, BookmarkPlus, Camera, Heart, Sparkles } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  BookmarkCheck,
+  BookmarkPlus,
+  Camera,
+  Heart,
+  RefreshCw,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { CURATED_FRAMES, type CuratedFrameStyle } from '@bnus/core';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useRituals } from '@/providers/RitualsProvider';
@@ -14,7 +21,7 @@ import { useMemories } from '@/providers/MemoriesProvider';
 function frameWrapperClass(style: CuratedFrameStyle): string {
   switch (style) {
     case 'polaroid':
-      return 'bg-white p-2 pb-6 shadow-md border border-slate-200 dark:bg-slate-100 text-[#152C49]';
+      return 'bg-white p-2 pb-5 shadow-md border border-slate-200 dark:bg-slate-100 text-[#152C49]';
     case 'film':
       return 'bg-[#0B1626] p-2 pb-5 border-2 border-slate-700 text-slate-200';
     case 'pastel':
@@ -39,16 +46,120 @@ export function TodaysFrameCard() {
   } = useRituals();
   const { addMemory } = useMemories();
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const fallbackCameraInputRef = useRef<HTMLInputElement | null>(null);
+
   const [selectedStyle, setSelectedStyle] = useState<CuratedFrameStyle>(
     myFrame?.frameStyle ?? 'polaroid'
   );
   const [caption, setCaption] = useState('');
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [shutterFlash, setShutterFlash] = useState(false);
 
   const myName = user?.displayName ?? (locale === 'vi' ? 'Bạn' : 'You');
   const partnerName = partner?.displayName ?? (locale === 'vi' ? 'Người ấy' : 'Partner');
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraOpen(false);
+  }, []);
+
+  const startCamera = useCallback(
+    async (mode: 'user' | 'environment') => {
+      setCameraError(null);
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices ||
+        typeof navigator.mediaDevices.getUserMedia !== 'function'
+      ) {
+        // Fallback strictly to native camera capture (no gallery)
+        fallbackCameraInputRef.current?.click();
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: mode }, width: { ideal: 1080 }, height: { ideal: 1080 } },
+          audio: false,
+        });
+        streamRef.current = stream;
+        setFacingMode(mode);
+        setCameraOpen(true);
+      } catch {
+        setCameraError(
+          locale === 'vi'
+            ? 'Chưa có quyền Camera trực tiếp — bạn có thể bấm nút bên dưới để mở máy ảnh.'
+            : 'Camera permission denied — tap below to open your device camera.'
+        );
+      }
+    },
+    [locale]
+  );
+
+  // Attach MediaStream to <video> whenever cameraOpen turns true
+  useEffect(() => {
+    if (cameraOpen && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      void videoRef.current.play().catch(() => {});
+    }
+  }, [cameraOpen, facingMode]);
+
+  // Always release camera hardware on unmount
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+    };
+  }, []);
+
+  function handleSnapLivePhoto() {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
+
+    const canvas = document.createElement('canvas');
+    const maxDim = 1080;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    if (facingMode === 'user') {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+    setShutterFlash(true);
+    setTimeout(() => setShutterFlash(false), 180);
+
+    stopCamera();
+    void uploadTodayFrame({
+      imageUrl: dataUrl,
+      frameStyle: selectedStyle,
+      caption,
+    });
+    setCaption('');
+  }
+
+  function handleFallbackCameraCapture(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -84,13 +195,13 @@ export function TodaysFrameCard() {
       caption:
         entry.caption ||
         (locale === 'vi'
-          ? 'Lưu từ Today’s Frame trên bnus.'
-          : 'Saved from Today’s Frame on bnus.'),
+          ? 'Chụp trực tiếp từ Today’s Frame trên bnus.'
+          : 'Captured live via Today’s Frame on bnus.'),
       takenAt: todayIso,
       visibility: 'shared',
       files: [
         {
-          name: `bnus-frame-${todayIso}.jpg`,
+          name: `bnus-live-${todayIso}.jpg`,
           type: 'image/jpeg',
           size: 240_000,
         },
@@ -100,6 +211,8 @@ export function TodaysFrameCard() {
     markFrameSavedToMemory(whose);
   }
 
+  const activeFrameStyle = myFrame?.frameStyle ?? selectedStyle;
+
   return (
     <Card className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -108,23 +221,29 @@ export function TodaysFrameCard() {
             <Camera className="h-4 w-4" />
           </span>
           <div>
-            <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
-              Today&apos;s Frame
-            </h3>
+            <div className="flex items-center gap-1.5">
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                Today&apos;s Frame
+              </h3>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                LIVE CAM
+              </span>
+            </div>
             <p className="text-[11px] text-[var(--text-muted)]">
               {locale === 'vi'
-                ? 'Mỗi người 1 khung ảnh hôm nay · Chọn khung tuyển chọn BNUS'
-                : 'One photo each today · Curated BNUS frames'}
+                ? 'Chụp trực tiếp khoảnh khắc hiện tại (không chọn ảnh cũ) · 1 chạm như Locket'
+                : 'Live moment capture only (no gallery uploads) · 1-tap like Locket'}
             </p>
           </div>
         </div>
         <Badge tone="cyan">{formatDate(todayIso)}</Badge>
       </div>
 
-      {/* Curated Frame Style Picker */}
+      {/* Live Curated Frame Style Picker (wraps live viewfinder immediately) */}
       <div className="flex flex-wrap items-center gap-1.5">
         {CURATED_FRAMES.map((frame) => {
-          const active = (myFrame?.frameStyle ?? selectedStyle) === frame.id;
+          const active = activeFrameStyle === frame.id;
           return (
             <button
               key={frame.id}
@@ -142,11 +261,67 @@ export function TodaysFrameCard() {
         })}
       </div>
 
-      {/* Side-by-side 2-photo Editorial Grid */}
+      {/* Side-by-side 2-photo Locket-style Live Grid */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-        {/* My Frame */}
-        <div className={`rounded-2xl transition-all ${frameWrapperClass(myFrame?.frameStyle ?? selectedStyle)}`}>
-          {myFrame ? (
+        {/* My Live Camera / Captured Frame */}
+        <div className={`rounded-2xl transition-all ${frameWrapperClass(activeFrameStyle)}`}>
+          {cameraOpen ? (
+            <div className="space-y-2">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-black">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`h-full w-full object-cover ${facingMode === 'user' ? '-scale-x-100' : ''}`}
+                />
+
+                {shutterFlash && (
+                  <div className="pointer-events-none absolute inset-0 bg-white/85" />
+                )}
+
+                {/* Top Controls: Close & Flip Camera */}
+                <div className="absolute top-2 right-2 left-2 flex items-center justify-between">
+                  <button
+                    type="button"
+                    aria-label="Close camera"
+                    onClick={stopCamera}
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white backdrop-blur hover:bg-black/75"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Flip camera"
+                    onClick={() => void startCamera(facingMode === 'user' ? 'environment' : 'user')}
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white backdrop-blur hover:bg-black/75"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {/* Big 1-Tap Locket Shutter Button */}
+                <div className="absolute right-0 bottom-2.5 left-0 flex justify-center">
+                  <button
+                    type="button"
+                    aria-label={locale === 'vi' ? 'Chụp ngay' : 'Capture now'}
+                    onClick={handleSnapLivePhoto}
+                    className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-[3.5px] border-white bg-white/25 p-1 shadow-lg backdrop-blur transition-transform active:scale-90"
+                  >
+                    <span className="h-full w-full rounded-full bg-white" />
+                  </button>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                placeholder={locale === 'vi' ? 'Thêm lời nhắn ngắn trước khi chụp...' : 'Add a quick note before snapping...'}
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]"
+              />
+            </div>
+          ) : myFrame ? (
             <div className="space-y-2">
               <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900/10">
                 <img
@@ -154,6 +329,9 @@ export function TodaysFrameCard() {
                   alt={myName}
                   className="h-full w-full object-cover"
                 />
+                <span className="absolute top-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur">
+                  LIVE · {new Date(myFrame.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                </span>
                 {myFrame.frameStyle === 'film' && (
                   <span className="absolute right-2 bottom-2 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[9px] tracking-widest text-amber-300">
                     BNUS 35MM · {todayIso.slice(5)}
@@ -187,38 +365,47 @@ export function TodaysFrameCard() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="cursor-pointer rounded-lg px-2 py-1 text-[10px] font-semibold opacity-75 hover:opacity-100"
+                    onClick={() => void startCamera(facingMode)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#FF7FA3]/15 px-2 py-1 text-[10px] font-bold text-[#FF7FA3]"
                   >
-                    {locale === 'vi' ? 'Đổi ảnh' : 'Change'}
+                    <Camera className="h-3 w-3" />
+                    {locale === 'vi' ? 'Chụp lại' : 'Retake'}
                   </button>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="flex aspect-[4/3] flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-4 text-center">
-              <Camera className="h-6 w-6 text-[#08C9E8]" />
-              <p className="text-xs font-bold text-[var(--text-primary)]">
-                {locale === 'vi' ? 'Thêm khoảnh khắc hôm nay' : 'Share your frame today'}
-              </p>
-              <input
-                type="text"
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                placeholder={locale === 'vi' ? 'Chú thích ngắn (tùy chọn)...' : 'Short caption (optional)...'}
-                className="w-full max-w-[210px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]"
-              />
-              <Button variant="primary" size="sm" onClick={() => fileInputRef.current?.click()}>
-                <Camera className="h-3.5 w-3.5" />
-                {locale === 'vi' ? 'Chọn ảnh gốc' : 'Pick Photo'}
-              </Button>
-            </div>
+            <button
+              type="button"
+              onClick={() => void startCamera('user')}
+              className="group flex aspect-[4/3] w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-[#08C9E8]/50 bg-[var(--bg-surface)]/80 p-4 text-center transition-all hover:border-[#075BEE] hover:bg-[#08C9E8]/8"
+            >
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#08C9E8] to-[#075BEE] text-white shadow-md transition-transform group-hover:scale-105">
+                <Camera className="h-6 w-6" />
+              </span>
+              <div>
+                <p className="text-xs font-extrabold text-[var(--text-primary)]">
+                  {locale === 'vi' ? 'Chạm để mở Camera ngay' : 'Tap to open Live Camera'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                  {locale === 'vi' ? 'Chỉ chụp khoảnh khắc thật lúc này' : 'Capture this real moment only'}
+                </p>
+              </div>
+              {cameraError && (
+                <span className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                  {cameraError}
+                </span>
+              )}
+            </button>
           )}
+
+          {/* Strictly camera-only fallback (capture="environment") — NO gallery */}
           <input
-            ref={fileInputRef}
+            ref={fallbackCameraInputRef}
             type="file"
             accept="image/*"
-            onChange={handleFileChange}
+            capture="environment"
+            onChange={handleFallbackCameraCapture}
             className="hidden"
           />
         </div>
@@ -235,6 +422,9 @@ export function TodaysFrameCard() {
                   alt={partnerName}
                   className="h-full w-full object-cover"
                 />
+                <span className="absolute top-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur">
+                  LIVE · {new Date(partnerFrame.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                </span>
               </div>
               <div className="flex items-center justify-between gap-2 px-1">
                 <div className="min-w-0">
@@ -275,13 +465,13 @@ export function TodaysFrameCard() {
               <Sparkles className="h-5 w-5 text-[#FF7FA3]" />
               <p className="text-xs font-bold text-[var(--text-secondary)]">
                 {locale === 'vi'
-                  ? `Đang chờ khung ảnh của ${partnerName}`
-                  : `Waiting for ${partnerName}’s frame`}
+                  ? `Đang chờ khoảnh khắc của ${partnerName}`
+                  : `Waiting for ${partnerName}’s live snap`}
               </p>
               <p className="text-[11px] text-[var(--text-muted)]">
                 {locale === 'vi'
-                  ? 'Khi đối phương đăng, 2 khung ảnh sẽ hiện cạnh nhau ngay lập tức.'
-                  : 'Appears side-by-side automatically as soon as they share.'}
+                  ? 'Khi đối phương chụp, ảnh sẽ hiện cạnh bạn ngay lập tức.'
+                  : 'Appears side-by-side automatically as soon as they snap.'}
               </p>
             </div>
           )}

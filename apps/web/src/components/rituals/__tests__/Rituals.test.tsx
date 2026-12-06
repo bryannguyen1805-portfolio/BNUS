@@ -51,9 +51,10 @@ describe('Phase 08 Rituals UI (Daily Question, Tactile Pulse & Curated Frames)',
       )
     );
 
-    expect(screen.getByText(/0 chạm/i)).toBeInTheDocument();
+    expect(screen.getByText(/^0 chạm$/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send Love burst' }));
-    expect(screen.getByText(/1 chạm/i)).toBeInTheDocument();
+    expect(screen.getByText(/^1 chạm$/i)).toBeInTheDocument();
+    expect(screen.getByText(/Chạm để mở Camera ngay/i)).toBeInTheDocument();
 
     expect(screen.getByRole('button', { name: 'Minimal Clean' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Classic Polaroid' })).toBeInTheDocument();
