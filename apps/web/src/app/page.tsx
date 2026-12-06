@@ -37,6 +37,7 @@ import { TodaysFrameCard } from '@/components/rituals/TodaysFrameCard';
 import { OnThisDayAndRhythm } from '@/components/rituals/OnThisDayAndRhythm';
 import { CompanionPetCard } from '@/components/phase09/CompanionPetCard';
 import { LoveLettersCard } from '@/components/phase09/LoveLettersCard';
+import { UsTasteCards } from '@/components/phase10/UsTasteCards';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
@@ -273,6 +274,9 @@ export default function TogetherPage() {
       <div className="space-y-5 lg:col-span-5 lg:space-y-6">
         {/* Phase 09 — BNUS Minimalist Companion Pet */}
         <CompanionPetCard />
+
+        {/* Phase 10 — Us Profile & Taste Cards */}
+        <UsTasteCards />
 
         {/* Couple Stats 2x2 Bento */}
         <div className="grid grid-cols-2 gap-3.5">

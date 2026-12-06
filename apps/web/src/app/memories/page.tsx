@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useMemories, type AlbumPhoto } from '@/providers/MemoriesProvider';
 import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
+import { TogetherBoothCard } from '@/components/phase10/TogetherBoothCard';
 
 type AuthorFilter = 'all' | 'me' | 'partner' | 'private';
 
@@ -324,6 +325,9 @@ export default function MemoriesPage() {
   return (
     <CoupleSpaceGate>
     <div className="space-y-5 lg:space-y-6">
+      {/* Phase 10 — Together Booth (Synced Remote Dual Photobooth) */}
+      <TogetherBoothCard />
+
       {/* BYO Google Drive Status Bar */}
       <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex items-start gap-3">

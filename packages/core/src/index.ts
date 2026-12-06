@@ -55,3 +55,15 @@ export type {
   OpenWhenPreset,
   LetterUnlockInput,
 } from './phase09';
+export {
+  BNUS_PLUS_PLANS,
+  EMPTY_TASTE_CARD,
+  TASTE_CARD_FIELDS,
+  computeSyncedCountdownSeconds,
+} from './phase10';
+export type {
+  BillingCycle,
+  BnusPlusPlanOption,
+  TasteCardData,
+  TasteFieldMeta,
+} from './phase10';

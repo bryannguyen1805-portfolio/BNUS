@@ -11,6 +11,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useNotifications } from '@/providers/NotificationsProvider';
+import { BnusPlusCard } from '@/components/phase10/BnusPlusCard';
 
 export default function SettingsPage() {
   const { resolvedTheme, toggleTheme } = useTheme();
@@ -52,6 +53,9 @@ export default function SettingsPage() {
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
       <div className="space-y-5">
+        {/* Phase 10 — BNUS Plus Couple-Pass */}
+        <BnusPlusCard />
+
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">

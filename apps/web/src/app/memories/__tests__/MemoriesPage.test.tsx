@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/providers/ThemeProvider';
 import { LocaleProvider } from '@/providers/LocaleProvider';
 import { AuthProvider } from '@/providers/AuthProvider';
 import { MemoriesProvider } from '@/providers/MemoriesProvider';
+import { Phase10Provider } from '@/providers/Phase10Provider';
 import MemoriesPage from '../page';
 
 function wrap(ui: React.ReactNode) {
@@ -12,7 +13,9 @@ function wrap(ui: React.ReactNode) {
     <ThemeProvider>
       <LocaleProvider>
         <AuthProvider>
-          <MemoriesProvider>{ui}</MemoriesProvider>
+          <MemoriesProvider>
+            <Phase10Provider>{ui}</Phase10Provider>
+          </MemoriesProvider>
         </AuthProvider>
       </LocaleProvider>
     </ThemeProvider>
