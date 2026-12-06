@@ -7,9 +7,11 @@ import {
   Check,
   Clock,
   Edit3,
+  Mail,
   Plus,
   Sparkles,
   Trash2,
+  UserCheck,
   X,
 } from 'lucide-react';
 import {
@@ -22,6 +24,9 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CoupleAvatars } from '@/components/ui/CoupleAvatars';
+import { CompanionPetCard } from '@/components/phase09/CompanionPetCard';
+import { LoveLettersCard } from '@/components/phase09/LoveLettersCard';
+import { UsTasteCards } from '@/components/phase10/UsTasteCards';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
@@ -39,6 +44,7 @@ export default function DaysPage() {
     deleteMilestone,
   } = useCoupleData();
 
+  const [activeSubTab, setActiveSubTab] = useState<'days' | 'pet_letters' | 'taste'>('days');
   const [displayMode, setDisplayMode] = useState<'total' | 'breakdown'>('total');
   const [showProposeForm, setShowProposeForm] = useState(false);
   const [proposedDate, setProposedDate] = useState(startDate);
@@ -124,7 +130,55 @@ export default function DaysPage() {
 
   return (
     <CoupleSpaceGate>
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
+    <div className="space-y-5">
+      {/* Clean Sub-tab Switcher for "Cùng nhau" Hub */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            { id: 'days', icon: CalendarHeart, vi: 'Ngày & Cột mốc', en: 'Days & Milestones' },
+            { id: 'pet_letters', icon: Mail, vi: 'Mèo Mochi & Hộp thư', en: 'Pet & Letters' },
+            { id: 'taste', icon: UserCheck, vi: 'Thẻ Gu & Sở thích', en: 'Taste Cards' },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = activeSubTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveSubTab(tab.id)}
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-2xl border px-4 py-2 text-xs font-extrabold transition-all ${
+                active
+                  ? 'border-[#075BEE] bg-[#075BEE] text-white shadow-sm dark:border-[#08C9E8] dark:bg-[#08C9E8] dark:text-[#061526]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[#08C9E8]'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              <span>{locale === 'vi' ? tab.vi : tab.en}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {activeSubTab === 'pet_letters' && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
+          <div className="lg:col-span-5">
+            <CompanionPetCard />
+          </div>
+          <div className="lg:col-span-7">
+            <LoveLettersCard />
+          </div>
+        </div>
+      )}
+
+      {activeSubTab === 'taste' && (
+        <div className="mx-auto max-w-3xl">
+          <UsTasteCards />
+        </div>
+      )}
+
+      {activeSubTab === 'days' && (
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
       {/* Left 5-col Clean Modern Counter (No cheesy flowers/script fonts) */}
       <div className="space-y-5 lg:col-span-5">
         <Card elevated className="bnus-hero-surface flex flex-col items-center p-7 text-center lg:p-8">
@@ -427,6 +481,8 @@ export default function DaysPage() {
           ))}
         </div>
       </Card>
+      </div>
+      )}
     </div>
     </CoupleSpaceGate>
   );

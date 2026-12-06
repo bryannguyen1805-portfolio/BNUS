@@ -31,16 +31,17 @@ describe('AppShell responsive bilingual navigation', () => {
       </ThemeProvider>
     );
 
-    expect(screen.getAllByText('Together').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Hôm nay').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Bản đồ').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Ngày bên nhau').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Cùng nhau').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Kỷ niệm').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Cài đặt').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getAllByRole('button', { name: /switch to english|chuyển sang english/i })[0]);
 
+    expect(screen.getAllByText('Today').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Map').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Days').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Together').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Memories').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Settings').length).toBeGreaterThan(0);
   });

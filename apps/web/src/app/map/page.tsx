@@ -3,7 +3,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Check,
-  Clock,
   Crosshair,
   ExternalLink,
   Heart,
@@ -69,7 +68,6 @@ export default function MapPage() {
     places,
     setMySharingMode,
     setShowDistanceLine,
-    togglePartnerStaleDemo,
     refreshBrowserGps,
     addPlace,
     togglePlaceStatus,
@@ -191,8 +189,8 @@ export default function MapPage() {
   return (
     <CoupleSpaceGate>
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
-      {/* Left 4-col Controls + Nearby Saved Food Spots */}
-      <div className="space-y-5 lg:col-span-4">
+      {/* Left 4-col Controls + Nearby Saved Food Spots (below map on Mobile) */}
+      <div className="order-2 space-y-5 lg:order-1 lg:col-span-4">
         <Card className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -241,19 +239,9 @@ export default function MapPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button variant="soft" size="sm" className="flex-1" onClick={refreshBrowserGps}>
+            <Button variant="soft" size="sm" className="w-full" onClick={refreshBrowserGps}>
               <Crosshair className="h-3.5 w-3.5" />
-              {locale === 'vi' ? 'Cập nhật GPS' : 'Update GPS'}
-            </Button>
-            <Button variant="soft" size="sm" className="flex-1" onClick={togglePartnerStaleDemo}>
-              <Clock className="h-3.5 w-3.5" />
-              {partnerIsStale
-                ? locale === 'vi'
-                  ? 'Hiện Live'
-                  : 'Set Live'
-                : locale === 'vi'
-                  ? 'Test cũ (>30p)'
-                  : 'Test Stale'}
+              {locale === 'vi' ? 'Cập nhật vị trí GPS hiện tại' : 'Update Current GPS'}
             </Button>
           </div>
 
@@ -407,12 +395,12 @@ export default function MapPage() {
         </Card>
       </div>
 
-      {/* Right 8-col Full-Height Real MapLibre GL Stage */}
+      {/* Right 8-col Full-Height Real MapLibre GL Stage (Map-First on Mobile!) */}
       <div
         className={
           fullMap
             ? 'fixed inset-4 z-50 flex flex-col rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl'
-            : 'relative min-h-[460px] lg:col-span-8 lg:min-h-[680px]'
+            : 'order-1 relative min-h-[440px] lg:order-2 lg:col-span-8 lg:min-h-[680px]'
         }
       >
         <div className="relative h-full min-h-[460px] w-full overflow-hidden rounded-3xl border border-[var(--border-subtle)] lg:min-h-[680px]">

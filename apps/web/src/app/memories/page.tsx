@@ -49,9 +49,10 @@ async function readImagePreviews(files: File[]): Promise<(string | undefined)[]>
 
 export default function MemoriesPage() {
   const { locale, t, formatDate } = useI18n();
-  const { driveMode, driveConnected, toggleDriveConnection, memories, addMemory, addPhotosToAlbum, deleteMemory } =
+  const { driveConnected, toggleDriveConnection, memories, addMemory, addPhotosToAlbum, deleteMemory } =
     useMemories();
 
+  const [activeMemTab, setActiveMemTab] = useState<'albums' | 'booth'>('albums');
   const [viewMode, setViewMode] = useState<'timeline' | 'grid'>('timeline');
   const [filter, setFilter] = useState<AuthorFilter>('all');
   const [openAlbumId, setOpenAlbumId] = useState<string | null>(null);
@@ -325,36 +326,66 @@ export default function MemoriesPage() {
   return (
     <CoupleSpaceGate>
     <div className="space-y-5 lg:space-y-6">
-      {/* Phase 10 — Together Booth (Synced Remote Dual Photobooth) */}
-      <TogetherBoothCard />
+      {/* Clean Top Bar: Albums vs Together Booth + Compact Drive Chip + Upload CTA */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+          <button
+            type="button"
+            onClick={() => setActiveMemTab('albums')}
+            className={`cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition-all ${
+              activeMemTab === 'albums'
+                ? 'bg-[#075BEE] text-white shadow-sm dark:bg-[#08C9E8] dark:text-[#061526]'
+                : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            {locale === 'vi' ? 'Album kỷ niệm' : 'Memory Albums'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveMemTab('booth')}
+            className={`cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition-all ${
+              activeMemTab === 'booth'
+                ? 'bg-[#FF7FA3] text-white shadow-sm'
+                : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            Together Booth
+          </button>
+        </div>
 
-      {/* BYO Google Drive Status Bar */}
-      <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-            <Cloud className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">{t.memories.driveStatusTitle}</h2>
-              <Badge tone={driveConnected ? 'emerald' : 'amber'}>
-                {driveConnected ? t.memoriesExtra.originalQualityBadge : 'Disconnected'}
-              </Badge>
-              <Badge tone="neutral">{driveMode === 'live' ? 'Drive Live' : 'Local Sandbox'}</Badge>
-            </div>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">{t.memories.driveStatusDesc}</p>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleDriveConnection}
+            title={t.memories.driveStatusDesc}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:border-[#08C9E8]"
+          >
+            <Cloud className={`h-3.5 w-3.5 ${driveConnected ? 'text-emerald-500' : 'text-amber-500'}`} />
+            <span>
+              {driveConnected
+                ? locale === 'vi'
+                  ? 'Drive ảnh gốc ✓'
+                  : 'Drive Original ✓'
+                : locale === 'vi'
+                  ? 'Kết nối Google Drive'
+                  : 'Connect Drive'}
+            </span>
+          </button>
+          {activeMemTab === 'albums' && (
+            <Button variant="primary" size="sm" onClick={() => setShowComposer((v) => !v)}>
+              <ImagePlus className="h-4 w-4" />
+              {t.memories.uploadAction}
+            </Button>
+          )}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="soft" size="sm" onClick={toggleDriveConnection}>
-            {driveConnected ? 'Connected' : 'Connect Drive'}
-          </Button>
-          <Button variant="primary" size="sm" onClick={() => setShowComposer((v) => !v)}>
-            <ImagePlus className="h-4 w-4" />
-            {t.memories.uploadAction}
-          </Button>
+      </div>
+
+      {activeMemTab === 'booth' ? (
+        <div className="mx-auto max-w-3xl">
+          <TogetherBoothCard />
         </div>
-      </Card>
+      ) : (
+        <>
 
       {/* Author Filters & Timeline/Grid Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -659,6 +690,8 @@ export default function MemoriesPage() {
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
     </CoupleSpaceGate>

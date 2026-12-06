@@ -22,6 +22,9 @@ interface CoupleDataState {
   partnerMoodUpdatedLabel: string;
   myAvatarUrl: string | null;
   partnerAvatarUrl: string | null;
+  coverPhotoUrl?: string | null;
+  myBirthday?: string | null;
+  partnerBirthday?: string | null;
 }
 
 const DEMO_DATA: CoupleDataState = {
@@ -49,6 +52,9 @@ const DEMO_DATA: CoupleDataState = {
   partnerMoodUpdatedLabel: '21m',
   myAvatarUrl: null,
   partnerAvatarUrl: null,
+  coverPhotoUrl: null,
+  myBirthday: '2000-06-11',
+  partnerBirthday: '2000-02-04',
 };
 
 function createEmptyCoupleData(): CoupleDataState {
@@ -62,6 +68,9 @@ function createEmptyCoupleData(): CoupleDataState {
     partnerMoodUpdatedLabel: 'now',
     myAvatarUrl: null,
     partnerAvatarUrl: null,
+    coverPhotoUrl: null,
+    myBirthday: null,
+    partnerBirthday: null,
   };
 }
 
@@ -89,6 +98,9 @@ interface CoupleDataContextValue extends CoupleDataState {
   setMyMood: (mood: MoodOption) => void;
   setMyAvatarUrl: (url: string | null) => void;
   setPartnerAvatarUrl: (url: string | null) => void;
+  setCoverPhotoUrl: (url: string | null) => void;
+  setMyBirthday: (iso: string | null) => void;
+  setPartnerBirthday: (iso: string | null) => void;
 }
 
 const CoupleDataContext = createContext<CoupleDataContextValue | null>(null);
@@ -348,6 +360,18 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
     setData((prev) => ({ ...prev, partnerAvatarUrl: url }));
   }, []);
 
+  const setCoverPhotoUrl = useCallback((url: string | null) => {
+    setData((prev) => ({ ...prev, coverPhotoUrl: url }));
+  }, []);
+
+  const setMyBirthday = useCallback((iso: string | null) => {
+    setData((prev) => ({ ...prev, myBirthday: iso }));
+  }, []);
+
+  const setPartnerBirthday = useCallback((iso: string | null) => {
+    setData((prev) => ({ ...prev, partnerBirthday: iso }));
+  }, []);
+
   return (
     <CoupleDataContext.Provider
       value={{
@@ -361,6 +385,9 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         setMyMood,
         setMyAvatarUrl,
         setPartnerAvatarUrl,
+        setCoverPhotoUrl,
+        setMyBirthday,
+        setPartnerBirthday,
       }}
     >
       {children}

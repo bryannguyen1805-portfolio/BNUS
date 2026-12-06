@@ -6,8 +6,9 @@ export {
   calculateRelationshipBreakdown,
   daysUntilNextOccurrence,
   getUpcomingAutoMilestones,
+  getAgeAndZodiac,
 } from './date';
-export type { RelationshipBreakdown, AutoMilestone } from './date';
+export type { RelationshipBreakdown, AutoMilestone, AgeAndZodiac } from './date';
 export {
   haversineMeters,
   formatDistance,

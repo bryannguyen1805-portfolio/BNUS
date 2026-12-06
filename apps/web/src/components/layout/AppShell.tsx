@@ -298,15 +298,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Main Scrollable Content */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-24 lg:px-8 lg:py-7">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-28 lg:px-8 lg:py-7">
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation (iPhone Safari safe-area ready) */}
+      {/* Mobile Bottom Navigation (Opaque glass, iPhone Safari safe-area ready) */}
       <nav
         aria-label="Mobile navigation"
-        className="bnus-glass safe-pb fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-[var(--border-subtle)] px-2 pt-2 lg:hidden"
+        className="safe-pb fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2 pt-2 shadow-[0_-6px_24px_rgba(21,44,73,0.08)] backdrop-blur-xl lg:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon;

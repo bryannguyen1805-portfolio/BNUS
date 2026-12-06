@@ -147,3 +147,52 @@ export function getUpcomingAutoMilestones(
   ];
   return list.sort((a, b) => a.daysLeft - b.daysLeft);
 }
+
+export interface AgeAndZodiac {
+  age: number;
+  zodiacVi: string;
+  zodiacEn: string;
+  symbol: string;
+}
+
+const ZODIAC_TABLE: { m: number; d: number; vi: string; en: string; symbol: string }[] = [
+  { m: 1, d: 20, vi: 'Ma Kết', en: 'Capricorn', symbol: '♑' },
+  { m: 2, d: 19, vi: 'Bảo Bình', en: 'Aquarius', symbol: '♒' },
+  { m: 3, d: 21, vi: 'Song Ngư', en: 'Pisces', symbol: '♓' },
+  { m: 4, d: 20, vi: 'Bạch Dương', en: 'Aries', symbol: '♈' },
+  { m: 5, d: 21, vi: 'Kim Ngưu', en: 'Taurus', symbol: '♉' },
+  { m: 6, d: 21, vi: 'Song Tử', en: 'Gemini', symbol: '♊' },
+  { m: 7, d: 23, vi: 'Cự Giải', en: 'Cancer', symbol: '♋' },
+  { m: 8, d: 23, vi: 'Sư Tử', en: 'Leo', symbol: '♌' },
+  { m: 9, d: 23, vi: 'Xử Nữ', en: 'Virgo', symbol: '♍' },
+  { m: 10, d: 23, vi: 'Thiên Bình', en: 'Libra', symbol: '♎' },
+  { m: 11, d: 22, vi: 'Bọ Cạp', en: 'Scorpio', symbol: '♏' },
+  { m: 12, d: 22, vi: 'Nhân Mã', en: 'Sagittarius', symbol: '♐' },
+];
+
+export function getAgeAndZodiac(birthIsoDate: string, referenceIsoDate?: string): AgeAndZodiac | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthIsoDate)) return null;
+  const refIso = referenceIsoDate ?? getTodayIsoInTimezone();
+  const [by, bm, bd] = birthIsoDate.split('-').map(Number);
+  const [ry, rm, rd] = refIso.split('-').map(Number);
+  let age = ry - by;
+  if (rm < bm || (rm === bm && rd < bd)) age -= 1;
+  age = Math.max(0, age);
+
+  const found =
+    ZODIAC_TABLE.find((z) => (bm === z.m && bd < z.d) || (bm === (z.m === 1 ? 12 : z.m - 1) && bd >= (ZODIAC_TABLE[(z.m + 10) % 12]?.d ?? 22))) ??
+    ZODIAC_TABLE[0];
+
+  // Deterministic month/day zodiac lookup
+  let z = ZODIAC_TABLE[0];
+  for (let i = 0; i < ZODIAC_TABLE.length; i++) {
+    const entry = ZODIAC_TABLE[i];
+    if (bm === entry.m) {
+      z = bd < entry.d ? entry : ZODIAC_TABLE[(i + 1) % 12];
+      break;
+    }
+  }
+  void found;
+
+  return { age, zodiacVi: z.vi, zodiacEn: z.en, symbol: z.symbol };
+}
