@@ -1,0 +1,515 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { getBrowserSupabaseClient } from '@bnus/api';
+import {
+  getDailyPromptForDate,
+  getTodayIsoInTimezone,
+  type CuratedFrameStyle,
+  type DailyChoice,
+  type DailyPromptItem,
+  type MicroBurstKind,
+} from '@bnus/core';
+import { useAuth } from '@/providers/AuthProvider';
+
+export interface DailyFrameEntry {
+  id: string;
+  userId: string;
+  imageUrl: string;
+  frameStyle: CuratedFrameStyle;
+  caption: string;
+  reaction: string | null;
+  savedToMemory: boolean;
+  createdAt: string;
+}
+
+export interface IncomingPulseEvent {
+  id: string;
+  type: 'hold_pulse' | 'micro_burst';
+  kind?: MicroBurstKind;
+  senderName: string;
+  ts: number;
+}
+
+interface RitualsPersistedState {
+  promptDate: string;
+  myChoice: DailyChoice | null;
+  partnerAnswered: boolean;
+  partnerChoice: DailyChoice | null;
+  myFrame: DailyFrameEntry | null;
+  partnerFrame: DailyFrameEntry | null;
+  completedDates: string[];
+  touchCountToday: number;
+}
+
+function createEmptyRitualsState(todayIso: string): RitualsPersistedState {
+  return {
+    promptDate: todayIso,
+    myChoice: null,
+    partnerAnswered: false,
+    partnerChoice: null,
+    myFrame: null,
+    partnerFrame: null,
+    completedDates: [],
+    touchCountToday: 0,
+  };
+}
+
+function loadLocalRituals(spaceId: string | null, todayIso: string): RitualsPersistedState {
+  if (!spaceId) return createEmptyRitualsState(todayIso);
+  if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
+    try {
+      const raw = window.localStorage.getItem(`bnus-rituals-${spaceId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as RitualsPersistedState;
+        if (parsed.promptDate === todayIso) return parsed;
+        return {
+          ...createEmptyRitualsState(todayIso),
+          completedDates: parsed.completedDates ?? [],
+        };
+      }
+    } catch {
+      // ignore invalid cache
+    }
+  }
+  return createEmptyRitualsState(todayIso);
+}
+
+interface RitualsContextValue {
+  todayIso: string;
+  todayPrompt: DailyPromptItem;
+  myChoice: DailyChoice | null;
+  partnerAnswered: boolean;
+  partnerChoice: DailyChoice | null;
+  bothAnswered: boolean;
+  matched: boolean | null;
+  myFrame: DailyFrameEntry | null;
+  partnerFrame: DailyFrameEntry | null;
+  completedDates: string[];
+  touchCountToday: number;
+  warmGlowActive: boolean;
+  recentBursts: IncomingPulseEvent[];
+  submitDailyChoice: (choice: DailyChoice) => Promise<void>;
+  uploadTodayFrame: (input: {
+    imageUrl: string;
+    frameStyle: CuratedFrameStyle;
+    caption: string;
+  }) => Promise<void>;
+  updateMyFrameStyle: (style: CuratedFrameStyle) => void;
+  reactToPartnerFrame: (reaction: string) => void;
+  markFrameSavedToMemory: (whose: 'me' | 'partner') => void;
+  sendTactilePulse: (durationMs?: number) => void;
+  sendMicroBurst: (kind: MicroBurstKind) => void;
+}
+
+const RitualsContext = createContext<RitualsContextValue | null>(null);
+
+export function RitualsProvider({ children }: { children: React.ReactNode }) {
+  const { mode, coupleSpace, user } = useAuth();
+  const activeSpaceId = coupleSpace?.id ?? null;
+  const userId = user?.id ?? null;
+  const todayIso = getTodayIsoInTimezone('Asia/Ho_Chi_Minh');
+  const todayPrompt = getDailyPromptForDate(todayIso);
+
+  const [state, setState] = useState<RitualsPersistedState>(() =>
+    loadLocalRituals(activeSpaceId, todayIso)
+  );
+  const [warmGlowActive, setWarmGlowActive] = useState(false);
+  const [recentBursts, setRecentBursts] = useState<IncomingPulseEvent[]>([]);
+
+  const channelRef = useRef<ReturnType<NonNullable<ReturnType<typeof getBrowserSupabaseClient>>['channel']> | null>(
+    null
+  );
+
+  // Reset / reload when activeSpaceId changes
+  useEffect(() => {
+    setState(loadLocalRituals(activeSpaceId, todayIso));
+  }, [activeSpaceId, todayIso]);
+
+  // Persist to space-scoped localStorage
+  useEffect(() => {
+    if (!activeSpaceId) return;
+    if (typeof window !== 'undefined' && typeof window.localStorage?.setItem === 'function') {
+      try {
+        window.localStorage.setItem(`bnus-rituals-${activeSpaceId}`, JSON.stringify(state));
+      } catch {
+        // ignore quota exceeded
+      }
+    }
+  }, [activeSpaceId, state]);
+
+  const triggerVisualPulse = useCallback((evt: IncomingPulseEvent) => {
+    setRecentBursts((prev) => [evt, ...prev].slice(0, 8));
+    if (evt.type === 'hold_pulse') {
+      setWarmGlowActive(true);
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate([35, 50, 45]);
+        } catch {
+          // ignore vibrate unsupported
+        }
+      }
+      setTimeout(() => setWarmGlowActive(false), 1800);
+    }
+    setTimeout(() => {
+      setRecentBursts((prev) => prev.filter((b) => b.id !== evt.id));
+    }, 2200);
+  }, []);
+
+  const hydrateLiveRituals = useCallback(async () => {
+    if (mode !== 'live' || !activeSpaceId || !userId) return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+
+    const [promptRes, framesRes, rhythmRes] = await Promise.all([
+      client.rpc('get_daily_prompt_state', {
+        target_space_id: activeSpaceId,
+        target_date: todayIso,
+      }),
+      client
+        .from('daily_frames')
+        .select('id, user_id, image_url, frame_style, caption, reaction, saved_to_memory, created_at')
+        .eq('space_id', activeSpaceId)
+        .eq('frame_date', todayIso),
+      client
+        .from('space_rhythms')
+        .select('rhythm_date, completed_rituals, touch_count')
+        .eq('space_id', activeSpaceId)
+        .order('rhythm_date', { ascending: false })
+        .limit(14),
+    ]);
+
+    const promptRow = Array.isArray(promptRes.data) ? promptRes.data[0] : null;
+    const myFrameRow = (framesRes.data ?? []).find((f) => f.user_id === userId);
+    const partnerFrameRow = (framesRes.data ?? []).find((f) => f.user_id !== userId);
+    const completedDates = (rhythmRes.data ?? [])
+      .filter((r) => (r.completed_rituals ?? 0) > 0 || (r.touch_count ?? 0) > 0)
+      .map((r) => String(r.rhythm_date));
+    const todayRhythm = (rhythmRes.data ?? []).find((r) => String(r.rhythm_date) === todayIso);
+
+    setState((prev) => ({
+      promptDate: todayIso,
+      myChoice: (promptRow?.my_choice as DailyChoice | null) ?? prev.myChoice,
+      partnerAnswered: Boolean(promptRow?.partner_answered ?? prev.partnerAnswered),
+      partnerChoice: (promptRow?.partner_choice as DailyChoice | null) ?? null,
+      myFrame: myFrameRow
+        ? {
+            id: myFrameRow.id,
+            userId: myFrameRow.user_id,
+            imageUrl: myFrameRow.image_url,
+            frameStyle: myFrameRow.frame_style as CuratedFrameStyle,
+            caption: myFrameRow.caption ?? '',
+            reaction: myFrameRow.reaction ?? null,
+            savedToMemory: Boolean(myFrameRow.saved_to_memory),
+            createdAt: myFrameRow.created_at,
+          }
+        : prev.myFrame,
+      partnerFrame: partnerFrameRow
+        ? {
+            id: partnerFrameRow.id,
+            userId: partnerFrameRow.user_id,
+            imageUrl: partnerFrameRow.image_url,
+            frameStyle: partnerFrameRow.frame_style as CuratedFrameStyle,
+            caption: partnerFrameRow.caption ?? '',
+            reaction: partnerFrameRow.reaction ?? null,
+            savedToMemory: Boolean(partnerFrameRow.saved_to_memory),
+            createdAt: partnerFrameRow.created_at,
+          }
+        : null,
+      completedDates: completedDates.length > 0 ? completedDates : prev.completedDates,
+      touchCountToday: todayRhythm?.touch_count ?? prev.touchCountToday,
+    }));
+  }, [mode, activeSpaceId, userId, todayIso]);
+
+  // Live Supabase hydration + Realtime Broadcast Channel (Zero-DB IOPS for Micro-Burst & Pulse)
+  useEffect(() => {
+    if (mode !== 'live' || !activeSpaceId || !userId) return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+
+    void hydrateLiveRituals();
+
+    const channel = client
+      .channel(`bnus-space-${activeSpaceId}`)
+      .on('broadcast', { event: 'micro_pulse' }, ({ payload }) => {
+        if (!payload || payload.senderId === userId) return;
+        triggerVisualPulse({
+          id: `rt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          type: payload.type === 'hold_pulse' ? 'hold_pulse' : 'micro_burst',
+          kind: payload.kind as MicroBurstKind | undefined,
+          senderName: String(payload.senderName ?? 'Partner'),
+          ts: Date.now(),
+        });
+      })
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'daily_frames', filter: `space_id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLiveRituals();
+        }
+      )
+      .subscribe();
+
+    channelRef.current = channel;
+
+    return () => {
+      channelRef.current = null;
+      void client.removeChannel(channel);
+    };
+  }, [mode, activeSpaceId, userId, hydrateLiveRituals, triggerVisualPulse]);
+
+  const markTodayCompleted = useCallback((prev: RitualsPersistedState): string[] => {
+    return prev.completedDates.includes(todayIso)
+      ? prev.completedDates
+      : [...prev.completedDates, todayIso];
+  }, [todayIso]);
+
+  const submitDailyChoice = useCallback(
+    async (choice: DailyChoice) => {
+      setState((prev) => ({
+        ...prev,
+        myChoice: choice,
+        completedDates: markTodayCompleted(prev),
+      }));
+
+      if (mode === 'live' && activeSpaceId && userId) {
+        const client = getBrowserSupabaseClient();
+        if (!client) return;
+        await client.from('daily_answers').upsert(
+          {
+            space_id: activeSpaceId,
+            prompt_date: todayIso,
+            user_id: userId,
+            choice,
+          },
+          { onConflict: 'space_id,prompt_date,user_id' }
+        );
+        await client.rpc('increment_space_touch', {
+          target_space_id: activeSpaceId,
+          target_date: todayIso,
+          delta: 1,
+        });
+        await hydrateLiveRituals();
+      }
+    },
+    [mode, activeSpaceId, userId, todayIso, markTodayCompleted, hydrateLiveRituals]
+  );
+
+  const uploadTodayFrame = useCallback(
+    async (input: { imageUrl: string; frameStyle: CuratedFrameStyle; caption: string }) => {
+      const entry: DailyFrameEntry = {
+        id: `fr-${Date.now()}`,
+        userId: userId ?? 'me',
+        imageUrl: input.imageUrl,
+        frameStyle: input.frameStyle,
+        caption: input.caption.trim(),
+        reaction: null,
+        savedToMemory: false,
+        createdAt: new Date().toISOString(),
+      };
+
+      setState((prev) => ({
+        ...prev,
+        myFrame: entry,
+        completedDates: markTodayCompleted(prev),
+      }));
+
+      if (mode === 'live' && activeSpaceId && userId) {
+        const client = getBrowserSupabaseClient();
+        if (!client) return;
+        await client.from('daily_frames').upsert(
+          {
+            space_id: activeSpaceId,
+            frame_date: todayIso,
+            user_id: userId,
+            image_url: input.imageUrl,
+            frame_style: input.frameStyle,
+            caption: input.caption.trim(),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'space_id,frame_date,user_id' }
+        );
+        await client.rpc('increment_space_touch', {
+          target_space_id: activeSpaceId,
+          target_date: todayIso,
+          delta: 1,
+        });
+        await hydrateLiveRituals();
+      }
+    },
+    [mode, activeSpaceId, userId, todayIso, markTodayCompleted, hydrateLiveRituals]
+  );
+
+  const updateMyFrameStyle = useCallback(
+    (style: CuratedFrameStyle) => {
+      setState((prev) =>
+        prev.myFrame ? { ...prev, myFrame: { ...prev.myFrame, frameStyle: style } } : prev
+      );
+      if (mode === 'live' && activeSpaceId && userId) {
+        const client = getBrowserSupabaseClient();
+        void client
+          ?.from('daily_frames')
+          .update({ frame_style: style, updated_at: new Date().toISOString() })
+          .eq('space_id', activeSpaceId)
+          .eq('frame_date', todayIso)
+          .eq('user_id', userId)
+          .then(() => {});
+      }
+    },
+    [mode, activeSpaceId, userId, todayIso]
+  );
+
+  const reactToPartnerFrame = useCallback(
+    (reaction: string) => {
+      setState((prev) =>
+        prev.partnerFrame
+          ? { ...prev, partnerFrame: { ...prev.partnerFrame, reaction } }
+          : prev
+      );
+      if (mode === 'live' && state.partnerFrame && !state.partnerFrame.id.startsWith('fr-')) {
+        const client = getBrowserSupabaseClient();
+        void client
+          ?.from('daily_frames')
+          .update({ reaction })
+          .eq('id', state.partnerFrame.id)
+          .then(() => {});
+      }
+    },
+    [mode, state.partnerFrame]
+  );
+
+  const markFrameSavedToMemory = useCallback(
+    (whose: 'me' | 'partner') => {
+      const target = whose === 'me' ? state.myFrame : state.partnerFrame;
+      setState((prev) =>
+        whose === 'me' && prev.myFrame
+          ? { ...prev, myFrame: { ...prev.myFrame, savedToMemory: true } }
+          : whose === 'partner' && prev.partnerFrame
+            ? { ...prev, partnerFrame: { ...prev.partnerFrame, savedToMemory: true } }
+            : prev
+      );
+      if (mode === 'live' && target && !target.id.startsWith('fr-')) {
+        const client = getBrowserSupabaseClient();
+        void client
+          ?.from('daily_frames')
+          .update({ saved_to_memory: true })
+          .eq('id', target.id)
+          .then(() => {});
+      }
+    },
+    [mode, state.myFrame, state.partnerFrame]
+  );
+
+  const sendTactilePulse = useCallback(() => {
+    const evt: IncomingPulseEvent = {
+      id: `local-${Date.now()}`,
+      type: 'hold_pulse',
+      senderName: user?.displayName ?? 'You',
+      ts: Date.now(),
+    };
+    triggerVisualPulse(evt);
+    setState((prev) => ({
+      ...prev,
+      touchCountToday: prev.touchCountToday + 1,
+      completedDates: markTodayCompleted(prev),
+    }));
+
+    if (mode === 'live' && activeSpaceId && userId) {
+      void channelRef.current?.send({
+        type: 'broadcast',
+        event: 'micro_pulse',
+        payload: {
+          type: 'hold_pulse',
+          senderId: userId,
+          senderName: user?.displayName ?? 'Partner',
+        },
+      });
+      const client = getBrowserSupabaseClient();
+      void client
+        ?.rpc('increment_space_touch', {
+          target_space_id: activeSpaceId,
+          target_date: todayIso,
+          delta: 1,
+        })
+        .then(() => {});
+    }
+  }, [mode, activeSpaceId, userId, user?.displayName, todayIso, triggerVisualPulse, markTodayCompleted]);
+
+  const sendMicroBurst = useCallback(
+    (kind: MicroBurstKind) => {
+      const evt: IncomingPulseEvent = {
+        id: `burst-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        type: 'micro_burst',
+        kind,
+        senderName: user?.displayName ?? 'You',
+        ts: Date.now(),
+      };
+      triggerVisualPulse(evt);
+      setState((prev) => ({
+        ...prev,
+        touchCountToday: prev.touchCountToday + 1,
+        completedDates: markTodayCompleted(prev),
+      }));
+
+      if (mode === 'live' && activeSpaceId && userId) {
+        void channelRef.current?.send({
+          type: 'broadcast',
+          event: 'micro_pulse',
+          payload: {
+            type: 'micro_burst',
+            kind,
+            senderId: userId,
+            senderName: user?.displayName ?? 'Partner',
+          },
+        });
+        const client = getBrowserSupabaseClient();
+        void client
+          ?.rpc('increment_space_touch', {
+            target_space_id: activeSpaceId,
+            target_date: todayIso,
+            delta: 1,
+          })
+          .then(() => {});
+      }
+    },
+    [mode, activeSpaceId, userId, user?.displayName, todayIso, triggerVisualPulse, markTodayCompleted]
+  );
+
+  const bothAnswered = Boolean(state.myChoice && state.partnerAnswered && state.partnerChoice);
+  const matched = bothAnswered ? state.myChoice === state.partnerChoice : null;
+
+  return (
+    <RitualsContext.Provider
+      value={{
+        todayIso,
+        todayPrompt,
+        myChoice: state.myChoice,
+        partnerAnswered: state.partnerAnswered,
+        partnerChoice: bothAnswered ? state.partnerChoice : null,
+        bothAnswered,
+        matched,
+        myFrame: state.myFrame,
+        partnerFrame: state.partnerFrame,
+        completedDates: state.completedDates,
+        touchCountToday: state.touchCountToday,
+        warmGlowActive,
+        recentBursts,
+        submitDailyChoice,
+        uploadTodayFrame,
+        updateMyFrameStyle,
+        reactToPartnerFrame,
+        markFrameSavedToMemory,
+        sendTactilePulse,
+        sendMicroBurst,
+      }}
+    >
+      {children}
+    </RitualsContext.Provider>
+  );
+}
+
+export function useRituals(): RitualsContextValue {
+  const ctx = useContext(RitualsContext);
+  if (!ctx) throw new Error('useRituals must be used within RitualsProvider');
+  return ctx;
+}

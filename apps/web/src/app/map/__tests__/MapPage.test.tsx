@@ -6,6 +6,7 @@ import { LocaleProvider } from '@/providers/LocaleProvider';
 import { AuthProvider } from '@/providers/AuthProvider';
 import { CoupleDataProvider } from '@/providers/CoupleDataProvider';
 import { MapProvider } from '@/providers/MapProvider';
+import { RitualsProvider } from '@/providers/RitualsProvider';
 import MapPage from '../page';
 
 vi.mock('@/components/map/BnusMapCanvas', () => ({
@@ -18,7 +19,9 @@ function wrap(ui: React.ReactNode) {
       <LocaleProvider>
         <AuthProvider>
           <CoupleDataProvider>
-            <MapProvider>{ui}</MapProvider>
+            <MapProvider>
+              <RitualsProvider>{ui}</RitualsProvider>
+            </MapProvider>
           </CoupleDataProvider>
         </AuthProvider>
       </LocaleProvider>

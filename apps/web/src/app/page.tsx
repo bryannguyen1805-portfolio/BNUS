@@ -31,7 +31,12 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CoupleAvatars } from '@/components/ui/CoupleAvatars';
+import { TactilePulseBar } from '@/components/rituals/TactilePulseBar';
+import { DailyQuestionCard } from '@/components/rituals/DailyQuestionCard';
+import { TodaysFrameCard } from '@/components/rituals/TodaysFrameCard';
+import { OnThisDayAndRhythm } from '@/components/rituals/OnThisDayAndRhythm';
 import { useI18n } from '@/providers/LocaleProvider';
+import { useAuth } from '@/providers/AuthProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { useMemories } from '@/providers/MemoriesProvider';
 import { useMapData } from '@/providers/MapProvider';
@@ -54,10 +59,13 @@ const MOOD_ITEMS: { id: MoodOption; icon: React.ComponentType<{ className?: stri
 
 export default function TogetherPage() {
   const { t, formatDate } = useI18n();
+  const { user, partner } = useAuth();
   const { startDate, milestones, myMood, myMoodUpdatedLabel, partnerMood, partnerMoodUpdatedLabel, setMyMood } =
     useCoupleData();
   const { memories } = useMemories();
   const { myPrecision, partnerIsStale, places, referenceCoords } = useMapData();
+  const myName = user?.displayName ?? 'Quang Trí';
+  const partnerName = partner?.displayName ?? 'Minh Thư';
   const sharedMemories = memories.filter((m) => m.visibility === 'shared');
   const nearbyPlaces = places
     .map((p) => ({ ...p, dist: haversineMeters(referenceCoords, p.coords) }))
@@ -87,7 +95,7 @@ export default function TogetherPage() {
                   {t.brand.descriptor} · {t.brand.slogan}
                 </Badge>
                 <h2 className="text-lg font-extrabold tracking-tight text-[var(--text-primary)] lg:text-xl">
-                  Quang Trí (Bryan) &amp; Minh Thư (Krystal)
+                  {myName} &amp; {partnerName}
                 </h2>
                 <p className="text-xs font-medium text-[var(--text-secondary)]">
                   {t.together.since} {formatDate(startDate)}
@@ -135,6 +143,18 @@ export default function TogetherPage() {
           )}
         </Card>
 
+        {/* Phase 08.4 — Tactile Pulse & Micro-Burst Bar */}
+        <TactilePulseBar />
+
+        {/* Phase 08.1 — Daily Question (Blind Mutual Reveal) */}
+        <DailyQuestionCard />
+
+        {/* Phase 08.2 — Today's Frame + 4 Curated Frames */}
+        <TodaysFrameCard />
+
+        {/* Phase 08.3 — Weekly Rhythm & On This Day */}
+        <OnThisDayAndRhythm />
+
         {/* Couple Mood (Inspired by Private Space for Love, 100% Lucide + BNUS palette) */}
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
@@ -154,7 +174,7 @@ export default function TogetherPage() {
                 <MyMoodIcon className={`h-5 w-5 ${myMoodMeta.tone}`} />
               </div>
               <div>
-                <p className="text-xs font-semibold text-[var(--text-muted)]">Quang Trí (Bryan)</p>
+                <p className="text-xs font-semibold text-[var(--text-muted)]">{myName}</p>
                 <p className="text-sm font-bold text-[var(--text-primary)]">{t.mood[myMood]}</p>
                 <p className="text-[11px] text-[var(--text-muted)]">
                   {myMoodUpdatedLabel === 'now' ? t.mood.justNow : myMoodUpdatedLabel}
@@ -167,7 +187,7 @@ export default function TogetherPage() {
                 <PartnerMoodIcon className={`h-5 w-5 ${partnerMoodMeta.tone}`} />
               </div>
               <div>
-                <p className="text-xs font-semibold text-[var(--text-muted)]">Minh Thư (Krystal)</p>
+                <p className="text-xs font-semibold text-[var(--text-muted)]">{partnerName}</p>
                 <p className="text-sm font-bold text-[var(--text-primary)]">{t.mood[partnerMood]}</p>
                 <p className="text-[11px] text-[var(--text-muted)]">{partnerMoodUpdatedLabel}</p>
               </div>
@@ -292,7 +312,7 @@ export default function TogetherPage() {
 
           <div className="space-y-2.5">
             <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-subtle)] px-4 py-3">
-              <span className="text-sm font-semibold">Quang Trí (Bryan)</span>
+              <span className="text-sm font-semibold">{myName}</span>
               <Badge tone={myPrecision === 'off' ? 'neutral' : 'cyan'}>
                 {myPrecision === 'off'
                   ? t.together.locationOff
@@ -302,7 +322,7 @@ export default function TogetherPage() {
               </Badge>
             </div>
             <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-subtle)] px-4 py-3">
-              <span className="text-sm font-semibold">Minh Thư (Krystal)</span>
+              <span className="text-sm font-semibold">{partnerName}</span>
               <Badge tone={partnerIsStale ? 'amber' : 'cyan'}>
                 {partnerIsStale ? t.together.locationStale : t.together.locationLive}
               </Badge>

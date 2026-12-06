@@ -8,6 +8,7 @@ import { CoupleDataProvider } from '@/providers/CoupleDataProvider';
 import { MemoriesProvider } from '@/providers/MemoriesProvider';
 import { MapProvider } from '@/providers/MapProvider';
 import { NotificationsProvider } from '@/providers/NotificationsProvider';
+import { RitualsProvider } from '@/providers/RitualsProvider';
 import { AppShell } from '@/components/layout/AppShell';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -73,9 +74,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <CoupleDataProvider>
                 <MemoriesProvider>
                   <MapProvider>
-                    <NotificationsProvider>
-                      <AppShell>{children}</AppShell>
-                    </NotificationsProvider>
+                    <RitualsProvider>
+                      <NotificationsProvider>
+                        <AppShell>{children}</AppShell>
+                      </NotificationsProvider>
+                    </RitualsProvider>
                   </MapProvider>
                 </MemoriesProvider>
               </CoupleDataProvider>

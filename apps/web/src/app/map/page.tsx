@@ -6,6 +6,7 @@ import {
   Clock,
   Crosshair,
   ExternalLink,
+  Heart,
   Link2,
   MapPin,
   Maximize2,
@@ -39,6 +40,7 @@ import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useMapData } from '@/providers/MapProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
+import { useRituals } from '@/providers/RitualsProvider';
 import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
 
 function getInitials(name?: string | null, fallback = 'BN'): string {
@@ -54,6 +56,7 @@ export default function MapPage() {
   const { locale, t } = useI18n();
   const { user, partner } = useAuth();
   const { startDate, myAvatarUrl, partnerAvatarUrl } = useCoupleData();
+  const { sendTactilePulse } = useRituals();
   const {
     myPrecision,
     consentAccepted,
@@ -574,11 +577,12 @@ export default function MapPage() {
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="mt-3">
+              <div className="mt-3 flex items-center gap-2">
                 <a
                   href={buildGoogleMapsDirectionsUrl(partnerCoords)}
                   target="_blank"
                   rel="noopener noreferrer"
+                  className="flex-1"
                 >
                   <Button variant="primary" size="sm" className="w-full">
                     <Navigation className="h-3.5 w-3.5" />
@@ -586,6 +590,14 @@ export default function MapPage() {
                     <ExternalLink className="h-3 w-3" />
                   </Button>
                 </a>
+                <Button
+                  variant="soft"
+                  size="sm"
+                  onClick={() => sendTactilePulse()}
+                  title={locale === 'vi' ? 'Gửi nhịp nhớ' : 'Send Pulse'}
+                >
+                  <Heart className="h-3.5 w-3.5 text-[#FF7FA3]" />
+                </Button>
               </div>
             </div>
           )}
