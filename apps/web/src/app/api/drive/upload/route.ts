@@ -4,7 +4,9 @@ import {
   decryptDriveToken,
   getGoogleDriveOAuthConfig,
   refreshGoogleDriveAccessToken,
+  resolveTargetDriveFolderId,
   uploadBufferToDrive,
+  type DriveUploadCategory,
 } from '@/lib/drive/server';
 
 function parseDataUrl(dataUrl: string): { mimeType: string; bytes: Buffer } | null {
@@ -40,6 +42,8 @@ export async function POST(req: NextRequest) {
   let filename = `bnus-${Date.now()}.jpg`;
   let mimeType = 'image/jpeg';
   let bytes: Buffer | null = null;
+  let category: DriveUploadCategory | undefined;
+  let albumTitle: string | undefined;
 
   const contentType = req.headers.get('content-type') || '';
   if (contentType.includes('multipart/form-data')) {
@@ -47,7 +51,15 @@ export async function POST(req: NextRequest) {
     const file = form.get('file');
     const formSpaceId = form.get('spaceId');
     const formFilename = form.get('filename');
+    const formCategory = form.get('category');
+    const formAlbumTitle = form.get('albumTitle');
     if (typeof formSpaceId === 'string' && formSpaceId.trim()) spaceId = formSpaceId.trim();
+    if (typeof formCategory === 'string' && formCategory.trim()) {
+      category = formCategory.trim() as DriveUploadCategory;
+    }
+    if (typeof formAlbumTitle === 'string' && formAlbumTitle.trim()) {
+      albumTitle = formAlbumTitle.trim();
+    }
     if (file instanceof File) {
       filename = (typeof formFilename === 'string' && formFilename.trim()) || file.name || filename;
       mimeType = file.type || mimeType;
@@ -58,9 +70,13 @@ export async function POST(req: NextRequest) {
       spaceId?: string;
       filename?: string;
       dataUrl?: string;
+      category?: DriveUploadCategory;
+      albumTitle?: string;
     };
     if (body.spaceId?.trim()) spaceId = body.spaceId.trim();
     if (body.filename?.trim()) filename = body.filename.trim();
+    if (body.category) category = body.category;
+    if (body.albumTitle?.trim()) albumTitle = body.albumTitle.trim();
     if (body.dataUrl) {
       const parsed = parseDataUrl(body.dataUrl);
       if (parsed) {
@@ -91,9 +107,14 @@ export async function POST(req: NextRequest) {
       clientSecret: oauth.clientSecret,
     });
 
+    const targetFolderId = await resolveTargetDriveFolderId(accessToken, secret.drive_folder_id, {
+      category,
+      albumTitle,
+    });
+
     const uploaded = await uploadBufferToDrive({
       accessToken,
-      folderId: secret.drive_folder_id,
+      folderId: targetFolderId,
       filename,
       mimeType,
       bytes,

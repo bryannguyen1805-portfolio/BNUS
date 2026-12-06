@@ -322,6 +322,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
             spaceId: activeSpaceId,
             filename: `locket-${todayIso}-${userId.slice(0, 6)}.jpg`,
             dataUrl: input.imageUrl,
+            category: 'locket',
           });
           if (uploaded.storedInDrive && uploaded.url) {
             finalImageUrl = uploaded.url;

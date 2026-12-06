@@ -81,6 +81,8 @@ export async function uploadImageToDriveOrFallback(params: {
   filename: string;
   dataUrl?: string;
   file?: File;
+  category?: 'locket' | 'booth' | 'memory' | 'cover' | 'avatar';
+  albumTitle?: string;
 }): Promise<{ url: string | undefined; storedInDrive: boolean; fileId?: string }> {
   if (!params.spaceId || !isSupabaseConfigured()) {
     return { url: params.dataUrl, storedInDrive: false };
@@ -96,6 +98,8 @@ export async function uploadImageToDriveOrFallback(params: {
       const form = new FormData();
       form.append('spaceId', params.spaceId);
       form.append('filename', params.filename);
+      if (params.category) form.append('category', params.category);
+      if (params.albumTitle) form.append('albumTitle', params.albumTitle);
       form.append('file', params.file);
       res = await fetch('/api/drive/upload', {
         method: 'POST',
@@ -113,6 +117,8 @@ export async function uploadImageToDriveOrFallback(params: {
           spaceId: params.spaceId,
           filename: params.filename,
           dataUrl: params.dataUrl,
+          category: params.category,
+          albumTitle: params.albumTitle,
         }),
       });
     } else {

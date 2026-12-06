@@ -438,6 +438,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
               spaceId: activeSpaceId,
               filename: `avatar-${user.id}.jpg`,
               dataUrl: url,
+              category: 'avatar',
             });
             finalUrl = uploaded.url ?? url;
             if (uploaded.storedInDrive && finalUrl) {
@@ -467,6 +468,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
               spaceId: activeSpaceId,
               filename: `cover-${activeSpaceId}.jpg`,
               dataUrl: url,
+              category: 'cover',
             });
             finalUrl = uploaded.url ?? url;
             if (uploaded.storedInDrive && finalUrl) {

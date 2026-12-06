@@ -209,6 +209,75 @@ export async function ensureBnusDriveFolder(accessToken: string): Promise<string
   return created.id;
 }
 
+export async function ensureDriveSubfolder(
+  accessToken: string,
+  parentFolderId: string,
+  folderName: string
+): Promise<string> {
+  const safeDisplay = folderName.trim().slice(0, 80) || 'Chung';
+  const safeQuery = safeDisplay.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const query = encodeURIComponent(
+    `'${parentFolderId}' in parents and name='${safeQuery}' and mimeType='application/vnd.google-apps.folder' and trashed=false`
+  );
+  const searchRes = await fetch(
+    `${GOOGLE_DRIVE_FILES_ENDPOINT}?q=${query}&fields=files(id,name)&pageSize=1`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (searchRes.ok) {
+    const searchJson = (await searchRes.json()) as { files?: Array<{ id: string }> };
+    if (searchJson.files && searchJson.files[0]?.id) {
+      return searchJson.files[0].id;
+    }
+  }
+
+  const createRes = await fetch(`${GOOGLE_DRIVE_FILES_ENDPOINT}?fields=id`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: safeDisplay,
+      mimeType: 'application/vnd.google-apps.folder',
+      parents: [parentFolderId],
+    }),
+  });
+  if (!createRes.ok) {
+    throw new Error(`Failed to create subfolder ${safeDisplay} (${createRes.status})`);
+  }
+  const created = (await createRes.json()) as { id: string };
+  return created.id;
+}
+
+export type DriveUploadCategory = 'locket' | 'booth' | 'memory' | 'cover' | 'avatar';
+
+export async function resolveTargetDriveFolderId(
+  accessToken: string,
+  rootFolderId: string,
+  options?: { category?: DriveUploadCategory; albumTitle?: string }
+): Promise<string> {
+  const category = options?.category;
+  if (!category) return rootFolderId;
+
+  if (category === 'locket') {
+    return ensureDriveSubfolder(accessToken, rootFolderId, 'Locket');
+  }
+  if (category === 'booth') {
+    return ensureDriveSubfolder(accessToken, rootFolderId, 'Together Booth');
+  }
+  if (category === 'cover' || category === 'avatar') {
+    return ensureDriveSubfolder(accessToken, rootFolderId, 'Ảnh nền & Avatar');
+  }
+  if (category === 'memory') {
+    const albumsRootId = await ensureDriveSubfolder(accessToken, rootFolderId, 'Album Kỷ niệm');
+    if (options?.albumTitle?.trim()) {
+      return ensureDriveSubfolder(accessToken, albumsRootId, options.albumTitle.trim());
+    }
+    return albumsRootId;
+  }
+  return rootFolderId;
+}
+
 export async function shareDriveFolderWithPartner(
   accessToken: string,
   folderId: string,

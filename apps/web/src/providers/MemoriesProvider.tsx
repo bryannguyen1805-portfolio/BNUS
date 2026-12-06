@@ -373,6 +373,7 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
       setMemories((prev) => [newRecord, ...prev]);
 
       if (mode === 'live' && activeSpaceId && user) {
+        const isBoothStrip = newRecord.title.startsWith('Together Booth');
         const uploadedPhotos = await Promise.all(
           photos.map(async (p) => {
             if (p.previewUrl && p.previewUrl.startsWith('data:')) {
@@ -380,6 +381,8 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
                 spaceId: activeSpaceId,
                 filename: p.filename,
                 dataUrl: p.previewUrl,
+                category: isBoothStrip ? 'booth' : 'memory',
+                albumTitle: isBoothStrip ? undefined : newRecord.title,
               });
               return { ...p, fileIdOrUrl: up.fileId ?? up.url ?? `local-${p.id}`, previewUrl: up.url ?? p.previewUrl };
             }
@@ -418,7 +421,7 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true };
     },
-    [driveConnected, mode, activeSpaceId, user]
+    [driveConnected, mode, activeSpaceId, user, memories]
   );
 
   const addPhotosToAlbum = useCallback(
@@ -461,6 +464,7 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
       );
 
       if (mode === 'live' && activeSpaceId && user) {
+        const targetAlbum = memories.find((m) => m.id === input.albumId);
         const uploadedPhotos = await Promise.all(
           newPhotos.map(async (p) => {
             if (p.previewUrl && p.previewUrl.startsWith('data:')) {
@@ -468,6 +472,8 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
                 spaceId: activeSpaceId,
                 filename: p.filename,
                 dataUrl: p.previewUrl,
+                category: 'memory',
+                albumTitle: targetAlbum?.title,
               });
               return { ...p, fileIdOrUrl: up.fileId ?? up.url ?? `local-${p.id}` };
             }
@@ -492,7 +498,7 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true };
     },
-    [driveConnected, mode, activeSpaceId, user]
+    [driveConnected, mode, activeSpaceId, user, memories]
   );
 
   const deleteMemory = useCallback(
