@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Heart,
   ImagePlus,
+  MoveVertical,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -39,11 +40,13 @@ export function CoupleHeroBanner() {
     myAvatarUrl,
     partnerAvatarUrl,
     coverPhotoUrl,
+    ringPosition = 'top',
     myBirthday,
     partnerBirthday,
     setMyAvatarUrl,
     setPartnerAvatarUrl,
     setCoverPhotoUrl,
+    setRingPosition,
     setMyBirthday,
     setPartnerBirthday,
   } = useCoupleData();
@@ -169,13 +172,36 @@ export function CoupleHeroBanner() {
     setLocketCaption('');
   }
 
-  function readAndSet(file: File | undefined, cb: (url: string) => void) {
+  function readAndCompress(file: File | undefined, maxDim: number, cb: (url: string) => void) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') cb(reader.result);
+      const rawUrl = typeof reader.result === 'string' ? reader.result : null;
+      if (!rawUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          cb(rawUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        cb(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => cb(rawUrl);
+      img.src = rawUrl;
     };
     reader.readAsDataURL(file);
+  }
+
+  function cycleRingPosition() {
+    const order = ['top', 'center', 'bottom'] as const;
+    const idx = order.indexOf(ringPosition);
+    setRingPosition(order[(idx + 1) % order.length]);
   }
 
   function startHeartHold() {
@@ -205,9 +231,15 @@ export function CoupleHeroBanner() {
             : 'border-[var(--border-subtle)]'
         }`}
       >
-        {/* Full-Screen Dominant Couple Wallpaper + Center Counter Ring */}
+        {/* Full-Screen Dominant Couple Wallpaper + Positionable Counter Ring */}
         <div
-          className="relative flex min-h-[430px] flex-col items-center justify-center bg-cover bg-center px-4 pt-10 pb-20 sm:min-h-[540px]"
+          className={`relative flex min-h-[calc(100dvh-16rem)] flex-col items-center bg-cover bg-center px-4 sm:min-h-[calc(100dvh-13rem)] ${
+            ringPosition === 'top'
+              ? 'justify-start pt-16 pb-20 sm:pt-16'
+              : ringPosition === 'bottom'
+                ? 'justify-end pt-14 pb-20'
+                : 'justify-center pt-14 pb-20'
+          }`}
           style={
             coverPhotoUrl
               ? { backgroundImage: `url(${coverPhotoUrl})` }
@@ -251,8 +283,17 @@ export function CoupleHeroBanner() {
             </button>
           </div>
 
-          {/* Top-Right: 1-Tap Change Couple Wallpaper */}
-          <div className="absolute top-3.5 right-3.5 z-10">
+          {/* Top-Right: Cycle Ring Position + 1-Tap Change Couple Wallpaper */}
+          <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={cycleRingPosition}
+              title={locale === 'vi' ? 'Di chuyển vòng đếm (Trên / Giữa / Dưới)' : 'Move counter ring (Top / Center / Bottom)'}
+              aria-label="Move counter ring"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition-colors hover:bg-black/65"
+            >
+              <MoveVertical className="h-3.5 w-3.5" />
+            </button>
             <button
               type="button"
               onClick={() => coverInputRef.current?.click()}
@@ -274,46 +315,46 @@ export function CoupleHeroBanner() {
               type="file"
               accept="image/*"
               onChange={(e) => {
-                readAndSet(e.target.files?.[0], setCoverPhotoUrl);
+                readAndCompress(e.target.files?.[0], 1200, setCoverPhotoUrl);
                 e.target.value = '';
               }}
               className="hidden"
             />
           </div>
 
-          {/* Center Floating Counter Ring */}
+          {/* Floating Counter Ring (Sleek translucent glass, never blocks faces) */}
           <button
             type="button"
             onClick={() => setShowBreakdown((v) => !v)}
             title={locale === 'vi' ? 'Chạm để đổi kiểu hiển thị ngày' : 'Tap to toggle date breakdown'}
-            className="relative z-10 flex h-48 w-48 cursor-pointer flex-col items-center justify-center rounded-full border-[4px] border-[#FF7FA3]/85 bg-white/92 p-4 text-center shadow-[0_18px_48px_rgba(21,44,73,0.2)] backdrop-blur-md transition-transform hover:scale-[1.03] active:scale-95 sm:h-56 sm:w-56 dark:bg-[#0B2E50]/92"
+            className="relative z-10 flex h-36 w-36 cursor-pointer flex-col items-center justify-center rounded-full border-[3.5px] border-[#FF7FA3]/85 bg-white/88 p-3 text-center shadow-[0_14px_40px_rgba(21,44,73,0.18)] backdrop-blur-md transition-transform hover:scale-[1.03] active:scale-95 sm:h-44 sm:w-44 dark:bg-[#0B2E50]/88"
           >
-            <span className="text-xs font-bold tracking-wide text-[#FF7FA3]">
+            <span className="text-[11px] font-bold tracking-wide text-[#FF7FA3]">
               {locale === 'vi' ? 'đang yêu' : 'together'}
             </span>
 
             {showBreakdown ? (
-              <div className="my-1 space-y-0.5">
-                <p className="text-2xl font-extrabold tracking-tight text-[#152C49] dark:text-white sm:text-3xl">
+              <div className="my-0.5 space-y-0.5">
+                <p className="text-xl font-extrabold tracking-tight text-[#152C49] dark:text-white sm:text-2xl">
                   {breakdown.years}y · {breakdown.months}m
                 </p>
-                <p className="text-xs font-bold text-[#075BEE] dark:text-[#08C9E8]">
+                <p className="text-[11px] font-bold text-[#075BEE] dark:text-[#08C9E8]">
                   {breakdown.weeks}w · {breakdown.days}d
                 </p>
               </div>
             ) : (
               <span
-                className="my-0.5 bg-clip-text text-5xl font-extrabold tracking-tight text-transparent sm:text-6xl"
+                className="my-0.5 bg-clip-text text-4xl font-extrabold tracking-tight text-transparent sm:text-5xl"
                 style={{ backgroundImage: 'var(--brand-gradient)' }}
               >
                 {breakdown.totalDays.toLocaleString()}
               </span>
             )}
 
-            <span className="text-xs font-bold text-[#FF7FA3]">
+            <span className="text-[11px] font-bold text-[#FF7FA3]">
               {locale === 'vi' ? 'ngày' : 'days'}
             </span>
-            <span className="mt-1 text-[10px] font-semibold text-slate-400">
+            <span className="mt-0.5 text-[9px] font-semibold text-slate-400">
               {formatDate(startDate)}
             </span>
           </button>
@@ -344,7 +385,7 @@ export function CoupleHeroBanner() {
                 type="file"
                 accept="image/*"
                 onChange={(e) => {
-                  readAndSet(e.target.files?.[0], setMyAvatarUrl);
+                  readAndCompress(e.target.files?.[0], 320, setMyAvatarUrl);
                   e.target.value = '';
                 }}
                 className="hidden"
@@ -420,7 +461,7 @@ export function CoupleHeroBanner() {
                 type="file"
                 accept="image/*"
                 onChange={(e) => {
-                  readAndSet(e.target.files?.[0], setPartnerAvatarUrl);
+                  readAndCompress(e.target.files?.[0], 320, setPartnerAvatarUrl);
                   e.target.value = '';
                 }}
                 className="hidden"

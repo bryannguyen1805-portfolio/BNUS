@@ -12,6 +12,8 @@ import { useAuth } from '@/providers/AuthProvider';
 
 const DEMO_SPACE_ID = 'spc-bryan-krystal';
 
+export type RingPosition = 'top' | 'center' | 'bottom';
+
 interface CoupleDataState {
   startDate: string;
   pendingProposal: StartDateProposal | null;
@@ -23,6 +25,7 @@ interface CoupleDataState {
   myAvatarUrl: string | null;
   partnerAvatarUrl: string | null;
   coverPhotoUrl?: string | null;
+  ringPosition?: RingPosition;
   myBirthday?: string | null;
   partnerBirthday?: string | null;
 }
@@ -53,6 +56,7 @@ const DEMO_DATA: CoupleDataState = {
   myAvatarUrl: null,
   partnerAvatarUrl: null,
   coverPhotoUrl: null,
+  ringPosition: 'top',
   myBirthday: '2000-06-11',
   partnerBirthday: '2000-02-04',
 };
@@ -69,6 +73,7 @@ function createEmptyCoupleData(): CoupleDataState {
     myAvatarUrl: null,
     partnerAvatarUrl: null,
     coverPhotoUrl: null,
+    ringPosition: 'top',
     myBirthday: null,
     partnerBirthday: null,
   };
@@ -99,6 +104,7 @@ interface CoupleDataContextValue extends CoupleDataState {
   setMyAvatarUrl: (url: string | null) => void;
   setPartnerAvatarUrl: (url: string | null) => void;
   setCoverPhotoUrl: (url: string | null) => void;
+  setRingPosition: (pos: RingPosition) => void;
   setMyBirthday: (iso: string | null) => void;
   setPartnerBirthday: (iso: string | null) => void;
 }
@@ -123,7 +129,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
 
     let cancelled = false;
     (async () => {
-      const [msRes, propRes, moodRes] = await Promise.all([
+      const [msRes, propRes, moodRes, spaceRes, profilesRes] = await Promise.all([
         client
           .from('milestones')
           .select('id, space_id, title, milestone_date, recurring')
@@ -139,12 +145,23 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
           .from('couple_moods')
           .select('user_id, mood, updated_at')
           .eq('space_id', activeSpaceId),
+        client
+          .from('spaces')
+          .select('cover_photo_url, ring_position')
+          .eq('id', activeSpaceId)
+          .maybeSingle(),
+        client
+          .from('profiles')
+          .select('id, avatar_url, birthday')
+          .in('id', partner ? [user.id, partner.id] : [user.id]),
       ]);
 
       if (cancelled) return;
 
       const myMoodRow = (moodRes.data ?? []).find((m) => m.user_id === user.id);
       const partnerMoodRow = (moodRes.data ?? []).find((m) => m.user_id !== user.id);
+      const myProf = (profilesRes.data ?? []).find((p) => p.id === user.id);
+      const partnerProf = partner ? (profilesRes.data ?? []).find((p) => p.id === partner.id) : null;
       const pending = propRes.data?.[0];
 
       setData((prev) => ({
@@ -169,8 +186,12 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
           : null,
         myMood: (myMoodRow?.mood as MoodOption) ?? prev.myMood,
         partnerMood: (partnerMoodRow?.mood as MoodOption) ?? prev.partnerMood,
-        myAvatarUrl: user.avatarUrl ?? prev.myAvatarUrl,
-        partnerAvatarUrl: partner?.avatarUrl ?? prev.partnerAvatarUrl,
+        myAvatarUrl: myProf?.avatar_url ?? user.avatarUrl ?? null,
+        partnerAvatarUrl: partnerProf?.avatar_url ?? partner?.avatarUrl ?? null,
+        coverPhotoUrl: spaceRes.data?.cover_photo_url ?? null,
+        ringPosition: (spaceRes.data?.ring_position as RingPosition) ?? prev.ringPosition ?? 'top',
+        myBirthday: myProf?.birthday ?? prev.myBirthday ?? null,
+        partnerBirthday: partnerProf?.birthday ?? prev.partnerBirthday ?? null,
       }));
     })();
 
@@ -360,13 +381,50 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
     setData((prev) => ({ ...prev, partnerAvatarUrl: url }));
   }, []);
 
-  const setCoverPhotoUrl = useCallback((url: string | null) => {
-    setData((prev) => ({ ...prev, coverPhotoUrl: url }));
-  }, []);
+  const setCoverPhotoUrl = useCallback(
+    (url: string | null) => {
+      setData((prev) => ({ ...prev, coverPhotoUrl: url }));
+      if (mode === 'live' && activeSpaceId) {
+        const client = getBrowserSupabaseClient();
+        void client
+          ?.from('spaces')
+          .update({ cover_photo_url: url, updated_at: new Date().toISOString() })
+          .eq('id', activeSpaceId)
+          .then(() => {});
+      }
+    },
+    [mode, activeSpaceId]
+  );
 
-  const setMyBirthday = useCallback((iso: string | null) => {
-    setData((prev) => ({ ...prev, myBirthday: iso }));
-  }, []);
+  const setRingPosition = useCallback(
+    (pos: RingPosition) => {
+      setData((prev) => ({ ...prev, ringPosition: pos }));
+      if (mode === 'live' && activeSpaceId) {
+        const client = getBrowserSupabaseClient();
+        void client
+          ?.from('spaces')
+          .update({ ring_position: pos, updated_at: new Date().toISOString() })
+          .eq('id', activeSpaceId)
+          .then(() => {});
+      }
+    },
+    [mode, activeSpaceId]
+  );
+
+  const setMyBirthday = useCallback(
+    (iso: string | null) => {
+      setData((prev) => ({ ...prev, myBirthday: iso }));
+      if (mode === 'live' && user) {
+        const client = getBrowserSupabaseClient();
+        void client
+          ?.from('profiles')
+          .update({ birthday: iso, updated_at: new Date().toISOString() })
+          .eq('id', user.id)
+          .then(() => {});
+      }
+    },
+    [mode, user]
+  );
 
   const setPartnerBirthday = useCallback((iso: string | null) => {
     setData((prev) => ({ ...prev, partnerBirthday: iso }));
@@ -386,6 +444,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         setMyAvatarUrl,
         setPartnerAvatarUrl,
         setCoverPhotoUrl,
+        setRingPosition,
         setMyBirthday,
         setPartnerBirthday,
       }}
