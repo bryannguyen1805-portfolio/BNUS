@@ -1,17 +1,28 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CalendarHeart, Camera, Heart } from 'lucide-react';
 import {
+  CalendarHeart,
+  Camera,
+  ChevronDown,
+  Heart,
+  ImagePlus,
+  RefreshCw,
+  X,
+} from 'lucide-react';
+import {
+  CURATED_FRAMES,
   calculateRelationshipBreakdown,
   getAgeAndZodiac,
   getTodayIsoInTimezone,
   getUpcomingAutoMilestones,
+  type CuratedFrameStyle,
 } from '@bnus/core';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
+import { useRituals } from '@/providers/RitualsProvider';
 
 function getInitials(name: string, fallback: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -37,12 +48,35 @@ export function CoupleHeroBanner() {
     setPartnerBirthday,
   } = useCoupleData();
 
+  const {
+    partnerFrame,
+    myChoice,
+    partnerAnswered,
+    touchCountToday,
+    warmGlowActive,
+    uploadTodayFrame,
+    sendTactilePulse,
+  } = useRituals();
+
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const myAvatarInputRef = useRef<HTMLInputElement | null>(null);
   const partnerAvatarInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Instant 1-tap Locket Camera Modal state
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const fallbackCameraRef = useRef<HTMLInputElement | null>(null);
+
+  const [locketOpen, setLocketOpen] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [locketStyle, setLocketStyle] = useState<CuratedFrameStyle>('polaroid');
+  const [locketCaption, setLocketCaption] = useState('');
+  const [locketError, setLocketError] = useState<string | null>(null);
+
   const [showBreakdown, setShowBreakdown] = useState(false);
   const [editingBday, setEditingBday] = useState<'me' | 'partner' | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [holdingHeart, setHoldingHeart] = useState(false);
 
   const todayIso = getTodayIsoInTimezone('Asia/Ho_Chi_Minh');
   const breakdown = calculateRelationshipBreakdown(startDate, todayIso);
@@ -53,6 +87,88 @@ export function CoupleHeroBanner() {
   const myZodiac = myBirthday ? getAgeAndZodiac(myBirthday, todayIso) : null;
   const partnerZodiac = partnerBirthday ? getAgeAndZodiac(partnerBirthday, todayIso) : null;
 
+  const stopLocketCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setLocketOpen(false);
+  }, []);
+
+  const openLocketCamera = useCallback(
+    async (mode: 'user' | 'environment' = 'user') => {
+      setLocketError(null);
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        fallbackCameraRef.current?.click();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: mode }, width: { ideal: 1080 }, height: { ideal: 1080 } },
+          audio: false,
+        });
+        streamRef.current = stream;
+        setFacingMode(mode);
+        setLocketOpen(true);
+      } catch {
+        setLocketOpen(true);
+        setLocketError(
+          locale === 'vi'
+            ? 'Chưa có quyền Camera trực tiếp — chạm nút bên dưới để chụp bằng máy ảnh.'
+            : 'Camera access needed — tap below to launch device camera.'
+        );
+      }
+    },
+    [locale]
+  );
+
+  useEffect(() => {
+    if (locketOpen && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      void videoRef.current.play().catch(() => {});
+    }
+  }, [locketOpen, facingMode]);
+
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+    };
+  }, []);
+
+  function snapLocketNow() {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0) return;
+    const canvas = document.createElement('canvas');
+    const maxDim = 1080;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    if (facingMode === 'user') {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+    stopLocketCamera();
+    void uploadTodayFrame({
+      imageUrl: dataUrl,
+      frameStyle: locketStyle,
+      caption: locketCaption,
+    });
+    setLocketCaption('');
+  }
+
   function readAndSet(file: File | undefined, cb: (url: string) => void) {
     if (!file) return;
     const reader = new FileReader();
@@ -62,239 +178,442 @@ export function CoupleHeroBanner() {
     reader.readAsDataURL(file);
   }
 
+  function startHeartHold() {
+    setHoldingHeart(true);
+    holdTimerRef.current = setTimeout(() => {
+      sendTactilePulse();
+      setHoldingHeart(false);
+    }, 500);
+  }
+
+  function endHeartHold() {
+    setHoldingHeart(false);
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  }
+
+  const hasNewToday = Boolean(partnerFrame || (partnerAnswered && !myChoice));
+
   return (
-    <section className="overflow-hidden rounded-[28px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
-      {/* Top Full-Bleed Couple Wallpaper + Floating Glassmorphic Counter Ring */}
-      <div
-        className="relative flex min-h-[270px] flex-col items-center justify-center bg-cover bg-center px-4 pt-6 pb-16 sm:min-h-[320px]"
-        style={
-          coverPhotoUrl
-            ? { backgroundImage: `url(${coverPhotoUrl})` }
-            : {
-                backgroundImage:
-                  'linear-gradient(135deg, rgba(8,201,232,0.22) 0%, rgba(7,91,238,0.16) 45%, rgba(255,127,163,0.28) 100%)',
-              }
-        }
+    <>
+      <section
+        className={`overflow-hidden rounded-[30px] border bg-[var(--bg-surface)] shadow-[var(--shadow-card)] transition-all duration-500 ${
+          warmGlowActive
+            ? 'border-[#FF7FA3] shadow-[0_0_40px_rgba(255,127,163,0.4)] ring-2 ring-[#FF7FA3]/40'
+            : 'border-[var(--border-subtle)]'
+        }`}
       >
-        {/* Subtle scrim when real photo is set */}
-        {coverPhotoUrl && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-black/10 to-black/35"
-          />
-        )}
-
-        {/* Top-Right 1-Tap Change Cover Photo Button */}
-        <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => coverInputRef.current?.click()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-md transition-colors hover:bg-black/65"
-          >
-            <Camera className="h-3.5 w-3.5" />
-            <span>
-              {coverPhotoUrl
-                ? locale === 'vi'
-                  ? 'Đổi ảnh nền'
-                  : 'Change cover'
-                : locale === 'vi'
-                  ? 'Thêm ảnh nền 2 đứa'
-                  : 'Add couple photo'}
-            </span>
-          </button>
-          <input
-            ref={coverInputRef}
-            type="file"
-            accept="image/*"
-            onChange={(e) => {
-              readAndSet(e.target.files?.[0], setCoverPhotoUrl);
-              e.target.value = '';
-            }}
-            className="hidden"
-          />
-        </div>
-
-        {/* Center Floating Counter Ring (Inspired by Been Together, elevated in BNUS Glassmorphism) */}
-        <button
-          type="button"
-          onClick={() => setShowBreakdown((v) => !v)}
-          title={locale === 'vi' ? 'Chạm để đổi kiểu hiển thị ngày' : 'Tap to toggle date breakdown'}
-          className="relative z-10 flex h-44 w-44 cursor-pointer flex-col items-center justify-center rounded-full border-[4px] border-[#FF7FA3]/85 bg-white/92 p-4 text-center shadow-[0_14px_40px_rgba(21,44,73,0.18)] backdrop-blur-md transition-transform hover:scale-[1.03] active:scale-95 sm:h-48 sm:w-48 dark:bg-[#0B2E50]/92"
+        {/* Full-Screen Dominant Couple Wallpaper + Center Counter Ring */}
+        <div
+          className="relative flex min-h-[430px] flex-col items-center justify-center bg-cover bg-center px-4 pt-10 pb-20 sm:min-h-[540px]"
+          style={
+            coverPhotoUrl
+              ? { backgroundImage: `url(${coverPhotoUrl})` }
+              : {
+                  backgroundImage:
+                    'linear-gradient(135deg, rgba(8,201,232,0.22) 0%, rgba(7,91,238,0.16) 45%, rgba(255,127,163,0.28) 100%)',
+                }
+          }
         >
-          <span className="text-xs font-bold tracking-wide text-[#FF7FA3]">
-            {locale === 'vi' ? 'đang yêu' : 'together'}
-          </span>
-
-          {showBreakdown ? (
-            <div className="my-1 space-y-0.5">
-              <p className="text-2xl font-extrabold tracking-tight text-[#152C49] dark:text-white">
-                {breakdown.years}y · {breakdown.months}m
-              </p>
-              <p className="text-xs font-bold text-[#075BEE] dark:text-[#08C9E8]">
-                {breakdown.weeks}w · {breakdown.days}d
-              </p>
-            </div>
-          ) : (
-            <span
-              className="my-0.5 bg-clip-text text-5xl font-extrabold tracking-tight text-transparent sm:text-[52px]"
-              style={{ backgroundImage: 'var(--brand-gradient)' }}
-            >
-              {breakdown.totalDays.toLocaleString()}
-            </span>
+          {coverPhotoUrl && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-black/10 to-black/35"
+            />
           )}
 
-          <span className="text-xs font-bold text-[#FF7FA3]">
-            {locale === 'vi' ? 'ngày' : 'days'}
-          </span>
-          <span className="mt-1 text-[10px] font-semibold text-slate-400">
-            {formatDate(startDate)}
-          </span>
-        </button>
-      </div>
-
-      {/* Bottom Curved Couple Strip: 2 Real Avatars + Real Names + Optional Age & Zodiac Pills */}
-      <div className="relative -mt-10 rounded-t-[32px] bg-[var(--bg-surface)] px-4 pt-3 pb-5 sm:px-6">
-        <div className="mx-auto grid max-w-md grid-cols-[1fr_auto_1fr] items-start gap-2 text-center">
-          {/* My Avatar, Real Name & Zodiac */}
-          <div className="flex flex-col items-center">
+          {/* Top-Left: 1-Tap Locket Live Cam Button (with Partner Live Preview Dot!) */}
+          <div className="absolute top-3.5 left-3.5 z-10">
             <button
               type="button"
-              onClick={() => myAvatarInputRef.current?.click()}
-              title={locale === 'vi' ? `Đổi ảnh đại diện ${myName}` : `Change ${myName} avatar`}
-              className="group relative -mt-11 flex h-[74px] w-[74px] cursor-pointer items-center justify-center overflow-hidden rounded-full border-[4px] border-[var(--bg-surface)] bg-gradient-to-br from-[#08C9E8] to-[#075BEE] text-base font-extrabold text-white shadow-md transition-transform hover:scale-105"
+              onClick={() => void openLocketCamera('user')}
+              aria-label={locale === 'vi' ? 'Chụp Locket ngay' : 'Open Locket Camera'}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-black/50 py-1.5 pr-3.5 pl-1.5 text-xs font-bold text-white shadow-lg backdrop-blur-md transition-transform hover:scale-105 hover:bg-black/70 active:scale-95"
             >
-              {myAvatarUrl ? (
-                <img src={myAvatarUrl} alt={myName} className="h-full w-full object-cover" />
+              {partnerFrame ? (
+                <span className="relative h-7 w-7 overflow-hidden rounded-full border-2 border-[#FF7FA3]">
+                  <img
+                    src={partnerFrame.imageUrl}
+                    alt={partnerName}
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute right-0 bottom-0 h-2 w-2 rounded-full bg-emerald-400 ring-1 ring-white" />
+                </span>
               ) : (
-                getInitials(myName, 'QT')
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#08C9E8] to-[#FF7FA3] text-white">
+                  <Camera className="h-3.5 w-3.5" />
+                </span>
               )}
-              <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity group-hover:opacity-100">
-                <Camera className="h-4 w-4 text-white" />
+              <span>Locket</span>
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            </button>
+          </div>
+
+          {/* Top-Right: 1-Tap Change Couple Wallpaper */}
+          <div className="absolute top-3.5 right-3.5 z-10">
+            <button
+              type="button"
+              onClick={() => coverInputRef.current?.click()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-md transition-colors hover:bg-black/65"
+            >
+              <ImagePlus className="h-3.5 w-3.5" />
+              <span>
+                {coverPhotoUrl
+                  ? locale === 'vi'
+                    ? 'Đổi ảnh nền'
+                    : 'Change photo'
+                  : locale === 'vi'
+                    ? 'Ảnh nền 2 đứa'
+                    : 'Couple photo'}
               </span>
             </button>
             <input
-              ref={myAvatarInputRef}
+              ref={coverInputRef}
               type="file"
               accept="image/*"
               onChange={(e) => {
-                readAndSet(e.target.files?.[0], setMyAvatarUrl);
+                readAndSet(e.target.files?.[0], setCoverPhotoUrl);
                 e.target.value = '';
               }}
               className="hidden"
             />
-            <p className="mt-2 max-w-[140px] truncate text-sm font-extrabold text-[var(--text-primary)]">
-              {myName}
-            </p>
-            <button
-              type="button"
-              onClick={() => setEditingBday((v) => (v === 'me' ? null : 'me'))}
-              className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#08C9E8]/14 px-2.5 py-0.5 text-[11px] font-bold text-[#075BEE] transition-colors hover:bg-[#08C9E8]/25 dark:text-[#08C9E8]"
-            >
-              {myZodiac ? (
-                <span>
-                  {myZodiac.age} · {myZodiac.symbol} {locale === 'vi' ? myZodiac.zodiacVi : myZodiac.zodiacEn}
-                </span>
-              ) : (
-                <span>{locale === 'vi' ? '+ Cung hoàng đạo' : '+ Zodiac'}</span>
-              )}
-            </button>
           </div>
 
-          {/* Center Soft Rose Heart */}
-          <div className="flex flex-col items-center pt-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FF7FA3]/15 text-[#FF7FA3]">
-              <Heart className="h-5 w-5 fill-[#FF7FA3]" />
+          {/* Center Floating Counter Ring */}
+          <button
+            type="button"
+            onClick={() => setShowBreakdown((v) => !v)}
+            title={locale === 'vi' ? 'Chạm để đổi kiểu hiển thị ngày' : 'Tap to toggle date breakdown'}
+            className="relative z-10 flex h-48 w-48 cursor-pointer flex-col items-center justify-center rounded-full border-[4px] border-[#FF7FA3]/85 bg-white/92 p-4 text-center shadow-[0_18px_48px_rgba(21,44,73,0.2)] backdrop-blur-md transition-transform hover:scale-[1.03] active:scale-95 sm:h-56 sm:w-56 dark:bg-[#0B2E50]/92"
+          >
+            <span className="text-xs font-bold tracking-wide text-[#FF7FA3]">
+              {locale === 'vi' ? 'đang yêu' : 'together'}
             </span>
-          </div>
 
-          {/* Partner Avatar, Real Name & Zodiac */}
-          <div className="flex flex-col items-center">
-            <button
-              type="button"
-              onClick={() => partnerAvatarInputRef.current?.click()}
-              title={locale === 'vi' ? `Đổi ảnh đại diện ${partnerName}` : `Change ${partnerName} avatar`}
-              className="group relative -mt-11 flex h-[74px] w-[74px] cursor-pointer items-center justify-center overflow-hidden rounded-full border-[4px] border-[var(--bg-surface)] bg-gradient-to-br from-[#FF7FA3] to-[#F43F5E] text-base font-extrabold text-white shadow-md transition-transform hover:scale-105"
-            >
-              {partnerAvatarUrl ? (
-                <img src={partnerAvatarUrl} alt={partnerName} className="h-full w-full object-cover" />
-              ) : (
-                getInitials(partnerName, 'MT')
-              )}
-              <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity group-hover:opacity-100">
-                <Camera className="h-4 w-4 text-white" />
+            {showBreakdown ? (
+              <div className="my-1 space-y-0.5">
+                <p className="text-2xl font-extrabold tracking-tight text-[#152C49] dark:text-white sm:text-3xl">
+                  {breakdown.years}y · {breakdown.months}m
+                </p>
+                <p className="text-xs font-bold text-[#075BEE] dark:text-[#08C9E8]">
+                  {breakdown.weeks}w · {breakdown.days}d
+                </p>
+              </div>
+            ) : (
+              <span
+                className="my-0.5 bg-clip-text text-5xl font-extrabold tracking-tight text-transparent sm:text-6xl"
+                style={{ backgroundImage: 'var(--brand-gradient)' }}
+              >
+                {breakdown.totalDays.toLocaleString()}
               </span>
-            </button>
-            <input
-              ref={partnerAvatarInputRef}
-              type="file"
-              accept="image/*"
-              onChange={(e) => {
-                readAndSet(e.target.files?.[0], setPartnerAvatarUrl);
-                e.target.value = '';
-              }}
-              className="hidden"
-            />
-            <p className="mt-2 max-w-[140px] truncate text-sm font-extrabold text-[var(--text-primary)]">
-              {partnerName}
-            </p>
-            <button
-              type="button"
-              onClick={() => setEditingBday((v) => (v === 'partner' ? null : 'partner'))}
-              className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#FF7FA3]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#FF7FA3] transition-colors hover:bg-[#FF7FA3]/25"
-            >
-              {partnerZodiac ? (
-                <span>
-                  {partnerZodiac.age} · {partnerZodiac.symbol}{' '}
-                  {locale === 'vi' ? partnerZodiac.zodiacVi : partnerZodiac.zodiacEn}
-                </span>
-              ) : (
-                <span>{locale === 'vi' ? '+ Cung hoàng đạo' : '+ Zodiac'}</span>
-              )}
-            </button>
-          </div>
+            )}
+
+            <span className="text-xs font-bold text-[#FF7FA3]">
+              {locale === 'vi' ? 'ngày' : 'days'}
+            </span>
+            <span className="mt-1 text-[10px] font-semibold text-slate-400">
+              {formatDate(startDate)}
+            </span>
+          </button>
         </div>
 
-        {/* Inline Birthday Picker for Age & Zodiac */}
-        {editingBday && (
-          <div className="mx-auto mt-3 flex max-w-xs items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-xs">
-            <span className="font-semibold text-[var(--text-secondary)]">
-              {editingBday === 'me' ? myName : partnerName}:
-            </span>
-            <input
-              type="date"
-              aria-label="Birthday"
-              value={(editingBday === 'me' ? myBirthday : partnerBirthday) ?? ''}
-              onChange={(e) => {
-                if (editingBday === 'me') setMyBirthday(e.target.value || null);
-                else setPartnerBirthday(e.target.value || null);
-                setEditingBday(null);
-              }}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--text-primary)]"
-            />
-          </div>
-        )}
+        {/* Bottom Curved Couple Strip: 2 Real Avatars + Names + Zodiac + Tactile Heart Pulse */}
+        <div className="relative -mt-10 rounded-t-[32px] bg-[var(--bg-surface)] px-4 pt-3 pb-5 sm:px-6">
+          <div className="mx-auto grid max-w-md grid-cols-[1fr_auto_1fr] items-start gap-2 text-center">
+            {/* My Avatar, Real Name & Zodiac */}
+            <div className="flex flex-col items-center">
+              <button
+                type="button"
+                onClick={() => myAvatarInputRef.current?.click()}
+                title={locale === 'vi' ? `Đổi ảnh đại diện ${myName}` : `Change ${myName} avatar`}
+                className="group relative -mt-12 flex h-[78px] w-[78px] cursor-pointer items-center justify-center overflow-hidden rounded-full border-[4px] border-[var(--bg-surface)] bg-gradient-to-br from-[#08C9E8] to-[#075BEE] text-base font-extrabold text-white shadow-md transition-transform hover:scale-105"
+              >
+                {myAvatarUrl ? (
+                  <img src={myAvatarUrl} alt={myName} className="h-full w-full object-cover" />
+                ) : (
+                  getInitials(myName, 'QT')
+                )}
+                <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity group-hover:opacity-100">
+                  <Camera className="h-4 w-4 text-white" />
+                </span>
+              </button>
+              <input
+                ref={myAvatarInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  readAndSet(e.target.files?.[0], setMyAvatarUrl);
+                  e.target.value = '';
+                }}
+                className="hidden"
+              />
+              <p className="mt-2 max-w-[140px] truncate text-sm font-extrabold text-[var(--text-primary)]">
+                {myName}
+              </p>
+              <button
+                type="button"
+                onClick={() => setEditingBday((v) => (v === 'me' ? null : 'me'))}
+                className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#08C9E8]/14 px-2.5 py-0.5 text-[11px] font-bold text-[#075BEE] transition-colors hover:bg-[#08C9E8]/25 dark:text-[#08C9E8]"
+              >
+                {myZodiac ? (
+                  <span>
+                    {myZodiac.age} · {myZodiac.symbol} {locale === 'vi' ? myZodiac.zodiacVi : myZodiac.zodiacEn}
+                  </span>
+                ) : (
+                  <span>{locale === 'vi' ? '+ Cung hoàng đạo' : '+ Zodiac'}</span>
+                )}
+              </button>
+            </div>
 
-        {/* Subtle Next Milestone Link */}
-        {nextAuto && (
-          <div className="mt-4 flex items-center justify-center">
-            <Link
-              href="/days"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[#08C9E8] hover:text-[var(--text-primary)]"
-            >
-              <CalendarHeart className="h-3.5 w-3.5 text-[#075BEE] dark:text-[#08C9E8]" />
-              <span>
-                {locale === 'vi' ? 'Sắp tới:' : 'Next:'}{' '}
-                <strong className="text-[var(--text-primary)]">
+            {/* Center Press & Hold Heart = Tactile Miss-You Pulse */}
+            <div className="flex flex-col items-center pt-2">
+              <button
+                type="button"
+                onPointerDown={startHeartHold}
+                onPointerUp={endHeartHold}
+                onPointerLeave={endHeartHold}
+                onClick={() => {
+                  if (!holdingHeart) sendTactilePulse();
+                }}
+                title={
+                  locale === 'vi'
+                    ? `Chạm hoặc nhấn giữ gửi nhịp nhớ tới ${partnerName}`
+                    : `Tap or hold to send a pulse to ${partnerName}`
+                }
+                aria-label={locale === 'vi' ? 'Gửi nhịp nhớ' : 'Send tactile pulse'}
+                className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#FF7FA3]/15 text-[#FF7FA3] transition-transform select-none hover:scale-110 active:scale-90 ${
+                  holdingHeart || warmGlowActive ? 'scale-125 bg-[#FF7FA3]/25 ring-4 ring-[#FF7FA3]/30' : ''
+                }`}
+              >
+                <Heart className="h-5 w-5 fill-[#FF7FA3]" />
+              </button>
+              <span className="mt-1 text-[10px] font-bold text-[var(--text-muted)]">
+                {touchCountToday > 0
+                  ? `${touchCountToday} ${locale === 'vi' ? 'nhịp' : 'pulses'}`
+                  : locale === 'vi'
+                    ? 'Gửi nhịp'
+                    : 'Pulse'}
+              </span>
+            </div>
+
+            {/* Partner Avatar, Real Name & Zodiac */}
+            <div className="flex flex-col items-center">
+              <button
+                type="button"
+                onClick={() => partnerAvatarInputRef.current?.click()}
+                title={locale === 'vi' ? `Đổi ảnh đại diện ${partnerName}` : `Change ${partnerName} avatar`}
+                className="group relative -mt-12 flex h-[78px] w-[78px] cursor-pointer items-center justify-center overflow-hidden rounded-full border-[4px] border-[var(--bg-surface)] bg-gradient-to-br from-[#FF7FA3] to-[#F43F5E] text-base font-extrabold text-white shadow-md transition-transform hover:scale-105"
+              >
+                {partnerAvatarUrl ? (
+                  <img src={partnerAvatarUrl} alt={partnerName} className="h-full w-full object-cover" />
+                ) : (
+                  getInitials(partnerName, 'MT')
+                )}
+                <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity group-hover:opacity-100">
+                  <Camera className="h-4 w-4 text-white" />
+                </span>
+              </button>
+              <input
+                ref={partnerAvatarInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  readAndSet(e.target.files?.[0], setPartnerAvatarUrl);
+                  e.target.value = '';
+                }}
+                className="hidden"
+              />
+              <p className="mt-2 max-w-[140px] truncate text-sm font-extrabold text-[var(--text-primary)]">
+                {partnerName}
+              </p>
+              <button
+                type="button"
+                onClick={() => setEditingBday((v) => (v === 'partner' ? null : 'partner'))}
+                className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#FF7FA3]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#FF7FA3] transition-colors hover:bg-[#FF7FA3]/25"
+              >
+                {partnerZodiac ? (
+                  <span>
+                    {partnerZodiac.age} · {partnerZodiac.symbol}{' '}
+                    {locale === 'vi' ? partnerZodiac.zodiacVi : partnerZodiac.zodiacEn}
+                  </span>
+                ) : (
+                  <span>{locale === 'vi' ? '+ Cung hoàng đạo' : '+ Zodiac'}</span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {editingBday && (
+            <div className="mx-auto mt-3 flex max-w-xs items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-xs">
+              <span className="font-semibold text-[var(--text-secondary)]">
+                {editingBday === 'me' ? myName : partnerName}:
+              </span>
+              <input
+                type="date"
+                aria-label="Birthday"
+                value={(editingBday === 'me' ? myBirthday : partnerBirthday) ?? ''}
+                onChange={(e) => {
+                  if (editingBday === 'me') setMyBirthday(e.target.value || null);
+                  else setPartnerBirthday(e.target.value || null);
+                  setEditingBday(null);
+                }}
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--text-primary)]"
+              />
+            </div>
+          )}
+
+          {/* Bottom Row: Next Milestone + Gentle Scroll Cue to Today's Rituals */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            {nextAuto && (
+              <Link
+                href="/days"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1 text-[11px] font-semibold text-[var(--text-secondary)] transition-colors hover:border-[#08C9E8] hover:text-[var(--text-primary)]"
+              >
+                <CalendarHeart className="h-3.5 w-3.5 text-[#075BEE] dark:text-[#08C9E8]" />
+                <span>
                   {nextAuto.kind === 'hundred_days'
                     ? `${nextAuto.milestoneNumber.toLocaleString()} ${locale === 'vi' ? 'ngày' : 'days'}`
-                    : `${nextAuto.milestoneNumber} ${locale === 'vi' ? 'năm' : 'years'}`}
-                </strong>{' '}
-                · {nextAuto.daysLeft}d
-              </span>
-            </Link>
+                    : `${nextAuto.milestoneNumber} ${locale === 'vi' ? 'năm' : 'years'}`}{' '}
+                  · {nextAuto.daysLeft}d
+                </span>
+              </Link>
+            )}
+
+            <a
+              href="#today-rituals"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#08C9E8]/12 px-3 py-1 text-[11px] font-bold text-[#075BEE] transition-colors hover:bg-[#08C9E8]/22 dark:text-[#08C9E8]"
+            >
+              {hasNewToday && <span className="h-2 w-2 rounded-full bg-[#FF7FA3]" />}
+              <span>{locale === 'vi' ? 'Hôm nay có gì mới?' : 'Today’s Rituals'}</span>
+              <ChevronDown className="h-3.5 w-3.5" />
+            </a>
           </div>
-        )}
-      </div>
-    </section>
+        </div>
+      </section>
+
+      {/* Instant 1-Tap Locket Live Cam Modal */}
+      {locketOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+        >
+          <div className="w-full max-w-md space-y-3 rounded-3xl border border-white/15 bg-[#0B1626] p-4 text-white shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="text-sm font-extrabold">Locket · Today&apos;s Frame</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Flip Locket camera"
+                  onClick={() => void openLocketCamera(facingMode === 'user' ? 'environment' : 'user')}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Close Locket camera"
+                  onClick={stopLocketCamera}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {CURATED_FRAMES.map((frame) => (
+                <button
+                  key={frame.id}
+                  type="button"
+                  onClick={() => setLocketStyle(frame.id)}
+                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
+                    locketStyle === frame.id
+                      ? 'bg-[#08C9E8] text-[#061526]'
+                      : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                  }`}
+                >
+                  {locale === 'vi' ? frame.labelVi : frame.labelEn}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-black">
+              {locketError ? (
+                <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
+                  <p className="text-xs text-amber-300">{locketError}</p>
+                  <button
+                    type="button"
+                    onClick={() => fallbackCameraRef.current?.click()}
+                    className="cursor-pointer rounded-full bg-[#08C9E8] px-4 py-2 text-xs font-extrabold text-[#061526]"
+                  >
+                    {locale === 'vi' ? 'Mở máy ảnh thiết bị' : 'Open Device Camera'}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className={`h-full w-full object-cover ${facingMode === 'user' ? '-scale-x-100' : ''}`}
+                  />
+                  <div className="absolute right-0 bottom-3 left-0 flex justify-center">
+                    <button
+                      type="button"
+                      aria-label={locale === 'vi' ? 'Chụp ngay' : 'Capture now'}
+                      onClick={snapLocketNow}
+                      className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-full border-4 border-white bg-white/25 p-1 shadow-xl backdrop-blur transition-transform active:scale-90"
+                    >
+                      <span className="h-full w-full rounded-full bg-white" />
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <input
+              type="text"
+              value={locketCaption}
+              onChange={(e) => setLocketCaption(e.target.value)}
+              placeholder={locale === 'vi' ? 'Nhắn 1 câu ngắn kèm ảnh...' : 'Add a quick note...'}
+              className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white placeholder:text-slate-400"
+            />
+          </div>
+        </div>
+      )}
+
+      <input
+        ref={fallbackCameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') {
+              stopLocketCamera();
+              void uploadTodayFrame({
+                imageUrl: reader.result,
+                frameStyle: locketStyle,
+                caption: locketCaption,
+              });
+              setLocketCaption('');
+            }
+          };
+          reader.readAsDataURL(file);
+          e.target.value = '';
+        }}
+        className="hidden"
+      />
+    </>
   );
 }
