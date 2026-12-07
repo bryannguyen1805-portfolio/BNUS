@@ -11,6 +11,7 @@ import {
   Edit3,
   Mail,
   Plus,
+  Search,
   Sparkles,
   Trash2,
   UserCheck,
@@ -86,6 +87,9 @@ export default function DaysPage() {
   const [editTitle, setEditTitle] = useState('');
   const [editDate, setEditDate] = useState('');
   const [editRecurring, setEditRecurring] = useState(true);
+  const [milestoneFilter, setMilestoneFilter] = useState<'all' | 'upcoming' | 'past'>('all');
+  const [milestoneSearch, setMilestoneSearch] = useState('');
+  const [visibleMilestoneCount, setVisibleMilestoneCount] = useState(6);
 
   const todayIso = getTodayIsoInTimezone('Asia/Ho_Chi_Minh');
   const breakdown = useMemo(
@@ -121,6 +125,22 @@ export default function DaysPage() {
 
     return [...autoList, ...customList].sort((a, b) => a.daysLeft - b.daysLeft);
   }, [startDate, todayIso, milestones, locale]);
+
+  const filteredMilestones = useMemo(() => {
+    const q = milestoneSearch.trim().toLowerCase();
+    return combinedMilestones
+      .filter((m) => {
+        if (milestoneFilter === 'upcoming') return m.daysLeft >= 0;
+        if (milestoneFilter === 'past') return m.daysLeft < 0;
+        return true;
+      })
+      .filter((m) => !q || m.title.toLowerCase().includes(q) || m.date.includes(q));
+  }, [combinedMilestones, milestoneFilter, milestoneSearch]);
+
+  const visibleMilestones = useMemo(
+    () => filteredMilestones.slice(0, visibleMilestoneCount),
+    [filteredMilestones, visibleMilestoneCount]
+  );
 
   function handleProposeSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -419,8 +439,51 @@ export default function DaysPage() {
           </form>
         )}
 
+        {combinedMilestones.length > 6 && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex gap-1.5">
+              {(
+                [
+                  { id: 'all', label: locale === 'vi' ? 'Tất cả' : 'All' },
+                  { id: 'upcoming', label: locale === 'vi' ? 'Sắp tới' : 'Upcoming' },
+                  { id: 'past', label: locale === 'vi' ? 'Đã qua' : 'Past' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setMilestoneFilter(tab.id);
+                    setVisibleMilestoneCount(6);
+                  }}
+                  className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
+                    milestoneFilter === tab.id
+                      ? 'border-[#075BEE] bg-[#075BEE] text-white'
+                      : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <div className="relative sm:w-56">
+              <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-[var(--text-muted)]" />
+              <input
+                type="search"
+                value={milestoneSearch}
+                onChange={(e) => {
+                  setMilestoneSearch(e.target.value);
+                  setVisibleMilestoneCount(6);
+                }}
+                placeholder={locale === 'vi' ? 'Tìm cột mốc...' : 'Search milestones...'}
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-1.5 pr-3 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#08C9E8] focus:outline-none"
+              />
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {combinedMilestones.map((item) => (
+          {visibleMilestones.map((item) => (
             <div
               key={item.id}
               className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 transition-colors hover:border-[#08C9E8]/50"
@@ -514,6 +577,33 @@ export default function DaysPage() {
             </div>
           ))}
         </div>
+
+        {filteredMilestones.length > 6 && (
+          <div className="flex items-center justify-center gap-2 pt-1">
+            {filteredMilestones.length > visibleMilestoneCount && (
+              <Button
+                type="button"
+                variant="soft"
+                size="sm"
+                onClick={() => setVisibleMilestoneCount((c) => c + 10)}
+              >
+                {locale === 'vi'
+                  ? `Xem thêm (+10 cột mốc) · còn ${filteredMilestones.length - visibleMilestoneCount}`
+                  : `Load more (+10) · ${filteredMilestones.length - visibleMilestoneCount} left`}
+              </Button>
+            )}
+            {visibleMilestoneCount > 6 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setVisibleMilestoneCount(6)}
+              >
+                {locale === 'vi' ? 'Thu gọn' : 'Collapse'}
+              </Button>
+            )}
+          </div>
+        )}
       </Card>
       </div>
       )}

@@ -15,6 +15,7 @@ import {
   Pencil,
   Plus,
   Route,
+  Search,
   ShieldCheck,
   Trash2,
   UtensilsCrossed,
@@ -83,6 +84,9 @@ export default function MapPage() {
   const [pendingConsentMode, setPendingConsentMode] = useState<LocationPrecision | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | PlaceCategory>('all');
   const [foodFilter, setFoodFilter] = useState<'all' | PlaceStatus>('all');
+  const [districtFilter, setDistrictFilter] = useState<string>('all');
+  const [searchPlaceQuery, setSearchPlaceQuery] = useState<string>('');
+  const [visiblePlaceCount, setVisiblePlaceCount] = useState<number>(5);
   const [editingPlaceId, setEditingPlaceId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editCategory, setEditCategory] = useState<PlaceCategory>('food');
@@ -127,7 +131,17 @@ export default function MapPage() {
     }
   }, []);
 
+  const availableDistricts = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of places) {
+      const d = p.district?.trim();
+      if (d) set.add(d);
+    }
+    return Array.from(set);
+  }, [places]);
+
   const sortedPlaces = useMemo(() => {
+    const q = searchPlaceQuery.trim().toLowerCase();
     return places
       .map((p) => ({
         ...p,
@@ -136,8 +150,26 @@ export default function MapPage() {
       }))
       .filter((p) => categoryFilter === 'all' || p.category === categoryFilter)
       .filter((p) => foodFilter === 'all' || p.status === foodFilter)
+      .filter((p) => districtFilter === 'all' || p.district === districtFilter)
+      .filter((p) => {
+        if (!q) return true;
+        return (
+          p.name.toLowerCase().includes(q) ||
+          p.district.toLowerCase().includes(q) ||
+          p.note.toLowerCase().includes(q)
+        );
+      })
       .sort((a, b) => a.dist - b.dist);
-  }, [places, referenceCoords, categoryFilter, foodFilter]);
+  }, [places, referenceCoords, categoryFilter, foodFilter, districtFilter, searchPlaceQuery]);
+
+  useEffect(() => {
+    setVisiblePlaceCount(5);
+  }, [categoryFilter, foodFilter, districtFilter, searchPlaceQuery]);
+
+  const visiblePlaces = useMemo(
+    () => sortedPlaces.slice(0, visiblePlaceCount),
+    [sortedPlaces, visiblePlaceCount]
+  );
 
   const selectedPlace = selectedPlaceId
     ? sortedPlaces.find((p) => p.id === selectedPlaceId) ?? null
@@ -379,6 +411,56 @@ export default function MapPage() {
             />
           )}
 
+          {/* Search + District Chips (scalable for 100+ saved spots) */}
+          {places.length > 0 && (
+            <div className="space-y-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-[var(--text-muted)]" />
+                <input
+                  type="search"
+                  value={searchPlaceQuery}
+                  onChange={(e) => setSearchPlaceQuery(e.target.value)}
+                  placeholder={
+                    locale === 'vi'
+                      ? 'Tìm tên quán, món ngon, khu vực...'
+                      : 'Search spot, dish, district...'
+                  }
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 pr-3 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#08C9E8] focus:outline-none"
+                />
+              </div>
+
+              {availableDistricts.length > 1 && (
+                <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setDistrictFilter('all')}
+                    className={`shrink-0 cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap transition-colors ${
+                      districtFilter === 'all'
+                        ? 'border-[#08C9E8] bg-[#08C9E8]/15 text-[#075BEE] dark:text-[#08C9E8]'
+                        : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {locale === 'vi' ? 'Mọi khu vực' : 'All areas'}
+                  </button>
+                  {availableDistricts.map((dist) => (
+                    <button
+                      key={dist}
+                      type="button"
+                      onClick={() => setDistrictFilter(dist)}
+                      className={`shrink-0 cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap transition-colors ${
+                        districtFilter === dist
+                          ? 'border-[#08C9E8] bg-[#08C9E8]/15 text-[#075BEE] dark:text-[#08C9E8]'
+                          : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {dist}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Row 3: Status Filter Pills */}
           <div className="flex flex-wrap gap-1.5">
             {(
@@ -403,8 +485,8 @@ export default function MapPage() {
             ))}
           </div>
 
-          <div className="max-h-[380px] space-y-2.5 overflow-y-auto pr-0.5">
-            {sortedPlaces.map((spot) => {
+          <div className="space-y-2.5">
+            {visiblePlaces.map((spot) => {
               const isSelected = selectedPlace?.id === spot.id;
               const isEditing = editingPlaceId === spot.id;
               const catIcon = spot.category === 'drink' ? '🧋' : '🍽️';
@@ -537,6 +619,39 @@ export default function MapPage() {
                 </div>
               );
             })}
+
+            {sortedPlaces.length === 0 && (
+              <p className="rounded-2xl border border-dashed border-[var(--border-subtle)] py-6 text-center text-xs text-[var(--text-muted)]">
+                {locale === 'vi' ? 'Chưa có quán nào khớp bộ lọc.' : 'No spots match your filter.'}
+              </p>
+            )}
+
+            {sortedPlaces.length > 5 && (
+              <div className="flex items-center justify-center gap-2 pt-1">
+                {sortedPlaces.length > visiblePlaceCount && (
+                  <Button
+                    type="button"
+                    variant="soft"
+                    size="sm"
+                    onClick={() => setVisiblePlaceCount((c) => c + 10)}
+                  >
+                    {locale === 'vi'
+                      ? `Xem thêm (+10 quán) · còn ${sortedPlaces.length - visiblePlaceCount}`
+                      : `Load more (+10) · ${sortedPlaces.length - visiblePlaceCount} left`}
+                  </Button>
+                )}
+                {visiblePlaceCount > 5 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setVisiblePlaceCount(5)}
+                  >
+                    {locale === 'vi' ? 'Thu gọn' : 'Collapse'}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         </Card>
       </div>
