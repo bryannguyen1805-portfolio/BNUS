@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ClipboardPaste, Loader2, MapPin, Sparkles } from 'lucide-react';
-import { parseGoogleMapsCoords, type Coordinates } from '@bnus/core';
+import { parseGoogleMapsCoords, type Coordinates, type PlaceCategory } from '@bnus/core';
 import { Button } from '@/components/ui/Button';
 
 interface SearchResultItem {
@@ -24,6 +24,7 @@ interface MagicPlaceFormProps {
   onCancel: () => void;
   onSave: (data: {
     name: string;
+    category: PlaceCategory;
     district: string;
     coords: Coordinates;
     note: string;
@@ -44,6 +45,7 @@ export function MagicPlaceForm({
 }: MagicPlaceFormProps) {
   const [query, setQuery] = useState(initialQuery ?? '');
   const [placeName, setPlaceName] = useState('');
+  const [category, setCategory] = useState<PlaceCategory>('food');
   const [district, setDistrict] = useState('');
   const [note, setNote] = useState('');
   const [sourceUrl, setSourceUrl] = useState<string | undefined>(undefined);
@@ -188,6 +190,7 @@ export function MagicPlaceForm({
     if (!finalName || /^https?:\/\//i.test(finalName)) return;
     onSave({
       name: finalName,
+      category,
       district: district.trim() || 'TP.HCM',
       coords: pinCoords,
       note: note.trim(),
@@ -215,6 +218,28 @@ export function MagicPlaceForm({
           <ClipboardPaste className="h-3 w-3 text-[#08C9E8]" />
           {locale === 'vi' ? 'Dán nhanh' : 'Paste'}
         </button>
+      </div>
+
+      <div className="flex gap-1.5">
+        {(
+          [
+            { id: 'food', label: locale === 'vi' ? '🍽️ Quán ăn' : '🍽️ Food' },
+            { id: 'drink', label: locale === 'vi' ? '🧋 Quán uống' : '🧋 Drink' },
+          ] as const
+        ).map((cat) => (
+          <button
+            key={cat.id}
+            type="button"
+            onClick={() => setCategory(cat.id)}
+            className={`flex-1 cursor-pointer rounded-xl border py-1.5 text-xs font-bold transition-colors ${
+              category === cat.id
+                ? 'border-[#08C9E8] bg-[#08C9E8]/15 text-[#075BEE] dark:text-[#08C9E8]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+            }`}
+          >
+            {cat.label}
+          </button>
+        ))}
       </div>
 
       <div className="relative">

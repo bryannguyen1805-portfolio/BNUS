@@ -38,10 +38,13 @@ export interface LocationShareState {
   updatedAt?: string | null;
 }
 
+export type PlaceCategory = 'food' | 'drink';
+
 export interface SavedPlace {
   id: string;
   spaceId: string;
   name: string;
+  category?: PlaceCategory;
   district: string;
   coords: Coordinates;
   status: PlaceStatus;

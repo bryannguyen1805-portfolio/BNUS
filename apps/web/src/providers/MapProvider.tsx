@@ -8,6 +8,7 @@ import {
   obfuscateCoordinates,
   type Coordinates,
   type LocationPrecision,
+  type PlaceCategory,
   type PlaceStatus,
 } from '@bnus/core';
 import { useAuth } from '@/providers/AuthProvider';
@@ -17,6 +18,7 @@ const DEMO_SPACE_ID = 'spc-bryan-krystal';
 export interface FoodPlace {
   id: string;
   name: string;
+  category?: PlaceCategory;
   district: string;
   coords: Coordinates;
   status: PlaceStatus;
@@ -94,6 +96,7 @@ interface MapContextValue {
   togglePartnerStaleDemo: () => void;
   refreshBrowserGps: () => void;
   addPlace: (input: Omit<FoodPlace, 'id'>) => FoodPlace;
+  updatePlace: (id: string, patch: Partial<Omit<FoodPlace, 'id'>>) => void;
   togglePlaceStatus: (id: string) => void;
   deletePlace: (id: string) => void;
 }
@@ -168,7 +171,7 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
         .eq('space_id', activeSpaceId),
       client
         .from('saved_places')
-        .select('id, name, district, lat, lng, status, note, google_maps_url')
+        .select('id, name, category, district, lat, lng, status, note, google_maps_url')
         .eq('space_id', activeSpaceId)
         .order('created_at', { ascending: false }),
     ]);
@@ -205,6 +208,7 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
         places: placeRes.data.map((p) => ({
           id: p.id,
           name: p.name,
+          category: ((p as { category?: string }).category as PlaceCategory) ?? 'food',
           district: p.district ?? '',
           coords: { lat: p.lat, lng: p.lng },
           status: p.status as PlaceStatus,
@@ -350,6 +354,7 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
           .insert({
             space_id: activeSpaceId,
             name: input.name,
+            category: input.category ?? 'food',
             district: input.district,
             lat: input.coords.lat,
             lng: input.coords.lng,
@@ -372,6 +377,33 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
       return created;
     },
     [mode, activeSpaceId, user]
+  );
+
+  const updatePlace = useCallback(
+    (id: string, patch: Partial<Omit<FoodPlace, 'id'>>) => {
+      setPersisted((prev) => ({
+        ...prev,
+        places: prev.places.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      }));
+      if (mode === 'live' && !id.startsWith('pl-')) {
+        const client = getBrowserSupabaseClient();
+        const dbPatch: Record<string, unknown> = {};
+        if (patch.name !== undefined) dbPatch.name = patch.name;
+        if (patch.category !== undefined) dbPatch.category = patch.category;
+        if (patch.district !== undefined) dbPatch.district = patch.district;
+        if (patch.note !== undefined) dbPatch.note = patch.note;
+        if (patch.status !== undefined) dbPatch.status = patch.status;
+        if (patch.googleMapsUrl !== undefined) dbPatch.google_maps_url = patch.googleMapsUrl;
+        if (patch.coords !== undefined) {
+          dbPatch.lat = patch.coords.lat;
+          dbPatch.lng = patch.coords.lng;
+        }
+        if (Object.keys(dbPatch).length > 0) {
+          void client?.from('saved_places').update(dbPatch).eq('id', id).then(() => {});
+        }
+      }
+    },
+    [mode]
   );
 
   const togglePlaceStatus = useCallback(
@@ -430,6 +462,7 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
         togglePartnerStaleDemo,
         refreshBrowserGps,
         addPlace,
+        updatePlace,
         togglePlaceStatus,
         deletePlace,
       }}

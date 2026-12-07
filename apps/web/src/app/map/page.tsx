@@ -12,6 +12,7 @@ import {
   Minimize2,
   Minus,
   Navigation,
+  Pencil,
   Plus,
   Route,
   ShieldCheck,
@@ -26,6 +27,7 @@ import {
   haversineMeters,
   type Coordinates,
   type LocationPrecision,
+  type PlaceCategory,
   type PlaceStatus,
 } from '@bnus/core';
 import { Card } from '@/components/ui/Card';
@@ -71,6 +73,7 @@ export default function MapPage() {
     setShowDistanceLine,
     refreshBrowserGps,
     addPlace,
+    updatePlace,
     togglePlaceStatus,
     deletePlace,
   } = useMapData();
@@ -78,7 +81,14 @@ export default function MapPage() {
   const mapControllerRef = useRef<MapController | null>(null);
 
   const [pendingConsentMode, setPendingConsentMode] = useState<LocationPrecision | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<'all' | PlaceCategory>('all');
   const [foodFilter, setFoodFilter] = useState<'all' | PlaceStatus>('all');
+  const [editingPlaceId, setEditingPlaceId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editCategory, setEditCategory] = useState<PlaceCategory>('food');
+  const [editDistrict, setEditDistrict] = useState('');
+  const [editNote, setEditNote] = useState('');
+  const [editStatus, setEditStatus] = useState<PlaceStatus>('want');
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [partnerFocused, setPartnerFocused] = useState(false);
   const [fullMap, setFullMap] = useState(false);
@@ -121,11 +131,13 @@ export default function MapPage() {
     return places
       .map((p) => ({
         ...p,
+        category: (p.category ?? 'food') as PlaceCategory,
         dist: haversineMeters(referenceCoords, p.coords),
       }))
+      .filter((p) => categoryFilter === 'all' || p.category === categoryFilter)
       .filter((p) => foodFilter === 'all' || p.status === foodFilter)
       .sort((a, b) => a.dist - b.dist);
-  }, [places, referenceCoords, foodFilter]);
+  }, [places, referenceCoords, categoryFilter, foodFilter]);
 
   const selectedPlace = selectedPlaceId
     ? sortedPlaces.find((p) => p.id === selectedPlaceId) ?? null
@@ -146,6 +158,7 @@ export default function MapPage() {
 
   function handleSaveMagicPlace(data: {
     name: string;
+    category: PlaceCategory;
     district: string;
     coords: Coordinates;
     note: string;
@@ -153,6 +166,7 @@ export default function MapPage() {
   }) {
     const created = addPlace({
       name: data.name,
+      category: data.category,
       district: data.district,
       coords: data.coords,
       status: 'want',
@@ -163,6 +177,28 @@ export default function MapPage() {
     setShowPinForm(false);
     setInitialAddQuery(undefined);
     mapControllerRef.current?.flyTo(created.coords);
+  }
+
+  function startEditingPlace(spot: (typeof sortedPlaces)[number]) {
+    setEditingPlaceId(spot.id);
+    setEditName(spot.name);
+    setEditCategory((spot.category ?? 'food') as PlaceCategory);
+    setEditDistrict(spot.district);
+    setEditNote(spot.note);
+    setEditStatus(spot.status);
+  }
+
+  function saveEditedPlace(id: string) {
+    const trimmed = editName.trim();
+    if (!trimmed) return;
+    updatePlace(id, {
+      name: trimmed,
+      category: editCategory,
+      district: editDistrict.trim(),
+      note: editNote.trim(),
+      status: editStatus,
+    });
+    setEditingPlaceId(null);
   }
 
   return (
@@ -231,46 +267,85 @@ export default function MapPage() {
           )}
         </Card>
 
-        {/* Nearby Saved Food Spots */}
-        <Card className="space-y-4">
+        {/* Nearby Saved Food & Drink Spots */}
+        <Card className="space-y-3.5">
+          {/* Row 1: Clean 1-line Title + Non-wrapping Pin Button */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <UtensilsCrossed className="h-4 w-4 text-[#FF7FA3]" />
-              <h3 className="text-sm font-bold text-[var(--text-primary)]">{t.map.savedPlacesTitle}</h3>
+            <div className="flex min-w-0 items-center gap-2">
+              <UtensilsCrossed className="h-4 w-4 shrink-0 text-[#FF7FA3]" />
+              <h3 className="truncate text-sm font-bold text-[var(--text-primary)]">
+                {locale === 'vi' ? 'Quán đã lưu' : 'Saved spots'}
+              </h3>
+              <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-muted)]">
+                {sortedPlaces.length}
+              </span>
             </div>
-            <div className="flex items-center gap-1.5">
-              {places.length > 0 && (
-                <Button
-                  variant="soft"
-                  size="sm"
-                  onClick={() => {
-                    const pool = places.filter((p) => p.status === 'want');
-                    const source = pool.length > 0 ? pool : places;
-                    const chosen = source[Math.floor(Math.random() * source.length)];
-                    if (chosen) {
-                      setPickedSpot({ id: chosen.id, name: chosen.name, district: chosen.district });
-                      setSelectedPlaceId(chosen.id);
-                      setPartnerFocused(false);
-                      mapControllerRef.current?.flyTo(chosen.coords, { zoom: 16, pitch: 36 });
-                    }
-                  }}
+            <Button
+              variant="primary"
+              size="sm"
+              className="shrink-0 whitespace-nowrap"
+              onClick={() => {
+                setPinCoords(referenceCoords);
+                setShowPinForm((v) => !v);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{t.map.pinNewPlace}</span>
+            </Button>
+          </div>
+
+          {/* Row 2: Food / Drink Category Tabs + Smart Random Picker */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1 rounded-xl bg-[var(--bg-subtle)] p-1">
+              {(
+                [
+                  { id: 'all', label: locale === 'vi' ? 'Tất cả' : 'All' },
+                  { id: 'food', label: locale === 'vi' ? '🍽️ Ăn' : '🍽️ Food' },
+                  { id: 'drink', label: locale === 'vi' ? '🧋 Uống' : '🧋 Drink' },
+                ] as const
+              ).map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat.id)}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold whitespace-nowrap transition-all ${
+                    categoryFilter === cat.id
+                      ? 'bg-[var(--bg-surface)] text-[#075BEE] shadow-sm dark:text-[#08C9E8]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
                 >
-                  <Dices className="h-3.5 w-3.5 text-[#FF7FA3]" />
-                  {locale === 'vi' ? 'Ăn gì?' : 'Pick 1'}
-                </Button>
-              )}
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
+            {sortedPlaces.length > 0 && (
               <Button
-                variant="primary"
+                variant="soft"
                 size="sm"
+                className="shrink-0 whitespace-nowrap"
                 onClick={() => {
-                  setPinCoords(referenceCoords);
-                  setShowPinForm((v) => !v);
+                  const pool = sortedPlaces.filter((p) => p.status === 'want');
+                  const source = pool.length > 0 ? pool : sortedPlaces;
+                  const chosen = source[Math.floor(Math.random() * source.length)];
+                  if (chosen) {
+                    setPickedSpot({ id: chosen.id, name: chosen.name, district: chosen.district });
+                    setSelectedPlaceId(chosen.id);
+                    setPartnerFocused(false);
+                    mapControllerRef.current?.flyTo(chosen.coords, { zoom: 16, pitch: 36 });
+                  }
                 }}
               >
-                <Plus className="h-3.5 w-3.5" />
-                {t.map.pinNewPlace}
+                <Dices className="h-3.5 w-3.5 text-[#FF7FA3]" />
+                <span>
+                  {locale === 'vi'
+                    ? categoryFilter === 'drink'
+                      ? 'Uống gì?'
+                      : 'Ăn gì?'
+                    : 'Pick 1'}
+                </span>
               </Button>
-            </div>
+            )}
           </div>
 
           {pickedSpot && (
@@ -304,7 +379,8 @@ export default function MapPage() {
             />
           )}
 
-          <div className="flex gap-1.5">
+          {/* Row 3: Status Filter Pills */}
+          <div className="flex flex-wrap gap-1.5">
             {(
               [
                 { id: 'all', label: locale === 'vi' ? 'Tất cả' : 'All' },
@@ -316,7 +392,7 @@ export default function MapPage() {
                 key={f.id}
                 type="button"
                 onClick={() => setFoodFilter(f.id)}
-                className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold transition-all ${
+                className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold whitespace-nowrap transition-all ${
                   foodFilter === f.id
                     ? 'border-[#075BEE] bg-[#075BEE] text-white'
                     : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'
@@ -327,9 +403,88 @@ export default function MapPage() {
             ))}
           </div>
 
-          <div className="max-h-[340px] space-y-2.5 overflow-y-auto pr-1">
+          <div className="max-h-[380px] space-y-2.5 overflow-y-auto pr-0.5">
             {sortedPlaces.map((spot) => {
               const isSelected = selectedPlace?.id === spot.id;
+              const isEditing = editingPlaceId === spot.id;
+              const catIcon = spot.category === 'drink' ? '🧋' : '🍽️';
+
+              if (isEditing) {
+                return (
+                  <div
+                    key={spot.id}
+                    className="space-y-2.5 rounded-2xl border border-[#08C9E8] bg-[var(--bg-subtle)] p-3.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      type="text"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      placeholder={locale === 'vi' ? 'Tên quán...' : 'Spot name...'}
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] focus:border-[#08C9E8] focus:outline-none"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="flex gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+                        {(['food', 'drink'] as const).map((cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setEditCategory(cat)}
+                            className={`flex-1 cursor-pointer rounded-lg py-1 text-[11px] font-bold ${
+                              editCategory === cat
+                                ? 'bg-[#08C9E8]/18 text-[#075BEE] dark:text-[#08C9E8]'
+                                : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {cat === 'food' ? '🍽️ Ăn' : '🧋 Uống'}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        value={editDistrict}
+                        onChange={(e) => setEditDistrict(e.target.value)}
+                        placeholder={locale === 'vi' ? 'Quận / Khu vực' : 'District'}
+                        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[#08C9E8] focus:outline-none"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={editNote}
+                      onChange={(e) => setEditNote(e.target.value)}
+                      placeholder={locale === 'vi' ? 'Ghi chú món ngon...' : 'Note...'}
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[#08C9E8] focus:outline-none"
+                    />
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditStatus((s) => (s === 'want' ? 'tried' : 'want'))}
+                        className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--text-secondary)]"
+                      >
+                        {editStatus === 'tried' ? `✓ ${t.map.statusTried}` : t.map.statusWant}
+                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => deletePlace(spot.id)}
+                          aria-label={locale === 'vi' ? 'Xóa quán' : 'Delete spot'}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                        </Button>
+                        <Button type="button" variant="soft" size="sm" onClick={() => setEditingPlaceId(null)}>
+                          {t.common.cancel}
+                        </Button>
+                        <Button type="button" variant="primary" size="sm" onClick={() => saveEditedPlace(spot.id)}>
+                          {t.common.confirm}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
               return (
                 <div
                   key={spot.id}
@@ -337,28 +492,48 @@ export default function MapPage() {
                     setSelectedPlaceId(spot.id);
                     mapControllerRef.current?.flyTo(spot.coords);
                   }}
-                  className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3.5 transition-colors ${
+                  className={`flex cursor-pointer items-center justify-between gap-2.5 rounded-2xl border p-3.5 transition-colors ${
                     isSelected
                       ? 'border-[#08C9E8] bg-[#08C9E8]/10'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] hover:border-[#08C9E8]/50'
                   }`}
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-[var(--text-primary)]">{spot.name}</p>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      {spot.district} · <strong>{formatDistance(spot.dist)}</strong>
-                    </p>
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <span className="mt-0.5 shrink-0 text-base leading-none" aria-hidden="true">
+                      {catIcon}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-[var(--text-primary)]">{spot.name}</p>
+                      <p className="truncate text-xs text-[var(--text-muted)]">
+                        {spot.district ? `${spot.district} · ` : ''}
+                        <strong>{formatDistance(spot.dist)}</strong>
+                        {spot.note ? ` · ${spot.note}` : ''}
+                      </p>
+                    </div>
                   </div>
-                  <a
-                    href={buildGoogleMapsDirectionsUrl(spot.coords)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    aria-label={`${t.map.directions} ${spot.name}`}
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[#075BEE] shadow-sm transition-colors hover:bg-[#08C9E8]/15 dark:text-[#08C9E8]"
-                  >
-                    <Navigation className="h-4 w-4" />
-                  </a>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        startEditingPlace(spot);
+                      }}
+                      aria-label={locale === 'vi' ? `Sửa ${spot.name}` : `Edit ${spot.name}`}
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[var(--text-secondary)] shadow-sm transition-colors hover:bg-[#08C9E8]/15 hover:text-[#075BEE]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <a
+                      href={buildGoogleMapsDirectionsUrl(spot.coords)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`${t.map.directions} ${spot.name}`}
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[#075BEE] shadow-sm transition-colors hover:bg-[#08C9E8]/15 dark:text-[#08C9E8]"
+                    >
+                      <Navigation className="h-4 w-4" />
+                    </a>
+                  </div>
                 </div>
               );
             })}
