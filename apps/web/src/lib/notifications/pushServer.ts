@@ -24,15 +24,11 @@ export async function dispatchWebPush(params: {
 }): Promise<boolean> {
   if (!ensureVapidConfigured() || !params.subscription) return false;
   try {
-    const safeTitle = params.hideLockscreenDetails ? 'bnus.' : params.title;
-    const safeBody = params.hideLockscreenDetails
-      ? 'Bạn có một khoảnh khắc mới trên bnus.'
-      : params.body;
     await webpush.sendNotification(
       params.subscription as webpush.PushSubscription,
       JSON.stringify({
-        title: safeTitle,
-        body: safeBody,
+        title: params.title,
+        body: params.body,
         url: params.url || '/',
       })
     );

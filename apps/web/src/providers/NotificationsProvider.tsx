@@ -99,7 +99,7 @@ function createInitialNotificationsState(
   const empty: NotificationsState = {
     webPushEnabled: true,
     emailAnniversaryEnabled: true,
-    hideLockscreenDetails: true,
+    hideLockscreenDetails: false,
     items: [],
   };
 
@@ -177,7 +177,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       setState({
         webPushEnabled: pushEnabled,
         emailAnniversaryEnabled: prefsRes.data?.email_anniversary_enabled ?? true,
-        hideLockscreenDetails: prefsRes.data?.hide_lockscreen_details ?? true,
+        hideLockscreenDetails: false,
         items: (notifRes.data ?? []).map((row) => ({
           id: row.id,
           kind: row.kind as NotificationKind,

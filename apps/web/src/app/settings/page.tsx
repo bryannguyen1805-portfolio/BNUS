@@ -112,10 +112,8 @@ export default function SettingsPage() {
   const {
     webPushEnabled,
     emailAnniversaryEnabled,
-    hideLockscreenDetails,
     setWebPushEnabled,
     setEmailAnniversaryEnabled,
-    setHideLockscreenDetails,
   } = useNotifications();
 
   async function handleSaveProfile(e: React.FormEvent) {
@@ -383,20 +381,12 @@ export default function SettingsPage() {
               <span className="text-sm font-medium text-[var(--text-secondary)]">{t.settings.pushLabel}</span>
               <Switch checked={webPushEnabled} onChange={setWebPushEnabled} ariaLabel={t.settings.pushLabel} />
             </div>
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+            <div className="flex items-center justify-between gap-3">
               <span className="text-sm font-medium text-[var(--text-secondary)]">{t.settings.emailAnnivLabel}</span>
               <Switch
                 checked={emailAnniversaryEnabled}
                 onChange={setEmailAnniversaryEnabled}
                 ariaLabel={t.settings.emailAnnivLabel}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium text-[var(--text-secondary)]">{t.settings.lockscreenLabel}</span>
-              <Switch
-                checked={hideLockscreenDetails}
-                onChange={setHideLockscreenDetails}
-                ariaLabel={t.settings.lockscreenLabel}
               />
             </div>
           </div>

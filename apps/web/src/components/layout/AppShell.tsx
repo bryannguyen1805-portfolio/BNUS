@@ -12,7 +12,6 @@ import {
   Globe,
   Heart,
   Images,
-  Lock,
   MapPin,
   Moon,
   Settings,
@@ -20,7 +19,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { calculateDaysTogether, formatNotificationPayload } from '@bnus/core';
+import { calculateDaysTogether } from '@bnus/core';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { Badge } from '@/components/ui/Badge';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -40,7 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { locale, t, toggleLocale } = useI18n();
   const { user, partner, coupleSpace, loading } = useAuth();
   const { startDate } = useCoupleData();
-  const { items, unreadCount, hideLockscreenDetails, markAllRead } = useNotifications();
+  const { items, unreadCount, markAllRead } = useNotifications();
   const [notifOpen, setNotifOpen] = useState(false);
   const [filmOpen, setFilmOpen] = useState(false);
 
@@ -292,25 +291,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <X className="h-4 w-4" />
                 </button>
               </div>
-            </div>
-
-            <div className="mb-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--text-secondary)]">
-                <Lock className="h-3 w-3 text-[#08C9E8]" />
-                <span>{locale === 'vi' ? 'Xem trước màn hình khóa:' : 'Lock-screen preview:'}</span>
-              </div>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
-                {
-                  formatNotificationPayload(
-                    {
-                      kind: 'memory_shared',
-                      title: 'Minh Thư',
-                      body: 'Hoàng hôn Cầu Đất (Đà Lạt)',
-                    },
-                    { hideLockscreenDetails, locale }
-                  ).body
-                }
-              </p>
             </div>
 
             <div className="max-h-64 space-y-2 overflow-y-auto">
