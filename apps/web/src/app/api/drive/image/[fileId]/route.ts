@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   createAuthedSupabaseClient,
-  decryptDriveToken,
   downloadFileFromDrive,
+  getCachedSpaceDriveAccessToken,
   getGoogleDriveOAuthConfig,
-  refreshGoogleDriveAccessToken,
 } from '@/lib/drive/server';
 
 export async function GET(
@@ -12,6 +11,17 @@ export async function GET(
   context: { params: Promise<{ fileId: string }> }
 ) {
   const { fileId } = await context.params;
+  const etag = `"bnus-drive-${fileId}"`;
+  if (req.headers.get('if-none-match') === etag) {
+    return new NextResponse(null, {
+      status: 304,
+      headers: {
+        ETag: etag,
+        'Cache-Control': 'private, max-age=31536000, immutable',
+      },
+    });
+  }
+
   const oauth = getGoogleDriveOAuthConfig(req.nextUrl.origin);
   if (!oauth.configured) {
     return NextResponse.json({ error: 'drive_not_configured' }, { status: 503 });
@@ -45,9 +55,9 @@ export async function GET(
   }
 
   try {
-    const refreshToken = decryptDriveToken(secret.encrypted_refresh_token);
-    const accessToken = await refreshGoogleDriveAccessToken({
-      refreshToken,
+    const accessToken = await getCachedSpaceDriveAccessToken({
+      spaceId,
+      encryptedRefreshToken: secret.encrypted_refresh_token,
       clientId: oauth.clientId,
       clientSecret: oauth.clientSecret,
     });
@@ -62,7 +72,8 @@ export async function GET(
       status: 200,
       headers: {
         'Content-Type': contentType,
-        'Cache-Control': 'private, max-age=3600',
+        ETag: etag,
+        'Cache-Control': 'private, max-age=31536000, immutable',
       },
     });
   } catch {

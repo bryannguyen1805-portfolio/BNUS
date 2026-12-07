@@ -176,6 +176,31 @@ export async function exchangeGoogleDriveCode(params: {
   return { accessToken: json.access_token, refreshToken: json.refresh_token };
 }
 
+const driveAccessTokenCache = new Map<string, { accessToken: string; expiresAt: number }>();
+
+export async function getCachedSpaceDriveAccessToken(params: {
+  spaceId: string;
+  encryptedRefreshToken: string;
+  clientId: string;
+  clientSecret: string;
+}): Promise<string> {
+  const cached = driveAccessTokenCache.get(params.spaceId);
+  if (cached && cached.expiresAt > Date.now() + 60_000) {
+    return cached.accessToken;
+  }
+  const refreshToken = decryptDriveToken(params.encryptedRefreshToken);
+  const accessToken = await refreshGoogleDriveAccessToken({
+    refreshToken,
+    clientId: params.clientId,
+    clientSecret: params.clientSecret,
+  });
+  driveAccessTokenCache.set(params.spaceId, {
+    accessToken,
+    expiresAt: Date.now() + 50 * 60 * 1000,
+  });
+  return accessToken;
+}
+
 export async function refreshGoogleDriveAccessToken(params: {
   refreshToken: string;
   clientId: string;

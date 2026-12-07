@@ -194,6 +194,9 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     }
 
     void hydrate();
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      void navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
     void fetch('/api/notifications/couple-cron').catch(() => {});
 
     const channel = client

@@ -133,7 +133,7 @@ export function TodaysFrameCard() {
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
 
     const canvas = document.createElement('canvas');
-    const maxDim = 1080;
+    const maxDim = 900;
     const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
@@ -146,7 +146,7 @@ export function TodaysFrameCard() {
     }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
     setShutterFlash(true);
     setTimeout(() => setShutterFlash(false), 180);
 

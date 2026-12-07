@@ -1,10 +1,29 @@
-// BNUS Service Worker — Web Push (VAPID) & Safe Lock-Screen Display (Policy 8A+)
+// BNUS Service Worker — Web Push (VAPID), Safe Lock-Screen Display & Instant Drive Image Cache
+const IMAGE_CACHE_NAME = 'bnus-drive-images-v1';
+
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method === 'GET' && url.pathname.startsWith('/api/drive/image/')) {
+    event.respondWith(
+      caches.open(IMAGE_CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        const res = await fetch(event.request);
+        if (res.ok) {
+          void cache.put(event.request, res.clone());
+        }
+        return res;
+      })
+    );
+  }
 });
 
 self.addEventListener('push', (event) => {

@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   createAuthedSupabaseClient,
-  decryptDriveToken,
+  getCachedSpaceDriveAccessToken,
   getGoogleDriveOAuthConfig,
-  refreshGoogleDriveAccessToken,
   resolveTargetDriveFolderId,
   uploadBufferToDrive,
   type DriveUploadCategory,
@@ -100,9 +99,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const refreshToken = decryptDriveToken(secret.encrypted_refresh_token);
-    const accessToken = await refreshGoogleDriveAccessToken({
-      refreshToken,
+    const accessToken = await getCachedSpaceDriveAccessToken({
+      spaceId,
+      encryptedRefreshToken: secret.encrypted_refresh_token,
       clientId: oauth.clientId,
       clientSecret: oauth.clientSecret,
     });
