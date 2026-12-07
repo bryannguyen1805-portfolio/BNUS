@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 
 let vapidInitialized = false;
 
@@ -6,7 +6,10 @@ function ensureVapidConfigured(): boolean {
   if (vapidInitialized) return true;
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
   const privateKey = process.env.VAPID_PRIVATE_KEY?.trim();
-  if (!publicKey || !privateKey) return false;
+  if (!publicKey || !privateKey) {
+    console.error('[pushServer] Missing VAPID keys');
+    return false;
+  }
   webpush.setVapidDetails('mailto:reminders@bryanportfolio.io.vn', publicKey, privateKey);
   vapidInitialized = true;
   return true;
@@ -34,7 +37,8 @@ export async function dispatchWebPush(params: {
       })
     );
     return true;
-  } catch {
+  } catch (err) {
+    console.error('[pushServer] sendNotification failed:', err instanceof Error ? err.message : err);
     return false;
   }
 }
