@@ -7,6 +7,55 @@ import { useAuth } from '@/providers/AuthProvider';
 
 const DEMO_SPACE_ID = 'spc-bryan-krystal';
 
+function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray.buffer;
+}
+
+async function ensureWebPushSubscription(userId: string) {
+  const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
+  if (
+    !vapidKey ||
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window) ||
+    typeof Notification === 'undefined'
+  ) {
+    return;
+  }
+  if (Notification.permission === 'denied') return;
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    if (Notification.permission === 'default') return;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidKey),
+      });
+    }
+    const client = getBrowserSupabaseClient();
+    await client
+      ?.from('notification_preferences')
+      .upsert(
+        {
+          user_id: userId,
+          push_subscription: sub.toJSON(),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id' }
+      );
+  } catch {
+    // ignore push subscription errors
+  }
+}
+
 export interface InAppNotification {
   id: string;
   kind: NotificationKind;
@@ -100,32 +149,33 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     setState(createInitialNotificationsState(mode, userId, spaceId));
   }, [mode, userId, spaceId]);
 
-  // Hydrate real Supabase notifications & preferences in Live Mode
+  // Hydrate & subscribe Realtime for Supabase notifications & preferences in Live Mode
   useEffect(() => {
     if (mode !== 'live' || !userId) return;
     const client = getBrowserSupabaseClient();
     if (!client) return;
 
     let cancelled = false;
-    (async () => {
+    async function hydrate() {
       const [prefsRes, notifRes] = await Promise.all([
-        client
+        client!
           .from('notification_preferences')
           .select('web_push_enabled, email_anniversary_enabled, hide_lockscreen_details')
-          .eq('user_id', userId)
+          .eq('user_id', userId!)
           .maybeSingle(),
-        client
+        client!
           .from('notifications')
           .select('id, kind, title, body, read_at, created_at')
-          .eq('user_id', userId)
+          .eq('user_id', userId!)
           .order('created_at', { ascending: false })
-          .limit(20),
+          .limit(30),
       ]);
 
       if (cancelled) return;
 
+      const pushEnabled = prefsRes.data?.web_push_enabled ?? true;
       setState({
-        webPushEnabled: prefsRes.data?.web_push_enabled ?? true,
+        webPushEnabled: pushEnabled,
         emailAnniversaryEnabled: prefsRes.data?.email_anniversary_enabled ?? true,
         hideLockscreenDetails: prefsRes.data?.hide_lockscreen_details ?? true,
         items: (notifRes.data ?? []).map((row) => ({
@@ -137,10 +187,29 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
           read: Boolean(row.read_at),
         })),
       });
-    })();
+
+      if (pushEnabled) {
+        void ensureWebPushSubscription(userId!);
+      }
+    }
+
+    void hydrate();
+    void fetch('/api/notifications/couple-cron').catch(() => {});
+
+    const channel = client
+      .channel(`bnus-notifs-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        () => {
+          void hydrate();
+        }
+      )
+      .subscribe();
 
     return () => {
       cancelled = true;
+      void client.removeChannel(channel);
     };
   }, [mode, userId]);
 
@@ -183,8 +252,15 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
         syncPrefsToSupabase(next);
         return next;
       });
+      if (v && mode === 'live' && userId && typeof window !== 'undefined' && typeof Notification !== 'undefined') {
+        void Notification.requestPermission().then((perm) => {
+          if (perm === 'granted') {
+            void ensureWebPushSubscription(userId);
+          }
+        });
+      }
     },
-    [syncPrefsToSupabase]
+    [syncPrefsToSupabase, mode, userId]
   );
 
   const setEmailAnniversaryEnabled = useCallback(

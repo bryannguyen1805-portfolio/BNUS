@@ -106,7 +106,7 @@ interface RitualsContextValue {
 const RitualsContext = createContext<RitualsContextValue | null>(null);
 
 export function RitualsProvider({ children }: { children: React.ReactNode }) {
-  const { mode, coupleSpace, user } = useAuth();
+  const { mode, coupleSpace, user, partner } = useAuth();
   const activeSpaceId = coupleSpace?.id ?? null;
   const userId = user?.id ?? null;
   const todayIso = getTodayIsoInTimezone('Asia/Ho_Chi_Minh');
@@ -121,6 +121,10 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
   const channelRef = useRef<ReturnType<NonNullable<ReturnType<typeof getBrowserSupabaseClient>>['channel']> | null>(
     null
   );
+  const comboCountRef = useRef(0);
+  const lastTapAtRef = useRef(0);
+  const lastComboPushAtRef = useRef(0);
+  const lastComboMilestoneRef = useRef(0);
 
   // Reset / reload when activeSpaceId changes
   useEffect(() => {
@@ -449,8 +453,47 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
           delta: 1,
         })
         .then(() => {});
+
+      // Heart combo push milestone (10, 20, 50) with 5-minute anti-spam cooldown
+      const nowMs = Date.now();
+      if (nowMs - lastTapAtRef.current > 15_000) {
+        comboCountRef.current = 0;
+        lastComboMilestoneRef.current = 0;
+      }
+      lastTapAtRef.current = nowMs;
+      comboCountRef.current += 1;
+      const count = comboCountRef.current;
+      const milestone = count >= 50 ? 50 : count >= 20 ? 20 : count >= 10 ? 10 : 0;
+      const cooldownOk = nowMs - lastComboPushAtRef.current >= 5 * 60 * 1000;
+      if (
+        milestone > 0 &&
+        partner?.id &&
+        (milestone > lastComboMilestoneRef.current || cooldownOk) &&
+        (count === 10 || count === 20 || count === 50)
+      ) {
+        lastComboPushAtRef.current = nowMs;
+        lastComboMilestoneRef.current = milestone;
+        void client?.auth.getSession().then(({ data }) => {
+          const accessToken = data.session?.access_token;
+          if (!accessToken) return;
+          void fetch('/api/notifications/heart-combo', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              spaceId: activeSpaceId,
+              recipientId: partner.id,
+              senderName: user?.displayName ?? 'Người ấy',
+              recipientName: partner.displayName,
+              milestone,
+            }),
+          }).catch(() => {});
+        });
+      }
     }
-  }, [mode, activeSpaceId, userId, user?.displayName, todayIso, triggerVisualPulse, markTodayCompleted]);
+  }, [mode, activeSpaceId, userId, user?.displayName, partner?.id, partner?.displayName, todayIso, triggerVisualPulse, markTodayCompleted]);
 
   const sendMicroBurst = useCallback(
     (kind: MicroBurstKind) => {
