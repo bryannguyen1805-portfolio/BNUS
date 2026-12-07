@@ -15,10 +15,10 @@ export function CoupleSpaceGate({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="mx-auto min-h-[480px] w-full max-w-6xl px-4 py-6 sm:min-h-[560px] lg:px-0">
+      <div className="mx-auto min-h-[calc(100dvh-13.5rem)] w-full max-w-6xl sm:min-h-[calc(100dvh-12rem)] xl:min-h-[480px]">
         <div className="animate-pulse space-y-5 xl:grid xl:grid-cols-[minmax(360px,430px)_minmax(0,1fr)] xl:gap-6 xl:space-y-0">
-          <div className="h-[480px] w-full rounded-[28px] bg-[var(--bg-subtle)] sm:h-[560px]" />
-          <div className="space-y-5">
+          <div className="h-[calc(100dvh-13.5rem)] w-full rounded-b-[28px] bg-[var(--bg-subtle)] sm:h-[calc(100dvh-12rem)] lg:rounded-[28px] xl:h-[480px]" />
+          <div className="space-y-5 px-4 lg:px-0">
             <div className="h-56 rounded-3xl bg-[var(--bg-subtle)]" />
             <div className="h-44 rounded-3xl bg-[var(--bg-subtle)]" />
           </div>

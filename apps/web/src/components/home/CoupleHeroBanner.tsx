@@ -540,7 +540,7 @@ export function CoupleHeroBanner() {
               <button
                 type="button"
                 onClick={() => setEditingBday((v) => (v === 'partner' ? null : 'partner'))}
-                className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#FF7FA3]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#FF7FA3] transition-colors hover:bg-[#FF7FA3]/25"
+                className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#FF7FA3]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#B41850] transition-colors hover:bg-[#FF7FA3]/25 dark:text-[#FF7FA3]"
               >
                 {partnerZodiac ? (
                   <span>
