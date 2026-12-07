@@ -13,6 +13,8 @@ import {
   Sparkles,
   Upload,
   X,
+  Zap,
+  ZapOff,
 } from 'lucide-react';
 import { FILM_PRESETS, getFilmPresetById, type FilmPreset } from '@/lib/film/filmPresets';
 import { createFilmRenderer, renderFilmCaptureDataUrl, type FilmRenderer } from '@/lib/film/filmShader';
@@ -51,6 +53,9 @@ export function FilmStudioModal({ open, onClose }: FilmStudioModalProps) {
   const [strength, setStrength] = useState<number>(100);
   const [grainEnabled, setGrainEnabled] = useState<boolean>(true);
   const [dateStamp, setDateStamp] = useState<boolean>(true);
+  const [flashEnabled, setFlashEnabled] = useState<boolean>(false);
+  const [torchSupported, setTorchSupported] = useState<boolean>(false);
+  const [screenFlashActive, setScreenFlashActive] = useState<boolean>(false);
 
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState<boolean>(false);
@@ -89,7 +94,28 @@ export function FilmStudioModal({ open, onClose }: FilmStudioModalProps) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
+    setTorchSupported(false);
     setCameraReady(false);
+  }, []);
+
+  const syncTorch = useCallback(async (stream: MediaStream | null, enabled: boolean) => {
+    const track = stream?.getVideoTracks()?.[0];
+    if (!track) {
+      setTorchSupported(false);
+      return false;
+    }
+    const caps = (track.getCapabilities?.() ?? {}) as { torch?: boolean };
+    const hasTorch = Boolean(caps.torch);
+    setTorchSupported(hasTorch);
+    if (!hasTorch) return false;
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: enabled } as MediaTrackConstraintSet],
+      });
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   const startCamera = useCallback(
@@ -114,6 +140,7 @@ export function FilmStudioModal({ open, onClose }: FilmStudioModalProps) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
           setCameraReady(true);
+          void syncTorch(stream, flashEnabled);
         }
       } catch {
         setCameraError(
@@ -123,8 +150,14 @@ export function FilmStudioModal({ open, onClose }: FilmStudioModalProps) {
         );
       }
     },
-    [locale, stopCamera]
+    [locale, stopCamera, syncTorch, flashEnabled]
   );
+
+  // Sync hardware torch when user toggles Flash on supported Android rear camera
+  useEffect(() => {
+    if (!open || sourceMode !== 'camera' || !cameraReady) return;
+    void syncTorch(streamRef.current, flashEnabled);
+  }, [open, sourceMode, cameraReady, flashEnabled, syncTorch]);
 
   // Manage camera lifecycle
   useEffect(() => {
@@ -204,13 +237,20 @@ export function FilmStudioModal({ open, onClose }: FilmStudioModalProps) {
     };
   }, []);
 
-  const handleCapture = () => {
+  const handleCapture = async () => {
     const dims = ASPECT_DIMENSIONS[aspect];
     const timeSec = (Date.now() - startTimeRef.current) / 1000;
 
     if (sourceMode === 'camera') {
       const video = videoRef.current;
       if (!video || video.videoWidth === 0) return;
+
+      // On iOS PWA or front camera without hardware torch, trigger bright warm Screen Flash
+      if (flashEnabled && !torchSupported) {
+        setScreenFlashActive(true);
+        await new Promise((resolve) => setTimeout(resolve, 220));
+      }
+
       const url = renderFilmCaptureDataUrl(video, video.videoWidth, video.videoHeight, dims.w, dims.h, {
         preset: activePreset,
         strength: strength / 100,
@@ -219,6 +259,7 @@ export function FilmStudioModal({ open, onClose }: FilmStudioModalProps) {
         timeSec,
         dateStamp,
       });
+      setScreenFlashActive(false);
       setCapturedUrl(url);
       setStatusMessage(null);
       return;
@@ -329,6 +370,12 @@ export function FilmStudioModal({ open, onClose }: FilmStudioModalProps) {
       aria-label="BNUS Film Studio"
       className="fixed inset-0 z-50 flex flex-col bg-[#080d16] text-white"
     >
+      {screenFlashActive && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[60] bg-[#fffaf0]"
+        />
+      )}
       {/* Hidden native camera video & library picker */}
       <video ref={videoRef} playsInline muted className="hidden" />
       <input
@@ -477,14 +524,46 @@ export function FilmStudioModal({ open, onClose }: FilmStudioModalProps) {
                 ))}
               </div>
               {sourceMode === 'camera' && (
-                <button
-                  type="button"
-                  onClick={() => setFacingMode((m) => (m === 'user' ? 'environment' : 'user'))}
-                  aria-label={locale === 'vi' ? 'Đổi camera trước/sau' : 'Flip camera'}
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md hover:bg-black/75"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setFlashEnabled((v) => !v)}
+                    aria-label={
+                      flashEnabled
+                        ? locale === 'vi'
+                          ? 'Tắt Flash'
+                          : 'Turn off Flash'
+                        : locale === 'vi'
+                          ? 'Bật Flash'
+                          : 'Turn on Flash'
+                    }
+                    title={
+                      torchSupported
+                        ? locale === 'vi'
+                          ? 'Flash đèn LED'
+                          : 'LED Flash'
+                        : locale === 'vi'
+                          ? 'Flash hắt sáng màn hình'
+                          : 'Screen Flash'
+                    }
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-bold backdrop-blur-md transition-colors ${
+                      flashEnabled
+                        ? 'bg-[#fbbf24] text-[#1a1300]'
+                        : 'bg-black/55 text-white hover:bg-black/75'
+                    }`}
+                  >
+                    {flashEnabled ? <Zap className="h-3.5 w-3.5" /> : <ZapOff className="h-3.5 w-3.5" />}
+                    <span>{flashEnabled ? 'ON' : 'OFF'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFacingMode((m) => (m === 'user' ? 'environment' : 'user'))}
+                    aria-label={locale === 'vi' ? 'Đổi camera trước/sau' : 'Flip camera'}
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md hover:bg-black/75"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -662,7 +741,7 @@ export function FilmStudioModal({ open, onClose }: FilmStudioModalProps) {
             <div className="flex justify-center pt-1">
               <button
                 type="button"
-                onClick={handleCapture}
+                onClick={() => void handleCapture()}
                 disabled={
                   (sourceMode === 'camera' && !cameraReady) ||
                   (sourceMode === 'library' && !libraryImage)
