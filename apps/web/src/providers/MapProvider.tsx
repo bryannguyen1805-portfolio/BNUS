@@ -155,74 +155,95 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isRouteActive = Boolean(pathname?.startsWith('/map'));
 
-  // Hydrate real location_shares & saved_places in Live Mode only when on /map
+  // Hydrate & subscribe Realtime for location_shares & saved_places in Live Mode when on /map
+  const hydrateLiveMap = useCallback(async () => {
+    if (mode !== 'live' || !activeSpaceId || !userId) return;
+    const client = getBrowserSupabaseClient();
+    if (!client) return;
+
+    const [locRes, placeRes] = await Promise.all([
+      client
+        .from('location_shares')
+        .select('user_id, precision_mode, lat, lng, updated_at')
+        .eq('space_id', activeSpaceId),
+      client
+        .from('saved_places')
+        .select('id, name, district, lat, lng, status, note, google_maps_url')
+        .eq('space_id', activeSpaceId)
+        .order('created_at', { ascending: false }),
+    ]);
+
+    const myRow = (locRes.data ?? []).find((r) => r.user_id === userId);
+    const partnerRow = (locRes.data ?? []).find((r) => r.user_id !== userId);
+
+    if (myRow) {
+      const nextPrec = myRow.precision_mode as LocationPrecision;
+      const nextCoords = myRow.lat != null && myRow.lng != null ? { lat: myRow.lat, lng: myRow.lng } : null;
+      setMyPrecision(nextPrec);
+      setMyCoords(nextPrec === 'off' ? null : nextCoords);
+      setMyUpdatedAt(nextPrec === 'off' ? null : myRow.updated_at);
+      if (nextPrec !== 'off') setConsentAccepted(true);
+      setPersisted((prev) => ({
+        ...prev,
+        myPrecision: nextPrec,
+        consentAccepted: prev.consentAccepted || nextPrec !== 'off',
+        myCoords: nextPrec === 'off' ? null : nextCoords,
+        myUpdatedAt: nextPrec === 'off' ? null : myRow.updated_at,
+      }));
+    }
+    if (partnerRow) {
+      setPartnerPrecision(partnerRow.precision_mode as LocationPrecision);
+      if (partnerRow.lat != null && partnerRow.lng != null) {
+        setPartnerCoords({ lat: partnerRow.lat, lng: partnerRow.lng });
+      }
+      setPartnerUpdatedAt(partnerRow.updated_at);
+    }
+
+    if (placeRes.data) {
+      setPersisted((prev) => ({
+        ...prev,
+        places: placeRes.data.map((p) => ({
+          id: p.id,
+          name: p.name,
+          district: p.district ?? '',
+          coords: { lat: p.lat, lng: p.lng },
+          status: p.status as PlaceStatus,
+          note: p.note ?? '',
+          googleMapsUrl: p.google_maps_url ?? undefined,
+        })),
+      }));
+    }
+  }, [mode, activeSpaceId, userId]);
+
   useEffect(() => {
     if (mode !== 'live' || !activeSpaceId || !userId || !isRouteActive) return;
     const client = getBrowserSupabaseClient();
     if (!client) return;
 
-    let cancelled = false;
-    (async () => {
-      const [locRes, placeRes] = await Promise.all([
-        client
-          .from('location_shares')
-          .select('user_id, precision_mode, lat, lng, updated_at')
-          .eq('space_id', activeSpaceId),
-        client
-          .from('saved_places')
-          .select('id, name, district, lat, lng, status, note, google_maps_url')
-          .eq('space_id', activeSpaceId)
-          .order('created_at', { ascending: false }),
-      ]);
+    void hydrateLiveMap();
 
-      if (cancelled) return;
-
-      const myRow = (locRes.data ?? []).find((r) => r.user_id === userId);
-      const partnerRow = (locRes.data ?? []).find((r) => r.user_id !== userId);
-
-      if (myRow) {
-        const nextPrec = myRow.precision_mode as LocationPrecision;
-        const nextCoords = myRow.lat != null && myRow.lng != null ? { lat: myRow.lat, lng: myRow.lng } : null;
-        setMyPrecision(nextPrec);
-        setMyCoords(nextPrec === 'off' ? null : nextCoords);
-        setMyUpdatedAt(nextPrec === 'off' ? null : myRow.updated_at);
-        if (nextPrec !== 'off') setConsentAccepted(true);
-        setPersisted((prev) => ({
-          ...prev,
-          myPrecision: nextPrec,
-          consentAccepted: prev.consentAccepted || nextPrec !== 'off',
-          myCoords: nextPrec === 'off' ? null : nextCoords,
-          myUpdatedAt: nextPrec === 'off' ? null : myRow.updated_at,
-        }));
-      }
-      if (partnerRow) {
-        setPartnerPrecision(partnerRow.precision_mode as LocationPrecision);
-        if (partnerRow.lat != null && partnerRow.lng != null) {
-          setPartnerCoords({ lat: partnerRow.lat, lng: partnerRow.lng });
+    const channel = client
+      .channel(`bnus-map-${activeSpaceId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'location_shares', filter: `space_id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLiveMap();
         }
-        setPartnerUpdatedAt(partnerRow.updated_at);
-      }
-
-      if (placeRes.data) {
-        setPersisted((prev) => ({
-          ...prev,
-          places: placeRes.data.map((p) => ({
-            id: p.id,
-            name: p.name,
-            district: p.district ?? '',
-            coords: { lat: p.lat, lng: p.lng },
-            status: p.status as PlaceStatus,
-            note: p.note ?? '',
-            googleMapsUrl: p.google_maps_url ?? undefined,
-          })),
-        }));
-      }
-    })();
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'saved_places', filter: `space_id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLiveMap();
+        }
+      )
+      .subscribe();
 
     return () => {
-      cancelled = true;
+      void client.removeChannel(channel);
     };
-  }, [mode, activeSpaceId, userId]);
+  }, [mode, activeSpaceId, userId, isRouteActive, hydrateLiveMap]);
 
   useEffect(() => {
     if (!activeSpaceId) return;

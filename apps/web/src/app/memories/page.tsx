@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -24,6 +25,8 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useMemories, type AlbumPhoto } from '@/providers/MemoriesProvider';
+import { useAuth } from '@/providers/AuthProvider';
+import { fetchDriveStatus, type DriveConnectionStatus } from '@/lib/drive/client';
 import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
 import { TogetherBoothCard } from '@/components/phase10/TogetherBoothCard';
 
@@ -49,8 +52,23 @@ async function readImagePreviews(files: File[]): Promise<(string | undefined)[]>
 
 export default function MemoriesPage() {
   const { locale, t, formatDate } = useI18n();
+  const { mode, user, partner, coupleSpace } = useAuth();
   const { driveConnected, toggleDriveConnection, memories, addMemory, addPhotosToAlbum, deleteMemory } =
     useMemories();
+  const [realDriveStatus, setRealDriveStatus] = useState<DriveConnectionStatus | null>(null);
+
+  useEffect(() => {
+    if (mode !== 'live' || !coupleSpace?.id) return;
+    let active = true;
+    void fetchDriveStatus(coupleSpace.id).then((st) => {
+      if (active) setRealDriveStatus(st);
+    });
+    return () => {
+      active = false;
+    };
+  }, [mode, coupleSpace?.id]);
+
+  const effectiveDriveConnected = mode === 'live' ? Boolean(realDriveStatus?.connected) : driveConnected;
 
   const [activeMemTab, setActiveMemTab] = useState<'albums' | 'booth'>('albums');
   const [viewMode, setViewMode] = useState<'timeline' | 'grid'>('timeline');
@@ -76,14 +94,17 @@ export default function MemoriesPage() {
   const [appendFiles, setAppendFiles] = useState<UploadFileDescriptor[]>([]);
   const [appendPreviews, setAppendPreviews] = useState<(string | undefined)[]>([]);
 
+  const myAuthorId = user?.id ?? 'usr-bryan';
+  const partnerAuthorId = partner?.id ?? 'usr-krystal';
+
   const filtered = useMemo(() => {
     return memories.filter((m) => {
       if (filter === 'all') return m.visibility === 'shared';
-      if (filter === 'me') return m.authorId === 'usr-bryan' && m.visibility === 'shared';
-      if (filter === 'partner') return m.authorId === 'usr-krystal' && m.visibility === 'shared';
-      return m.visibility === 'private' && m.authorId === 'usr-bryan';
+      if (filter === 'me') return m.authorId === myAuthorId && m.visibility === 'shared';
+      if (filter === 'partner') return m.authorId === partnerAuthorId && m.visibility === 'shared';
+      return m.visibility === 'private' && m.authorId === myAuthorId;
     });
-  }, [memories, filter]);
+  }, [memories, filter, myAuthorId, partnerAuthorId]);
 
   const openAlbum = useMemo(
     () => (openAlbumId ? memories.find((m) => m.id === openAlbumId) ?? null : null),
@@ -354,23 +375,46 @@ export default function MemoriesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleDriveConnection}
-            title={t.memories.driveStatusDesc}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:border-[#08C9E8]"
-          >
-            <Cloud className={`h-3.5 w-3.5 ${driveConnected ? 'text-emerald-500' : 'text-amber-500'}`} />
-            <span>
-              {driveConnected
-                ? locale === 'vi'
-                  ? 'Drive ảnh gốc ✓'
-                  : 'Drive Original ✓'
-                : locale === 'vi'
-                  ? 'Kết nối Google Drive'
-                  : 'Connect Drive'}
-            </span>
-          </button>
+          {mode === 'live' ? (
+            <Link
+              href="/settings"
+              title={
+                effectiveDriveConnected
+                  ? realDriveStatus?.connectedEmail ?? t.memories.driveStatusDesc
+                  : locale === 'vi'
+                    ? 'Vào Cài đặt để kết nối Google Drive'
+                    : 'Open Settings to connect Google Drive'
+              }
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:border-[#08C9E8]"
+            >
+              <Cloud className={`h-3.5 w-3.5 ${effectiveDriveConnected ? 'text-emerald-500' : 'text-amber-500'}`} />
+              <span>
+                {effectiveDriveConnected
+                  ? 'Google Drive ✓'
+                  : locale === 'vi'
+                    ? 'Chưa nối Drive →'
+                    : 'Connect Drive →'}
+              </span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={toggleDriveConnection}
+              title={t.memories.driveStatusDesc}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:border-[#08C9E8]"
+            >
+              <Cloud className={`h-3.5 w-3.5 ${effectiveDriveConnected ? 'text-emerald-500' : 'text-amber-500'}`} />
+              <span>
+                {effectiveDriveConnected
+                  ? locale === 'vi'
+                    ? 'Drive ảnh gốc ✓'
+                    : 'Drive Original ✓'
+                  : locale === 'vi'
+                    ? 'Kết nối Google Drive'
+                    : 'Connect Drive'}
+              </span>
+            </button>
+          )}
           {activeMemTab === 'albums' && (
             <Button variant="primary" size="sm" onClick={() => setShowComposer((v) => !v)}>
               <ImagePlus className="h-4 w-4" />

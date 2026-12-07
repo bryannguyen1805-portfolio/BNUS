@@ -275,7 +275,7 @@ export default function DaysPage() {
 
         {showProposeForm && (
           <Card className="space-y-3 border-[#08C9E8]/40">
-            <h3 className="text-sm font-bold text-[var(--text-primary)]">{t.days.proposeChange} (2A)</h3>
+            <h3 className="text-sm font-bold text-[var(--text-primary)]">{t.days.proposeChange}</h3>
             <form onSubmit={handleProposeSubmit} className="space-y-3">
               <input
                 aria-label="New start date"
