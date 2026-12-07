@@ -258,10 +258,10 @@ export function CoupleHeroBanner() {
         <div
           className={`relative flex min-h-[calc(100dvh-13.5rem)] flex-col items-center bg-cover bg-center px-4 sm:min-h-[calc(100dvh-12rem)] xl:min-h-[480px] ${
             ringPosition === 'top'
-              ? 'justify-start pt-16 pb-20 sm:pt-16'
+              ? 'justify-start pt-[calc(env(safe-area-inset-top,0px)+4.5rem)] pb-20'
               : ringPosition === 'bottom'
-                ? 'justify-end pt-14 pb-20'
-                : 'justify-center pt-14 pb-20'
+                ? 'justify-end pt-[calc(env(safe-area-inset-top,0px)+3.5rem)] pb-20'
+                : 'justify-center pt-[calc(env(safe-area-inset-top,0px)+3.5rem)] pb-20'
           }`}
           style={
             coverPhotoUrl
@@ -280,7 +280,7 @@ export function CoupleHeroBanner() {
           )}
 
           {/* Top-Left: 1-Tap Locket Live Cam Button (with Partner Live Preview Dot!) */}
-          <div className="absolute top-3.5 left-3.5 z-10">
+          <div className="absolute top-[calc(env(safe-area-inset-top,0px)+14px)] left-3.5 z-10">
             <button
               type="button"
               onClick={() => void openLocketCamera('user')}
@@ -307,7 +307,7 @@ export function CoupleHeroBanner() {
           </div>
 
           {/* Top-Right: Cycle Ring Position + 1-Tap Change Couple Wallpaper */}
-          <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-1.5">
+          <div className="absolute top-[calc(env(safe-area-inset-top,0px)+14px)] right-3.5 z-10 flex items-center gap-1.5">
             <button
               type="button"
               onClick={cycleRingPosition}

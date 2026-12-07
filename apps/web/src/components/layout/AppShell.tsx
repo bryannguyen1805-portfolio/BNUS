@@ -179,7 +179,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar (Edge-to-edge hero on Mobile '/', contextual header on Desktop & subpages) */}
         <header
-          className={`bnus-glass sticky top-0 z-30 h-16 items-center justify-between border-b border-[var(--border-subtle)] px-4 lg:px-8 ${
+          className={`bnus-glass sticky top-0 z-30 min-h-16 items-center justify-between border-b border-[var(--border-subtle)] px-4 pt-[env(safe-area-inset-top,0px)] lg:h-16 lg:px-8 lg:pt-0 ${
             pathname === '/' ? 'hidden lg:flex' : 'flex'
           }`}
         >
