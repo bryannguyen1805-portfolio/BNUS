@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   BellRing,
   CalendarHeart,
@@ -25,13 +26,26 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CoupleAvatars } from '@/components/ui/CoupleAvatars';
-import { CompanionPetCard } from '@/components/phase09/CompanionPetCard';
-import { LoveLettersCard } from '@/components/phase09/LoveLettersCard';
-import { TogetherBoothCard } from '@/components/phase10/TogetherBoothCard';
-import { UsTasteCards } from '@/components/phase10/UsTasteCards';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
+
+const CompanionPetCard = dynamic(
+  () => import('@/components/phase09/CompanionPetCard').then((m) => m.CompanionPetCard),
+  { ssr: false }
+);
+const LoveLettersCard = dynamic(
+  () => import('@/components/phase09/LoveLettersCard').then((m) => m.LoveLettersCard),
+  { ssr: false }
+);
+const TogetherBoothCard = dynamic(
+  () => import('@/components/phase10/TogetherBoothCard').then((m) => m.TogetherBoothCard),
+  { ssr: false }
+);
+const UsTasteCards = dynamic(
+  () => import('@/components/phase10/UsTasteCards').then((m) => m.UsTasteCards),
+  { ssr: false }
+);
 
 export default function DaysPage() {
   const { locale, t, formatDate } = useI18n();
@@ -47,6 +61,17 @@ export default function DaysPage() {
   } = useCoupleData();
 
   const [activeSubTab, setActiveSubTab] = useState<'days' | 'booth' | 'pet_letters' | 'taste'>('days');
+
+  // Silently preload sub-tab chunks during browser idle so switching tabs is instant
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void import('@/components/phase10/TogetherBoothCard');
+      void import('@/components/phase09/CompanionPetCard');
+      void import('@/components/phase09/LoveLettersCard');
+      void import('@/components/phase10/UsTasteCards');
+    }, 900);
+    return () => clearTimeout(timer);
+  }, []);
   const [displayMode, setDisplayMode] = useState<'total' | 'breakdown'>('total');
   const [showProposeForm, setShowProposeForm] = useState(false);
   const [proposedDate, setProposedDate] = useState(startDate);

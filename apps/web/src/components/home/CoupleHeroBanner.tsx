@@ -9,13 +9,10 @@ import {
   Heart,
   ImagePlus,
   MoveVertical,
-  RefreshCw,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react';
 import {
-  CURATED_FRAMES,
   calculateRelationshipBreakdown,
   getAgeAndZodiac,
   getTodayIsoInTimezone,
@@ -26,47 +23,13 @@ import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { useRituals } from '@/providers/RitualsProvider';
-
-function getInitials(name: string, fallback: string): string {
-  const cleaned = name.replace(/\([^)]*\)/g, '').trim();
-  const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return fallback;
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function playHeartbeatSound() {
-  if (typeof window === 'undefined') return;
-  const AudioCtx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return;
-  try {
-    const ctx = new AudioCtx();
-    const thump = (delay: number, startFreq: number, peakGain: number) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const t0 = ctx.currentTime + delay;
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(startFreq, t0);
-      osc.frequency.exponentialRampToValueAtTime(32, t0 + 0.14);
-      gain.gain.setValueAtTime(0.001, t0);
-      gain.gain.exponentialRampToValueAtTime(peakGain, t0 + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t0);
-      osc.stop(t0 + 0.17);
-    };
-    thump(0, 64, 0.28);
-    thump(0.16, 54, 0.2);
-    setTimeout(() => {
-      void ctx.close().catch(() => {});
-    }, 600);
-  } catch {
-    // ignore autoplay restriction
-  }
-}
+import {
+  HERO_MOODS,
+  compressImageFile,
+  getInitials,
+  playHeartbeatSound,
+} from './heroUtils';
+import { LocketCameraModal } from './LocketCameraModal';
 
 export function CoupleHeroBanner() {
   const { locale, formatDate } = useI18n();
@@ -91,15 +54,6 @@ export function CoupleHeroBanner() {
   } = useCoupleData();
 
   const [editingMood, setEditingMood] = useState(false);
-
-  const HERO_MOODS = [
-    { id: 'happy', emoji: '😊', vi: 'Vui vẻ', en: 'Happy' },
-    { id: 'missing_you', emoji: '🥰', vi: 'Nhớ bạn', en: 'Missing you' },
-    { id: 'need_hug', emoji: '🫂', vi: 'Cần ôm', en: 'Need a hug' },
-    { id: 'excited', emoji: '🤩', vi: 'Hào hứng', en: 'Excited' },
-    { id: 'relaxed', emoji: '😌', vi: 'Thư giãn', en: 'Relaxed' },
-    { id: 'focused', emoji: '💻', vi: 'Đang bận', en: 'Focused' },
-  ] as const;
 
   const myMoodInfo = HERO_MOODS.find((m) => m.id === myMood) ?? HERO_MOODS[0];
   const partnerMoodInfo = HERO_MOODS.find((m) => m.id === partnerMood) ?? HERO_MOODS[1];
@@ -238,32 +192,6 @@ export function CoupleHeroBanner() {
       caption: locketCaption,
     });
     setLocketCaption('');
-  }
-
-  function readAndCompress(file: File | undefined, maxDim: number, cb: (url: string) => void) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const rawUrl = typeof reader.result === 'string' ? reader.result : null;
-      if (!rawUrl) return;
-      const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          cb(rawUrl);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        cb(canvas.toDataURL('image/jpeg', 0.85));
-      };
-      img.onerror = () => cb(rawUrl);
-      img.src = rawUrl;
-    };
-    reader.readAsDataURL(file);
   }
 
   function cycleRingPosition() {
@@ -410,7 +338,7 @@ export function CoupleHeroBanner() {
               type="file"
               accept="image/*"
               onChange={(e) => {
-                readAndCompress(e.target.files?.[0], 1200, setCoverPhotoUrl);
+                compressImageFile(e.target.files?.[0], 1200, setCoverPhotoUrl);
                 e.target.value = '';
               }}
               className="hidden"
@@ -480,7 +408,7 @@ export function CoupleHeroBanner() {
                 type="file"
                 accept="image/*"
                 onChange={(e) => {
-                  readAndCompress(e.target.files?.[0], 320, setMyAvatarUrl);
+                  compressImageFile(e.target.files?.[0], 320, setMyAvatarUrl);
                   e.target.value = '';
                 }}
                 className="hidden"
@@ -601,7 +529,7 @@ export function CoupleHeroBanner() {
                 type="file"
                 accept="image/*"
                 onChange={(e) => {
-                  readAndCompress(e.target.files?.[0], 320, setPartnerAvatarUrl);
+                  compressImageFile(e.target.files?.[0], 320, setPartnerAvatarUrl);
                   e.target.value = '';
                 }}
                 className="hidden"
@@ -701,101 +629,21 @@ export function CoupleHeroBanner() {
         </div>
       </section>
 
-      {/* Instant 1-Tap Locket Live Cam Modal */}
-      {locketOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
-        >
-          <div className="w-full max-w-md space-y-3 rounded-3xl border border-white/15 bg-[#0B1626] p-4 text-white shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                <span className="text-sm font-extrabold">Locket · Today&apos;s Frame</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-label="Flip Locket camera"
-                  onClick={() => void openLocketCamera(facingMode === 'user' ? 'environment' : 'user')}
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Close Locket camera"
-                  onClick={stopLocketCamera}
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {CURATED_FRAMES.map((frame) => (
-                <button
-                  key={frame.id}
-                  type="button"
-                  onClick={() => setLocketStyle(frame.id)}
-                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
-                    locketStyle === frame.id
-                      ? 'bg-[#08C9E8] text-[#061526]'
-                      : 'bg-white/10 text-slate-200 hover:bg-white/20'
-                  }`}
-                >
-                  {locale === 'vi' ? frame.labelVi : frame.labelEn}
-                </button>
-              ))}
-            </div>
-
-            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-black">
-              {locketError ? (
-                <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
-                  <p className="text-xs text-amber-300">{locketError}</p>
-                  <button
-                    type="button"
-                    onClick={() => fallbackCameraRef.current?.click()}
-                    className="cursor-pointer rounded-full bg-[#08C9E8] px-4 py-2 text-xs font-extrabold text-[#061526]"
-                  >
-                    {locale === 'vi' ? 'Mở máy ảnh thiết bị' : 'Open Device Camera'}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className={`h-full w-full object-cover ${facingMode === 'user' ? '-scale-x-100' : ''}`}
-                  />
-                  <div className="absolute right-0 bottom-3 left-0 flex justify-center">
-                    <button
-                      type="button"
-                      aria-label={locale === 'vi' ? 'Chụp ngay' : 'Capture now'}
-                      onClick={snapLocketNow}
-                      className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-full border-4 border-white bg-white/25 p-1 shadow-xl backdrop-blur transition-transform active:scale-90"
-                    >
-                      <span className="h-full w-full rounded-full bg-white" />
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <input
-              type="text"
-              value={locketCaption}
-              onChange={(e) => setLocketCaption(e.target.value)}
-              placeholder={locale === 'vi' ? 'Nhắn 1 câu ngắn kèm ảnh...' : 'Add a quick note...'}
-              className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white placeholder:text-slate-400"
-            />
-          </div>
-        </div>
-      )}
+      <LocketCameraModal
+        open={locketOpen}
+        locale={locale}
+        facingMode={facingMode}
+        locketStyle={locketStyle}
+        locketCaption={locketCaption}
+        locketError={locketError}
+        videoRef={videoRef}
+        fallbackCameraRef={fallbackCameraRef}
+        onFlipCamera={() => void openLocketCamera(facingMode === 'user' ? 'environment' : 'user')}
+        onClose={stopLocketCamera}
+        onSelectStyle={setLocketStyle}
+        onChangeCaption={setLocketCaption}
+        onSnapNow={snapLocketNow}
+      />
 
       <input
         ref={fallbackCameraRef}

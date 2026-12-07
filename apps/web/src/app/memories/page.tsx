@@ -5,8 +5,6 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
   Cloud,
   ImagePlus,
   Images,
@@ -28,6 +26,7 @@ import { useMemories, type AlbumPhoto } from '@/providers/MemoriesProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { fetchDriveStatus, type DriveConnectionStatus } from '@/lib/drive/client';
 import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
+import { MemoryLightbox } from '@/components/memories/MemoryLightbox';
 
 type AuthorFilter = 'all' | 'me' | 'partner' | 'private';
 
@@ -279,64 +278,16 @@ export default function MemoriesPage() {
         </div>
 
         {/* Album Lightbox with Prev / Next */}
-        {activeLightboxPhoto && lightboxIndex !== null && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            onClick={() => setLightboxIndex(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          >
-            <Card elevated onClick={(e) => e.stopPropagation()} className="w-full max-w-3xl overflow-hidden p-0">
-              <div
-                className="relative flex h-80 items-center justify-between bg-cover bg-center p-4 sm:h-[440px]"
-                style={{
-                  backgroundImage: activeLightboxPhoto.previewUrl
-                    ? `url(${activeLightboxPhoto.previewUrl})`
-                    : activeLightboxPhoto.fallbackGradient,
-                }}
-              >
-                <button
-                  type="button"
-                  aria-label="Previous photo"
-                  disabled={lightboxIndex === 0}
-                  onClick={() => setLightboxIndex((i) => (i !== null && i > 0 ? i - 1 : i))}
-                  className="cursor-pointer rounded-full bg-black/50 p-2 text-white disabled:opacity-30"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Close lightbox"
-                  onClick={() => setLightboxIndex(null)}
-                  className="absolute top-4 right-4 cursor-pointer rounded-full bg-black/50 p-2 text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next photo"
-                  disabled={lightboxIndex >= sortedAlbumPhotos.length - 1}
-                  onClick={() =>
-                    setLightboxIndex((i) => (i !== null && i < sortedAlbumPhotos.length - 1 ? i + 1 : i))
-                  }
-                  className="cursor-pointer rounded-full bg-black/50 p-2 text-white disabled:opacity-30"
-                >
-                  <ChevronRight className="h-5 w-5" />
-                </button>
-              </div>
-              <div className="space-y-1.5 p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-[var(--text-primary)]">{activeLightboxPhoto.caption}</p>
-                  <Badge tone="emerald">{activeLightboxPhoto.sizeLabel}</Badge>
-                </div>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {activeLightboxPhoto.takenAt} · {activeLightboxPhoto.authorName} · {activeLightboxPhoto.filename} (
-                  {lightboxIndex + 1}/{sortedAlbumPhotos.length})
-                </p>
-              </div>
-            </Card>
-          </div>
-        )}
+        <MemoryLightbox
+          photo={activeLightboxPhoto}
+          index={lightboxIndex}
+          total={sortedAlbumPhotos.length}
+          onClose={() => setLightboxIndex(null)}
+          onPrev={() => setLightboxIndex((i) => (i !== null && i > 0 ? i - 1 : i))}
+          onNext={() =>
+            setLightboxIndex((i) => (i !== null && i < sortedAlbumPhotos.length - 1 ? i + 1 : i))
+          }
+        />
       </div>
     );
   }
