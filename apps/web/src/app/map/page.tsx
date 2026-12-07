@@ -1,13 +1,12 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Crosshair,
   Dices,
   ExternalLink,
   Heart,
-  Link2,
   MapPin,
   Maximize2,
   Minimize2,
@@ -25,7 +24,6 @@ import {
   calculateDaysTogether,
   formatDistance,
   haversineMeters,
-  parseGoogleMapsCoords,
   type Coordinates,
   type LocationPrecision,
   type PlaceStatus,
@@ -35,6 +33,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Switch';
 import { BnusMapCanvas, type MapController } from '@/components/map/BnusMapCanvas';
+import { MagicPlaceForm } from '@/components/map/MagicPlaceForm';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
@@ -102,15 +101,21 @@ export default function MapPage() {
     mapControllerRef.current?.flyTo(myCoords, { zoom: 16.2, pitch: 36 });
   }
 
-  // Add new food pin form
+  // Add new food pin form (Magic Quick-Add)
   const [showPinForm, setShowPinForm] = useState(false);
+  const [initialAddQuery, setInitialAddQuery] = useState<string | undefined>(undefined);
   const [pickedSpot, setPickedSpot] = useState<{ id: string; name: string; district: string } | null>(null);
-  const [pinName, setPinName] = useState('');
-  const [pinDistrict, setPinDistrict] = useState('Quận 7');
-  const [pinNote, setPinNote] = useState('');
-  const [pinLink, setPinLink] = useState('');
   const [pinCoords, setPinCoords] = useState<Coordinates>(referenceCoords);
-  const [linkStatus, setLinkStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const addParam = new URLSearchParams(window.location.search).get('add');
+    if (addParam && addParam.trim()) {
+      setInitialAddQuery(addParam.trim());
+      setShowPinForm(true);
+      window.history.replaceState({}, '', '/map');
+    }
+  }, []);
 
   const sortedPlaces = useMemo(() => {
     return places
@@ -139,53 +144,24 @@ export default function MapPage() {
     setMySharingMode(mode);
   }
 
-  async function handleResolveLink() {
-    setLinkStatus(null);
-    const direct = parseGoogleMapsCoords(pinLink);
-    if (direct) {
-      setPinCoords(direct);
-      setLinkStatus(
-        locale === 'vi'
-          ? `Đã tách tọa độ: ${direct.lat}, ${direct.lng}`
-          : `Parsed coordinates: ${direct.lat}, ${direct.lng}`
-      );
-      return;
-    }
-    try {
-      const res = await fetch('/api/places/resolve-link', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: pinLink }),
-      });
-      const data = (await res.json()) as { ok: boolean; coords?: Coordinates; error?: string };
-      if (data.ok && data.coords) {
-        setPinCoords(data.coords);
-        setLinkStatus(`OK: ${data.coords.lat}, ${data.coords.lng}`);
-      } else {
-        setLinkStatus(data.error ?? 'Could not parse link');
-      }
-    } catch {
-      setLinkStatus('Network error resolving link');
-    }
-  }
-
-  function handleSavePlace(e: React.FormEvent) {
-    e.preventDefault();
-    if (!pinName.trim()) return;
+  function handleSaveMagicPlace(data: {
+    name: string;
+    district: string;
+    coords: Coordinates;
+    note: string;
+    googleMapsUrl?: string;
+  }) {
     const created = addPlace({
-      name: pinName.trim(),
-      district: pinDistrict.trim() || 'TP.HCM',
-      coords: pinCoords,
+      name: data.name,
+      district: data.district,
+      coords: data.coords,
       status: 'want',
-      note: pinNote.trim(),
-      googleMapsUrl: pinLink.trim() || undefined,
+      note: data.note,
+      googleMapsUrl: data.googleMapsUrl,
     });
     setSelectedPlaceId(created.id);
-    setPinName('');
-    setPinNote('');
-    setPinLink('');
     setShowPinForm(false);
-    setLinkStatus(null);
+    setInitialAddQuery(undefined);
     mapControllerRef.current?.flyTo(created.coords);
   }
 
@@ -315,64 +291,17 @@ export default function MapPage() {
           )}
 
           {showPinForm && (
-            <form
-              onSubmit={handleSavePlace}
-              className="space-y-3 rounded-2xl border border-[#08C9E8]/40 bg-[var(--bg-subtle)] p-3.5"
-            >
-              <p className="text-[11px] font-semibold text-[#075BEE] dark:text-[#08C9E8]">
-                {locale === 'vi'
-                  ? 'Mẹo: Bạn có thể click thẳng lên bản đồ bên phải hoặc dán link Google Maps!'
-                  : 'Tip: Click anywhere on the map or paste a Google Maps link!'}
-              </p>
-              <input
-                aria-label="Place name"
-                required
-                value={pinName}
-                onChange={(e) => setPinName(e.target.value)}
-                placeholder={locale === 'vi' ? 'Tên quán ngon...' : 'Food spot name...'}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  aria-label="District"
-                  value={pinDistrict}
-                  onChange={(e) => setPinDistrict(e.target.value)}
-                  placeholder="Quận 7 / Quận 5"
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
-                />
-                <div className="flex items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] text-[var(--text-muted)]">
-                  {pinCoords.lat.toFixed(4)}, {pinCoords.lng.toFixed(4)}
-                </div>
-              </div>
-              <div className="flex gap-1.5">
-                <input
-                  aria-label="Google Maps link"
-                  value={pinLink}
-                  onChange={(e) => setPinLink(e.target.value)}
-                  placeholder="https://maps.app.goo.gl/..."
-                  className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
-                />
-                <Button type="button" variant="soft" size="sm" onClick={() => void handleResolveLink()}>
-                  <Link2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-              {linkStatus && <p className="text-[11px] font-semibold text-[#075BEE] dark:text-[#08C9E8]">{linkStatus}</p>}
-              <input
-                aria-label="Place note"
-                value={pinNote}
-                onChange={(e) => setPinNote(e.target.value)}
-                placeholder={locale === 'vi' ? 'Ghi chú món ngon...' : 'Shared note...'}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
-              />
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="soft" size="sm" onClick={() => setShowPinForm(false)}>
-                  {t.common.cancel}
-                </Button>
-                <Button type="submit" variant="primary" size="sm">
-                  {t.common.confirm}
-                </Button>
-              </div>
-            </form>
+            <MagicPlaceForm
+              locale={locale}
+              referenceCoords={referenceCoords}
+              pinCoords={pinCoords}
+              onChangeCoords={setPinCoords}
+              initialQuery={initialAddQuery}
+              confirmLabel={t.common.confirm}
+              cancelLabel={t.common.cancel}
+              onCancel={() => setShowPinForm(false)}
+              onSave={handleSaveMagicPlace}
+            />
           )}
 
           <div className="flex gap-1.5">
@@ -515,7 +444,7 @@ export default function MapPage() {
             }}
             onPickCoords={(coords) => {
               setPinCoords(coords);
-              setLinkStatus(`Map pin: ${coords.lat}, ${coords.lng}`);
+              setShowPinForm(true);
             }}
             mapRefOut={mapControllerRef}
           />
