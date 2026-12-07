@@ -127,9 +127,6 @@ export default function SettingsPage() {
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
       <div className="space-y-5">
-        {/* Phase 10 — BNUS Plus Couple-Pass */}
-        <BnusPlusCard />
-
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -298,6 +295,9 @@ export default function SettingsPage() {
             </Button>
           </div>
         </Card>
+
+        {/* BNUS Plus Couple-Pass */}
+        <BnusPlusCard />
 
         <Card className="space-y-4 border-rose-500/25">
           <div className="flex items-center justify-between gap-2 text-rose-600 dark:text-rose-400">
