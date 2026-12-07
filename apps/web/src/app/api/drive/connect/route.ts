@@ -3,13 +3,15 @@ import {
   buildGoogleDriveAuthUrl,
   createAuthedSupabaseClient,
   getGoogleDriveOAuthConfig,
+  getRequestOrigin,
   signOAuthState,
 } from '@/lib/drive/server';
 
 export async function GET(req: NextRequest) {
-  const oauth = getGoogleDriveOAuthConfig(req.nextUrl.origin);
+  const origin = getRequestOrigin(req);
+  const oauth = getGoogleDriveOAuthConfig(origin);
   if (!oauth.configured) {
-    return NextResponse.redirect(`${req.nextUrl.origin}/settings?drive=not_configured`);
+    return NextResponse.redirect(`${origin}/settings?drive=not_configured`);
   }
 
   const spaceId = req.nextUrl.searchParams.get('spaceId')?.trim() || '';
@@ -20,16 +22,16 @@ export async function GET(req: NextRequest) {
     '';
 
   if (!spaceId || !token) {
-    return NextResponse.redirect(`${req.nextUrl.origin}/settings?drive=unauthorized`);
+    return NextResponse.redirect(`${origin}/settings?drive=unauthorized`);
   }
 
   const supabase = createAuthedSupabaseClient(token);
   if (!supabase) {
-    return NextResponse.redirect(`${req.nextUrl.origin}/settings?drive=unauthorized`);
+    return NextResponse.redirect(`${origin}/settings?drive=unauthorized`);
   }
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) {
-    return NextResponse.redirect(`${req.nextUrl.origin}/settings?drive=unauthorized`);
+    return NextResponse.redirect(`${origin}/settings?drive=unauthorized`);
   }
 
   const state = signOAuthState({

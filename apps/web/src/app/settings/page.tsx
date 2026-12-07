@@ -15,6 +15,7 @@ import { BnusPlusCard } from '@/components/phase10/BnusPlusCard';
 import {
   disconnectDrive,
   fetchDriveStatus,
+  finalizeDriveConnection,
   startDriveConnectRedirect,
   type DriveConnectionStatus,
 } from '@/lib/drive/client';
@@ -40,16 +41,74 @@ export default function SettingsPage() {
   const [confirmAction, setConfirmAction] = useState<'leave' | 'delete' | null>(null);
   const [driveStatus, setDriveStatus] = useState<DriveConnectionStatus | null>(null);
   const [driveBusy, setDriveBusy] = useState(false);
+  const [driveNotice, setDriveNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     let active = true;
-    void fetchDriveStatus(coupleSpace?.id ?? null).then((status) => {
+    async function initDrive() {
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const driveParam = params.get('drive');
+        const payloadParam = params.get('p');
+
+        if (driveParam === 'finalize' && payloadParam) {
+          setDriveBusy(true);
+          const fin = await finalizeDriveConnection(payloadParam);
+          if (active) {
+            if (fin.ok) {
+              setDriveNotice({
+                tone: 'ok',
+                text:
+                  locale === 'vi'
+                    ? 'Đã kết nối Google Drive thành công!'
+                    : 'Google Drive connected successfully!',
+              });
+            } else {
+              setDriveNotice({
+                tone: 'err',
+                text:
+                  locale === 'vi'
+                    ? `Không thể hoàn tất lưu kết nối Drive (${fin.error ?? 'unknown'}). Vui lòng thử lại.`
+                    : `Could not finalize Drive connection (${fin.error ?? 'unknown'}). Please try again.`,
+              });
+            }
+            setDriveBusy(false);
+          }
+          window.history.replaceState({}, '', '/settings');
+        } else if (driveParam === 'connected') {
+          if (active) {
+            setDriveNotice({
+              tone: 'ok',
+              text:
+                locale === 'vi'
+                  ? 'Đã kết nối Google Drive thành công!'
+                  : 'Google Drive connected successfully!',
+            });
+          }
+          window.history.replaceState({}, '', '/settings');
+        } else if (driveParam) {
+          if (active) {
+            setDriveNotice({
+              tone: 'err',
+              text:
+                locale === 'vi'
+                  ? `Kết nối Google Drive chưa hoàn tất (mã: ${driveParam}). Vui lòng thử bấm Kết nối lại.`
+                  : `Google Drive connection failed (${driveParam}). Please try again.`,
+            });
+          }
+          window.history.replaceState({}, '', '/settings');
+        }
+      }
+
+      const status = await fetchDriveStatus(coupleSpace?.id ?? null);
       if (active) setDriveStatus(status);
-    });
+    }
+
+    void initDrive();
     return () => {
       active = false;
     };
-  }, [coupleSpace?.id]);
+  }, [coupleSpace?.id, locale]);
   const {
     webPushEnabled,
     emailAnniversaryEnabled,
@@ -145,6 +204,18 @@ export default function SettingsPage() {
               ? 'Chỉ cần 1 trong 2 người kết nối Google Drive. Toàn bộ ảnh Locket, Together Booth, Album Kỷ niệm, Ảnh nền và Avatar sẽ được lưu thẳng vào thư mục "BNUS Memories" trên Drive đó — không lưu ảnh trên Supabase.'
               : 'Only one partner needs to connect Google Drive. All Locket snaps, Together Booth strips, Memory Albums, Cover Photo, and Avatars are saved directly into that "BNUS Memories" folder — never stored on Supabase.'}
           </p>
+
+          {driveNotice && (
+            <div
+              className={`rounded-2xl border px-3.5 py-2.5 text-xs font-semibold ${
+                driveNotice.tone === 'ok'
+                  ? 'border-[#08C9E8]/35 bg-[#08C9E8]/10 text-[#075BEE] dark:text-[#08C9E8]'
+                  : 'border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {driveNotice.text}
+            </div>
+          )}
 
           {driveStatus?.connected ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#08C9E8]/30 bg-[#08C9E8]/8 px-4 py-3 text-xs">

@@ -51,6 +51,21 @@ export async function fetchDriveStatus(spaceId: string | null): Promise<DriveCon
   return (await res.json()) as DriveConnectionStatus;
 }
 
+export async function finalizeDriveConnection(payload: string): Promise<{ ok: boolean; error?: string }> {
+  const token = await getAccessToken();
+  if (!token) return { ok: false, error: 'unauthorized' };
+  const res = await fetch('/api/drive/finalize', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ payload }),
+  });
+  const json = (await res.json()) as { ok?: boolean; error?: string };
+  return { ok: Boolean(res.ok && json.ok), error: json.error };
+}
+
 export async function disconnectDrive(spaceId: string): Promise<boolean> {
   const token = await getAccessToken();
   if (!token) return false;

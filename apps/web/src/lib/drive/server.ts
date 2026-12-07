@@ -8,6 +8,18 @@ const GOOGLE_USERINFO_ENDPOINT = 'https://www.googleapis.com/oauth2/v2/userinfo'
 const GOOGLE_DRIVE_FILES_ENDPOINT = 'https://www.googleapis.com/drive/v3/files';
 const GOOGLE_DRIVE_UPLOAD_ENDPOINT = 'https://www.googleapis.com/upload/drive/v3/files';
 
+export function getRequestOrigin(req: {
+  headers: { get(name: string): string | null };
+  nextUrl: { origin: string };
+}): string {
+  const fwdHost = req.headers.get('x-forwarded-host') || req.headers.get('host');
+  const fwdProto = req.headers.get('x-forwarded-proto') || 'https';
+  if (fwdHost && !fwdHost.includes('localhost') && !fwdHost.includes('127.0.0.1')) {
+    return `${fwdProto.split(',')[0].trim()}://${fwdHost.split(',')[0].trim()}`;
+  }
+  return req.nextUrl.origin;
+}
+
 export function getGoogleDriveOAuthConfig(origin?: string) {
   const clientId =
     process.env.GOOGLE_CLIENT_ID?.trim() || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || '';
@@ -78,6 +90,29 @@ export function verifyOAuthState(state: string): { spaceId: string; userId: stri
     };
     if (!parsed.spaceId || !parsed.userId) return null;
     if (Date.now() - parsed.ts > 15 * 60 * 1000) return null; // 15m TTL
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export interface DriveFinalizePayload {
+  spaceId: string;
+  encryptedRefreshToken: string;
+  folderId: string;
+  connectedEmail: string | null;
+  ts: number;
+}
+
+export function sealFinalizePayload(payload: Omit<DriveFinalizePayload, 'ts'>): string {
+  return encryptDriveToken(JSON.stringify({ ...payload, ts: Date.now() }));
+}
+
+export function unsealFinalizePayload(sealed: string): DriveFinalizePayload | null {
+  try {
+    const parsed = JSON.parse(decryptDriveToken(sealed)) as DriveFinalizePayload;
+    if (!parsed.spaceId || !parsed.encryptedRefreshToken || !parsed.folderId) return null;
+    if (Date.now() - parsed.ts > 10 * 60 * 1000) return null;
     return parsed;
   } catch {
     return null;
