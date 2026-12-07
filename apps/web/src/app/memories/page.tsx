@@ -28,7 +28,6 @@ import { useMemories, type AlbumPhoto } from '@/providers/MemoriesProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { fetchDriveStatus, type DriveConnectionStatus } from '@/lib/drive/client';
 import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
-import { TogetherBoothCard } from '@/components/phase10/TogetherBoothCard';
 
 type AuthorFilter = 'all' | 'me' | 'partner' | 'private';
 
@@ -70,7 +69,6 @@ export default function MemoriesPage() {
 
   const effectiveDriveConnected = mode === 'live' ? Boolean(realDriveStatus?.connected) : driveConnected;
 
-  const [activeMemTab, setActiveMemTab] = useState<'albums' | 'booth'>('albums');
   const [viewMode, setViewMode] = useState<'timeline' | 'grid'>('timeline');
   const [filter, setFilter] = useState<AuthorFilter>('all');
   const [openAlbumId, setOpenAlbumId] = useState<string | null>(null);
@@ -347,31 +345,14 @@ export default function MemoriesPage() {
   return (
     <CoupleSpaceGate>
     <div className="space-y-5 lg:space-y-6">
-      {/* Clean Top Bar: Albums vs Together Booth + Compact Drive Chip + Upload CTA */}
+      {/* Clean Top Bar: Albums Title + Compact Drive Chip + Upload CTA */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
-          <button
-            type="button"
-            onClick={() => setActiveMemTab('albums')}
-            className={`cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition-all ${
-              activeMemTab === 'albums'
-                ? 'bg-[#075BEE] text-white shadow-sm dark:bg-[#08C9E8] dark:text-[#061526]'
-                : 'text-[var(--text-secondary)]'
-            }`}
-          >
+        <div className="flex items-center gap-2">
+          <Images className="h-5 w-5 text-[#075BEE] dark:text-[#08C9E8]" />
+          <h2 className="text-base font-extrabold text-[var(--text-primary)]">
             {locale === 'vi' ? 'Album kỷ niệm' : 'Memory Albums'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveMemTab('booth')}
-            className={`cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition-all ${
-              activeMemTab === 'booth'
-                ? 'bg-[#FF7FA3] text-white shadow-sm'
-                : 'text-[var(--text-secondary)]'
-            }`}
-          >
-            Together Booth
-          </button>
+          </h2>
+          <Badge tone="cyan">{filtered.length}</Badge>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -415,21 +396,12 @@ export default function MemoriesPage() {
               </span>
             </button>
           )}
-          {activeMemTab === 'albums' && (
-            <Button variant="primary" size="sm" onClick={() => setShowComposer((v) => !v)}>
-              <ImagePlus className="h-4 w-4" />
-              {t.memories.uploadAction}
-            </Button>
-          )}
+          <Button variant="primary" size="sm" onClick={() => setShowComposer((v) => !v)}>
+            <ImagePlus className="h-4 w-4" />
+            {t.memories.uploadAction}
+          </Button>
         </div>
       </div>
-
-      {activeMemTab === 'booth' ? (
-        <div className="mx-auto max-w-3xl">
-          <TogetherBoothCard />
-        </div>
-      ) : (
-        <>
 
       {/* Author Filters & Timeline/Grid Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -734,8 +706,6 @@ export default function MemoriesPage() {
             );
           })}
         </div>
-      )}
-        </>
       )}
     </div>
     </CoupleSpaceGate>

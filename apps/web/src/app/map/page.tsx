@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   Check,
   Crosshair,
+  Dices,
   ExternalLink,
   Heart,
   Link2,
@@ -103,6 +104,7 @@ export default function MapPage() {
 
   // Add new food pin form
   const [showPinForm, setShowPinForm] = useState(false);
+  const [pickedSpot, setPickedSpot] = useState<{ id: string; name: string; district: string } | null>(null);
   const [pinName, setPinName] = useState('');
   const [pinDistrict, setPinDistrict] = useState('Quận 7');
   const [pinNote, setPinNote] = useState('');
@@ -260,18 +262,57 @@ export default function MapPage() {
               <UtensilsCrossed className="h-4 w-4 text-[#FF7FA3]" />
               <h3 className="text-sm font-bold text-[var(--text-primary)]">{t.map.savedPlacesTitle}</h3>
             </div>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setPinCoords(referenceCoords);
-                setShowPinForm((v) => !v);
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {t.map.pinNewPlace}
-            </Button>
+            <div className="flex items-center gap-1.5">
+              {places.length > 0 && (
+                <Button
+                  variant="soft"
+                  size="sm"
+                  onClick={() => {
+                    const pool = places.filter((p) => p.status === 'want');
+                    const source = pool.length > 0 ? pool : places;
+                    const chosen = source[Math.floor(Math.random() * source.length)];
+                    if (chosen) {
+                      setPickedSpot({ id: chosen.id, name: chosen.name, district: chosen.district });
+                      setSelectedPlaceId(chosen.id);
+                      setPartnerFocused(false);
+                      mapControllerRef.current?.flyTo(chosen.coords, { zoom: 16, pitch: 36 });
+                    }
+                  }}
+                >
+                  <Dices className="h-3.5 w-3.5 text-[#FF7FA3]" />
+                  {locale === 'vi' ? 'Ăn gì?' : 'Pick 1'}
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setPinCoords(referenceCoords);
+                  setShowPinForm((v) => !v);
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {t.map.pinNewPlace}
+              </Button>
+            </div>
           </div>
+
+          {pickedSpot && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#FF7FA3]/40 bg-[#FF7FA3]/10 px-3.5 py-2.5 text-xs">
+              <span className="font-bold text-[var(--text-primary)]">
+                {locale === 'vi'
+                  ? `Hôm nay mình đi: ${pickedSpot.name}${pickedSpot.district ? ` (${pickedSpot.district})` : ''}!`
+                  : `Tonight's pick: ${pickedSpot.name}${pickedSpot.district ? ` (${pickedSpot.district})` : ''}!`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPickedSpot(null)}
+                className="cursor-pointer text-[11px] font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                ✕
+              </button>
+            </div>
+          )}
 
           {showPinForm && (
             <form

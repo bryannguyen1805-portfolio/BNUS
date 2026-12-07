@@ -44,6 +44,9 @@ export function CoupleHeroBanner() {
     ringPosition = 'top',
     myBirthday,
     partnerBirthday,
+    myMood,
+    partnerMood,
+    setMyMood,
     setMyAvatarUrl,
     setPartnerAvatarUrl,
     setCoverPhotoUrl,
@@ -51,6 +54,20 @@ export function CoupleHeroBanner() {
     setMyBirthday,
     setPartnerBirthday,
   } = useCoupleData();
+
+  const [editingMood, setEditingMood] = useState(false);
+
+  const HERO_MOODS = [
+    { id: 'happy', emoji: '😊', vi: 'Vui vẻ', en: 'Happy' },
+    { id: 'missing_you', emoji: '🥰', vi: 'Nhớ bạn', en: 'Missing you' },
+    { id: 'need_hug', emoji: '🫂', vi: 'Cần ôm', en: 'Need a hug' },
+    { id: 'excited', emoji: '🤩', vi: 'Hào hứng', en: 'Excited' },
+    { id: 'relaxed', emoji: '😌', vi: 'Thư giãn', en: 'Relaxed' },
+    { id: 'focused', emoji: '💻', vi: 'Đang bận', en: 'Focused' },
+  ] as const;
+
+  const myMoodInfo = HERO_MOODS.find((m) => m.id === myMood) ?? HERO_MOODS[0];
+  const partnerMoodInfo = HERO_MOODS.find((m) => m.id === partnerMood) ?? HERO_MOODS[1];
 
   const {
     partnerFrame,
@@ -407,6 +424,15 @@ export function CoupleHeroBanner() {
                   <span>{locale === 'vi' ? '+ Cung hoàng đạo' : '+ Zodiac'}</span>
                 )}
               </button>
+              <button
+                type="button"
+                onClick={() => setEditingMood((v) => !v)}
+                title={locale === 'vi' ? 'Chạm để đổi tâm trạng hiện tại' : 'Tap to update your mood'}
+                className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--text-secondary)] transition-colors hover:border-[#08C9E8]"
+              >
+                <span>{myMoodInfo.emoji}</span>
+                <span>{locale === 'vi' ? myMoodInfo.vi : myMoodInfo.en}</span>
+              </button>
             </div>
 
             {/* Center Press & Hold Heart = Tactile Miss-You Pulse */}
@@ -484,8 +510,35 @@ export function CoupleHeroBanner() {
                   <span>{locale === 'vi' ? '+ Cung hoàng đạo' : '+ Zodiac'}</span>
                 )}
               </button>
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--text-secondary)]">
+                <span>{partnerMoodInfo.emoji}</span>
+                <span>{locale === 'vi' ? partnerMoodInfo.vi : partnerMoodInfo.en}</span>
+              </span>
             </div>
           </div>
+
+          {editingMood && (
+            <div className="mx-auto mt-3 flex max-w-md flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2">
+              {HERO_MOODS.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setMyMood(m.id);
+                    setEditingMood(false);
+                  }}
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
+                    myMood === m.id
+                      ? 'bg-[#075BEE] text-white shadow-sm dark:bg-[#08C9E8] dark:text-[#061526]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span>{m.emoji}</span>
+                  <span>{locale === 'vi' ? m.vi : m.en}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {editingBday && (
             <div className="mx-auto mt-3 flex max-w-xs items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-xs">

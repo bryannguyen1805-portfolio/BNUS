@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import {
   BellRing,
   CalendarHeart,
+  Camera,
   Check,
   Clock,
   Edit3,
@@ -26,6 +27,7 @@ import { Button } from '@/components/ui/Button';
 import { CoupleAvatars } from '@/components/ui/CoupleAvatars';
 import { CompanionPetCard } from '@/components/phase09/CompanionPetCard';
 import { LoveLettersCard } from '@/components/phase09/LoveLettersCard';
+import { TogetherBoothCard } from '@/components/phase10/TogetherBoothCard';
 import { UsTasteCards } from '@/components/phase10/UsTasteCards';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
@@ -44,7 +46,7 @@ export default function DaysPage() {
     deleteMilestone,
   } = useCoupleData();
 
-  const [activeSubTab, setActiveSubTab] = useState<'days' | 'pet_letters' | 'taste'>('days');
+  const [activeSubTab, setActiveSubTab] = useState<'days' | 'booth' | 'pet_letters' | 'taste'>('days');
   const [displayMode, setDisplayMode] = useState<'total' | 'breakdown'>('total');
   const [showProposeForm, setShowProposeForm] = useState(false);
   const [proposedDate, setProposedDate] = useState(startDate);
@@ -136,6 +138,7 @@ export default function DaysPage() {
         {(
           [
             { id: 'days', icon: CalendarHeart, vi: 'Ngày & Cột mốc', en: 'Days & Milestones' },
+            { id: 'booth', icon: Camera, vi: 'Chụp đôi Booth', en: 'Together Booth' },
             { id: 'pet_letters', icon: Mail, vi: 'Mèo Mochi & Hộp thư', en: 'Pet & Letters' },
             { id: 'taste', icon: UserCheck, vi: 'Thẻ Gu & Sở thích', en: 'Taste Cards' },
           ] as const
@@ -159,6 +162,12 @@ export default function DaysPage() {
           );
         })}
       </div>
+
+      {activeSubTab === 'booth' && (
+        <div className="mx-auto max-w-3xl">
+          <TogetherBoothCard />
+        </div>
+      )}
 
       {activeSubTab === 'pet_letters' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
