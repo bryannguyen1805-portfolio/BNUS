@@ -8,7 +8,7 @@ export interface BadgeProps {
 
 const TONE_MAP = {
   cyan: 'bg-[#08C9E8]/15 text-[#075BEE] dark:text-[#08C9E8]',
-  rose: 'bg-[#FF7FA3]/18 text-[#D6336C] dark:text-[#FF7FA3]',
+  rose: 'bg-[#FF7FA3]/18 text-[#B41850] dark:text-[#FF7FA3]',
   emerald: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   amber: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
   neutral: 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',

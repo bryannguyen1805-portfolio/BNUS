@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { HeartHandshake, LogIn, Sparkles } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { Button, getButtonClassName } from '@/components/ui/Button';
 import { useAuth } from '@/providers/AuthProvider';
 import { useI18n } from '@/providers/LocaleProvider';
 
@@ -15,7 +15,7 @@ export function CoupleSpaceGate({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-0">
+      <div className="mx-auto min-h-[480px] w-full max-w-6xl px-4 py-6 sm:min-h-[560px] lg:px-0">
         <div className="animate-pulse space-y-5 xl:grid xl:grid-cols-[minmax(360px,430px)_minmax(0,1fr)] xl:gap-6 xl:space-y-0">
           <div className="h-[480px] w-full rounded-[28px] bg-[var(--bg-subtle)] sm:h-[560px]" />
           <div className="space-y-5">
@@ -29,7 +29,7 @@ export function CoupleSpaceGate({ children }: { children: React.ReactNode }) {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-md py-8">
+      <div className="mx-auto min-h-[480px] max-w-md py-8 sm:min-h-[560px]">
         <Card elevated className="space-y-4 p-8 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#08C9E8]/15 text-[#075BEE] dark:text-[#08C9E8]">
             <LogIn className="h-6 w-6" />
@@ -37,15 +37,18 @@ export function CoupleSpaceGate({ children }: { children: React.ReactNode }) {
           <h2 className="text-lg font-extrabold text-[var(--text-primary)]">{t.auth.loginTitle}</h2>
           <p className="text-xs text-[var(--text-muted)]">{t.auth.loginSubtitle}</p>
           <div className="flex gap-2 pt-2">
-            <Link href="/auth/login" className="flex-1">
-              <Button variant="primary" className="w-full">
-                {t.auth.loginCta}
-              </Button>
+            <Link
+              href="/auth/login"
+              style={{ background: 'var(--brand-gradient)' }}
+              className={getButtonClassName({ variant: 'primary', className: 'flex-1 min-h-11' })}
+            >
+              {t.auth.loginCta}
             </Link>
-            <Link href="/auth/register" className="flex-1">
-              <Button variant="soft" className="w-full">
-                {t.auth.registerCta}
-              </Button>
+            <Link
+              href="/auth/register"
+              className={getButtonClassName({ variant: 'soft', className: 'flex-1 min-h-11' })}
+            >
+              {t.auth.registerCta}
             </Link>
           </div>
         </Card>
