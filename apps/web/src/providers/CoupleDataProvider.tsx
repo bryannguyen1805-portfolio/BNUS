@@ -29,6 +29,7 @@ interface CoupleDataState {
   ringPosition?: RingPosition;
   myBirthday?: string | null;
   partnerBirthday?: string | null;
+  filmFavorites?: Record<string, string>;
 }
 
 const DEMO_DATA: CoupleDataState = {
@@ -60,6 +61,10 @@ const DEMO_DATA: CoupleDataState = {
   ringPosition: 'top',
   myBirthday: '2000-06-11',
   partnerBirthday: '2000-02-04',
+  filmFavorites: {
+    'usr-krystal': 'fuji-nostalgic-neg',
+    'usr-bryan': 'fuji-classic-neg',
+  },
 };
 
 function createEmptyCoupleData(): CoupleDataState {
@@ -77,6 +82,7 @@ function createEmptyCoupleData(): CoupleDataState {
     ringPosition: 'top',
     myBirthday: null,
     partnerBirthday: null,
+    filmFavorites: {},
   };
 }
 
@@ -103,6 +109,9 @@ interface CoupleDataContextValue extends CoupleDataState {
   deleteMilestone: (id: string) => void;
   setMyMood: (mood: MoodOption) => void;
   setMyAvatarUrl: (url: string | null) => void;
+  myFavoriteFilmId: string | null;
+  partnerFavoriteFilmId: string | null;
+  setMyFavoriteFilm: (presetId: string | null) => void;
   setPartnerAvatarUrl: (url: string | null) => void;
   setCoverPhotoUrl: (url: string | null) => void;
   setRingPosition: (pos: RingPosition) => void;
@@ -146,7 +155,7 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         .eq('space_id', activeSpaceId),
       client
         .from('spaces')
-        .select('relationship_start_date, cover_photo_url, ring_position')
+        .select('relationship_start_date, cover_photo_url, ring_position, film_favorites')
         .eq('id', activeSpaceId)
         .maybeSingle(),
       client
@@ -189,6 +198,8 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
       ringPosition: (spaceRes.data?.ring_position as RingPosition) ?? prev.ringPosition ?? 'top',
       myBirthday: myProf?.birthday ?? prev.myBirthday ?? null,
       partnerBirthday: partnerProf?.birthday ?? prev.partnerBirthday ?? null,
+      filmFavorites:
+        (spaceRes.data?.film_favorites as Record<string, string> | null) ?? prev.filmFavorites ?? {},
     }));
   }, [mode, activeSpaceId, user, partner, coupleSpace?.relationshipStartDate]);
 
@@ -520,6 +531,34 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
     setData((prev) => ({ ...prev, partnerBirthday: iso }));
   }, []);
 
+  const filmFavorites = data.filmFavorites ?? {};
+  const myFavoriteFilmId = user ? (filmFavorites[user.id] ?? null) : null;
+  const partnerFavoriteFilmId = partner ? (filmFavorites[partner.id] ?? null) : null;
+
+  const setMyFavoriteFilm = useCallback(
+    (presetId: string | null) => {
+      if (!user) return;
+      setData((prev) => {
+        const nextFavorites = { ...(prev.filmFavorites ?? {}) };
+        if (presetId) {
+          nextFavorites[user.id] = presetId;
+        } else {
+          delete nextFavorites[user.id];
+        }
+        if (mode === 'live' && activeSpaceId) {
+          const client = getBrowserSupabaseClient();
+          void client
+            ?.from('spaces')
+            .update({ film_favorites: nextFavorites, updated_at: new Date().toISOString() })
+            .eq('id', activeSpaceId)
+            .then(() => {});
+        }
+        return { ...prev, filmFavorites: nextFavorites };
+      });
+    },
+    [mode, activeSpaceId, user]
+  );
+
   return (
     <CoupleDataContext.Provider
       value={{
@@ -537,6 +576,9 @@ export function CoupleDataProvider({ children }: { children: React.ReactNode }) 
         setRingPosition,
         setMyBirthday,
         setPartnerBirthday,
+        myFavoriteFilmId,
+        partnerFavoriteFilmId,
+        setMyFavoriteFilm,
       }}
     >
       {children}

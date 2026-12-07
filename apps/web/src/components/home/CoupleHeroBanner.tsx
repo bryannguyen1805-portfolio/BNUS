@@ -9,6 +9,7 @@ import {
   Heart,
   ImagePlus,
   MoveVertical,
+  Settings,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -306,8 +307,15 @@ export function CoupleHeroBanner() {
             </button>
           </div>
 
-          {/* Top-Right: Cycle Ring Position + 1-Tap Change Couple Wallpaper */}
+          {/* Top-Right: Cycle Ring Position + Settings + 1-Tap Change Couple Wallpaper */}
           <div className="absolute top-[calc(env(safe-area-inset-top,0px)+14px)] right-3.5 z-10 flex items-center gap-1.5">
+            <Link
+              href="/settings"
+              aria-label={locale === 'vi' ? 'Cài đặt' : 'Settings'}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition-colors hover:bg-black/65 lg:hidden"
+            >
+              <Settings className="h-3.5 w-3.5" />
+            </Link>
             <button
               type="button"
               onClick={cycleRingPosition}

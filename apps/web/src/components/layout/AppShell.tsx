@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Bell,
   CalendarHeart,
+  Camera,
   CheckCheck,
   Globe,
   Heart,
@@ -27,6 +29,11 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { useNotifications } from '@/providers/NotificationsProvider';
 
+const FilmStudioModal = dynamic(
+  () => import('@/components/studio/FilmStudioModal').then((m) => m.FilmStudioModal),
+  { ssr: false }
+);
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { resolvedTheme, toggleTheme } = useTheme();
@@ -35,6 +42,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { startDate } = useCoupleData();
   const { items, unreadCount, hideLockscreenDetails, markAllRead } = useNotifications();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [filmOpen, setFilmOpen] = useState(false);
 
   const isPaired = Boolean(user && coupleSpace?.status === 'active' && partner);
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -51,6 +59,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: '/days', label: t.nav.days, icon: CalendarHeart },
     { href: '/memories', label: t.nav.memories, icon: Images },
     { href: '/settings', label: t.nav.settings, icon: Settings },
+  ];
+
+  const mobileCoreTabs = [
+    { href: '/', label: t.nav.together, icon: Heart },
+    { href: '/map', label: t.nav.map, icon: MapPin },
+    { href: '/days', label: t.nav.days, icon: CalendarHeart },
+    { href: '/memories', label: t.nav.memories, icon: Images },
   ];
 
   const currentNav = navItems.find((item) => item.href === pathname) ?? navItems[0];
@@ -83,6 +98,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setFilmOpen(true)}
+              className="mt-2 flex w-full cursor-pointer items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-bold text-white shadow-sm transition-transform hover:scale-[1.01] active:scale-[0.99]"
+              style={{ background: 'var(--brand-gradient)' }}
+            >
+              <span className="flex items-center gap-3">
+                <Camera className="h-[18px] w-[18px]" strokeWidth={2.2} />
+                <span>{locale === 'vi' ? 'Máy ảnh Film' : 'Film Studio'}</span>
+              </span>
+              <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-extrabold">
+                FUJI
+              </span>
+            </button>
           </nav>
 
           {/* Desktop Mini Couple Card (Synced with real account & Couple Space) */}
@@ -223,6 +252,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#FF7FA3]" />
               )}
             </button>
+            <Link
+              href="/settings"
+              aria-label={t.nav.settings}
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] transition-colors hover:border-[var(--bn-cyan)] lg:hidden"
+            >
+              <Settings className="h-4 w-4" />
+            </Link>
             <div className="hidden items-center gap-2 lg:flex">
               <Badge tone="rose">{t.brand.slogan}</Badge>
             </div>
@@ -321,12 +357,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation (Opaque glass, iPhone Safari safe-area ready) */}
+      {/* Mobile Bottom Navigation (5-item symmetrical bar with center Film Studio button) */}
       <nav
         aria-label="Mobile navigation"
-        className="safe-pb fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2 pt-2 shadow-[0_-6px_24px_rgba(21,44,73,0.08)] backdrop-blur-xl lg:hidden"
+        className="safe-pb fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 items-center border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2 pt-2 shadow-[0_-6px_24px_rgba(21,44,73,0.08)] backdrop-blur-xl lg:hidden"
       >
-        {navItems.map((item) => {
+        {mobileCoreTabs.slice(0, 2).map((item) => {
+          const Icon = item.icon;
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex h-12 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors ${
+                active
+                  ? 'text-[#075BEE] dark:text-[#08C9E8]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.9} />
+              <span className="truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => setFilmOpen(true)}
+            aria-label={locale === 'vi' ? 'Mở Máy ảnh Film' : 'Open Film Studio'}
+            style={{ background: 'var(--brand-gradient)' }}
+            className="flex h-12 w-12 -translate-y-1 cursor-pointer items-center justify-center rounded-2xl text-white shadow-[0_6px_18px_rgba(7,91,238,0.35)] ring-4 ring-[var(--bg-surface)] transition-transform hover:scale-105 active:scale-95"
+          >
+            <Camera className="h-5 w-5" strokeWidth={2.3} />
+          </button>
+        </div>
+
+        {mobileCoreTabs.slice(2).map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
           return (
@@ -345,6 +412,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
+
+      {filmOpen && <FilmStudioModal open={filmOpen} onClose={() => setFilmOpen(false)} />}
     </div>
   );
 }
