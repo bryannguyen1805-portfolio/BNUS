@@ -59,6 +59,9 @@ const noFoucScript = `
     }
     var l = localStorage.getItem('bnus-locale');
     if (l === 'en' || l === 'vi') document.documentElement.lang = l;
+    if (localStorage.getItem('bnus-live-auth-cache-v1')) {
+      document.documentElement.setAttribute('data-has-session', '1');
+    }
   } catch (e) {}
 })();
 `;

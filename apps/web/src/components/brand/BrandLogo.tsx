@@ -27,12 +27,22 @@ const ASSET_MAP = {
   },
 } as const;
 
+const DIMENSION_MAP = {
+  horizontal: { width: 1350, height: 580 },
+  compact: { width: 1350, height: 580 },
+  stacked: { width: 600, height: 660 },
+  mark: { width: 512, height: 512 },
+} as const;
+
 export function BrandLogo({ variant = 'compact', theme = 'light', className = 'h-8 w-auto' }: BrandLogoProps) {
   const src = ASSET_MAP[variant][theme];
+  const dims = DIMENSION_MAP[variant];
   return (
     <img
       src={src}
       alt="bnus. — Just us, always."
+      width={dims.width}
+      height={dims.height}
       className={`select-none object-contain ${className}`}
       draggable={false}
     />

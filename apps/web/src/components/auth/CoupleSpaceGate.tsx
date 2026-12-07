@@ -13,47 +13,52 @@ export function CoupleSpaceGate({ children }: { children: React.ReactNode }) {
   const { locale, t } = useI18n();
   const [startingSolo, setStartingSolo] = useState(false);
 
+  const loginPromptCard = (
+    <div className="mx-auto min-h-[480px] max-w-md py-8 sm:min-h-[560px]">
+      <Card elevated className="space-y-4 p-8 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#08C9E8]/15 text-[#075BEE] dark:text-[#08C9E8]">
+          <LogIn className="h-6 w-6" />
+        </div>
+        <h2 className="text-lg font-extrabold text-[var(--text-primary)]">{t.auth.loginTitle}</h2>
+        <p className="text-xs text-[var(--text-muted)]">{t.auth.loginSubtitle}</p>
+        <div className="flex gap-2 pt-2">
+          <Link
+            href="/auth/login"
+            style={{ background: 'var(--brand-gradient)' }}
+            className={getButtonClassName({ variant: 'primary', className: 'flex-1 min-h-11' })}
+          >
+            {t.auth.loginCta}
+          </Link>
+          <Link
+            href="/auth/register"
+            className={getButtonClassName({ variant: 'soft', className: 'flex-1 min-h-11' })}
+          >
+            {t.auth.registerCta}
+          </Link>
+        </div>
+      </Card>
+    </div>
+  );
+
   if (loading) {
     return (
-      <div className="mx-auto min-h-[calc(100dvh-13.5rem)] w-full max-w-6xl sm:min-h-[calc(100dvh-12rem)] xl:min-h-[480px]">
-        <div className="animate-pulse space-y-5 xl:grid xl:grid-cols-[minmax(360px,430px)_minmax(0,1fr)] xl:gap-6 xl:space-y-0">
-          <div className="h-[calc(100dvh-13.5rem)] w-full rounded-b-[28px] bg-[var(--bg-subtle)] sm:h-[calc(100dvh-12rem)] lg:rounded-[28px] xl:h-[480px]" />
-          <div className="space-y-5 px-4 lg:px-0">
-            <div className="h-56 rounded-3xl bg-[var(--bg-subtle)]" />
-            <div className="h-44 rounded-3xl bg-[var(--bg-subtle)]" />
+      <>
+        <div className="[[data-has-session='1']_&]:hidden">{loginPromptCard}</div>
+        <div className="mx-auto hidden min-h-[calc(100dvh-13.5rem)] w-full max-w-6xl sm:min-h-[calc(100dvh-12rem)] xl:min-h-[480px] [[data-has-session='1']_&]:block">
+          <div className="animate-pulse space-y-5 xl:grid xl:grid-cols-[minmax(360px,430px)_minmax(0,1fr)] xl:gap-6 xl:space-y-0">
+            <div className="h-[calc(100dvh-13.5rem)] w-full rounded-b-[28px] bg-[var(--bg-subtle)] sm:h-[calc(100dvh-12rem)] lg:rounded-[28px] xl:h-[480px]" />
+            <div className="space-y-5 px-4 lg:px-0">
+              <div className="h-56 rounded-3xl bg-[var(--bg-subtle)]" />
+              <div className="h-44 rounded-3xl bg-[var(--bg-subtle)]" />
+            </div>
           </div>
         </div>
-      </div>
+      </>
     );
   }
 
   if (!user) {
-    return (
-      <div className="mx-auto min-h-[480px] max-w-md py-8 sm:min-h-[560px]">
-        <Card elevated className="space-y-4 p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#08C9E8]/15 text-[#075BEE] dark:text-[#08C9E8]">
-            <LogIn className="h-6 w-6" />
-          </div>
-          <h2 className="text-lg font-extrabold text-[var(--text-primary)]">{t.auth.loginTitle}</h2>
-          <p className="text-xs text-[var(--text-muted)]">{t.auth.loginSubtitle}</p>
-          <div className="flex gap-2 pt-2">
-            <Link
-              href="/auth/login"
-              style={{ background: 'var(--brand-gradient)' }}
-              className={getButtonClassName({ variant: 'primary', className: 'flex-1 min-h-11' })}
-            >
-              {t.auth.loginCta}
-            </Link>
-            <Link
-              href="/auth/register"
-              className={getButtonClassName({ variant: 'soft', className: 'flex-1 min-h-11' })}
-            >
-              {t.auth.registerCta}
-            </Link>
-          </div>
-        </Card>
-      </div>
-    );
+    return loginPromptCard;
   }
 
   if (!coupleSpace || (coupleSpace.status !== 'active' && coupleSpace.status !== 'solo_draft')) {
