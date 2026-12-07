@@ -40,25 +40,23 @@ export function CoupleSpaceGate({ children }: { children: React.ReactNode }) {
     </div>
   );
 
-  if (loading) {
+  if (loading || !user) {
     return (
       <>
-        <div className="[[data-has-session='1']_&]:hidden">{loginPromptCard}</div>
-        <div className="mx-auto hidden min-h-[calc(100dvh-13.5rem)] w-full max-w-6xl sm:min-h-[calc(100dvh-12rem)] xl:min-h-[480px] [[data-has-session='1']_&]:block">
-          <div className="animate-pulse space-y-5 xl:grid xl:grid-cols-[minmax(360px,430px)_minmax(0,1fr)] xl:gap-6 xl:space-y-0">
-            <div className="h-[calc(100dvh-13.5rem)] w-full rounded-b-[28px] bg-[var(--bg-subtle)] sm:h-[calc(100dvh-12rem)] lg:rounded-[28px] xl:h-[480px]" />
-            <div className="space-y-5 px-4 lg:px-0">
-              <div className="h-56 rounded-3xl bg-[var(--bg-subtle)]" />
-              <div className="h-44 rounded-3xl bg-[var(--bg-subtle)]" />
+        <div className={loading ? "[[data-has-session='1']_&]:hidden" : undefined}>{loginPromptCard}</div>
+        {loading && (
+          <div className="mx-auto hidden min-h-[calc(100dvh-13.5rem)] w-full max-w-6xl sm:min-h-[calc(100dvh-12rem)] xl:min-h-[480px] [[data-has-session='1']_&]:block">
+            <div className="animate-pulse space-y-5 xl:grid xl:grid-cols-[minmax(360px,430px)_minmax(0,1fr)] xl:gap-6 xl:space-y-0">
+              <div className="h-[calc(100dvh-13.5rem)] w-full rounded-b-[28px] bg-[var(--bg-subtle)] sm:h-[calc(100dvh-12rem)] lg:rounded-[28px] xl:h-[480px]" />
+              <div className="space-y-5 px-4 lg:px-0">
+                <div className="h-56 rounded-3xl bg-[var(--bg-subtle)]" />
+                <div className="h-44 rounded-3xl bg-[var(--bg-subtle)]" />
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </>
     );
-  }
-
-  if (!user) {
-    return loginPromptCard;
   }
 
   if (!coupleSpace || (coupleSpace.status !== 'active' && coupleSpace.status !== 'solo_draft')) {
