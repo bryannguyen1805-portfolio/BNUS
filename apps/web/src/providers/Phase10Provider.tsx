@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { getBrowserSupabaseClient } from '@bnus/api';
 import {
   EMPTY_TASTE_CARD,
@@ -133,8 +134,11 @@ export function Phase10Provider({ children }: { children: React.ReactNode }) {
     }));
   }, [mode, activeSpaceId, userId]);
 
+  const pathname = usePathname();
+  const isRouteActive = Boolean(pathname?.startsWith('/days') || pathname?.startsWith('/settings'));
+
   useEffect(() => {
-    if (mode !== 'live' || !activeSpaceId || !userId) return;
+    if (mode !== 'live' || !activeSpaceId || !userId || !isRouteActive) return;
     const client = getBrowserSupabaseClient();
     if (!client) return;
 

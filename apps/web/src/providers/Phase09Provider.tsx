@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { getBrowserSupabaseClient } from '@bnus/api';
 import type { LetterMode, PetAccessoryId } from '@bnus/core';
 import { useAuth } from '@/providers/AuthProvider';
@@ -137,8 +138,11 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
     }));
   }, [mode, activeSpaceId, userId]);
 
+  const pathname = usePathname();
+  const isRouteActive = Boolean(pathname?.startsWith('/days'));
+
   useEffect(() => {
-    if (mode !== 'live' || !activeSpaceId || !userId) return;
+    if (mode !== 'live' || !activeSpaceId || !userId || !isRouteActive) return;
     const client = getBrowserSupabaseClient();
     if (!client) return;
 

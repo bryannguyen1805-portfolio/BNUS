@@ -117,6 +117,33 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const LIVE_AUTH_CACHE_KEY = 'bnus-live-auth-cache-v1';
+
+function readLiveAuthCache(): AuthState | null {
+  if (typeof window === 'undefined' || typeof window.localStorage?.getItem !== 'function') return null;
+  try {
+    const raw = window.localStorage.getItem(LIVE_AUTH_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthState;
+    return parsed?.user ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLiveAuthCache(next: AuthState | null) {
+  if (typeof window === 'undefined' || typeof window.localStorage?.setItem !== 'function') return;
+  try {
+    if (!next || !next.user) {
+      window.localStorage.removeItem(LIVE_AUTH_CACHE_KEY);
+    } else {
+      window.localStorage.setItem(LIVE_AUTH_CACHE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const mode: 'live' | 'sandbox' = isSupabaseConfigured() ? 'live' : 'sandbox';
   const [loading, setLoading] = useState<boolean>(mode === 'live');
@@ -136,10 +163,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return INITIAL_SANDBOX;
   });
 
+  // Stale-while-revalidate: paint cached live session immediately on mount (~2ms) before network finishes
+  useEffect(() => {
+    if (mode !== 'live') return;
+    const cached = readLiveAuthCache();
+    if (cached) {
+      setState(cached);
+      setLoading(false);
+    }
+  }, [mode]);
+
   const hydrateLiveSession = useCallback(async () => {
     if (mode !== 'live') return;
     const client = getBrowserSupabaseClient();
     if (!client) {
+      writeLiveAuthCache(null);
       setState(EMPTY_AUTH_STATE);
       setLoading(false);
       return;
@@ -149,17 +187,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data: sessionData } = await client.auth.getSession();
       const authUser = sessionData.session?.user;
       if (!authUser) {
+        writeLiveAuthCache(null);
         setState(EMPTY_AUTH_STATE);
         setLoading(false);
         return;
       }
 
-      // 1. Load own profile (create fallback if trigger hasn't fired yet)
-      let { data: profileRow } = await client
-        .from('profiles')
-        .select('id, username, display_name, avatar_url, locale, theme, plan_tier, deleted_at')
-        .eq('id', authUser.id)
-        .maybeSingle();
+      // 1. Load own profile, space memberships, and pending invitation in parallel
+      const [profileRes, membershipsRes, invRes] = await Promise.all([
+        client
+          .from('profiles')
+          .select('id, username, display_name, locale, theme, plan_tier, deleted_at')
+          .eq('id', authUser.id)
+          .maybeSingle(),
+        client
+          .from('space_members')
+          .select('space_id, status')
+          .eq('user_id', authUser.id),
+        client
+          .from('invitations')
+          .select('id, kind, inviter_id, invitee_id, code, status, expires_at')
+          .or(`inviter_id.eq.${authUser.id},invitee_id.eq.${authUser.id}`)
+          .eq('status', 'pending')
+          .gt('expires_at', new Date().toISOString())
+          .order('created_at', { ascending: false })
+          .limit(1),
+      ]);
+
+      let profileRow = profileRes.data;
 
       if (!profileRow) {
         const fallbackUsername =
@@ -181,7 +236,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             },
             { onConflict: 'id' }
           )
-          .select('id, username, display_name, avatar_url, locale, theme, plan_tier, deleted_at')
+          .select('id, username, display_name, locale, theme, plan_tier, deleted_at')
           .maybeSingle();
         profileRow = inserted;
       }
@@ -192,28 +247,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         emailVerified: Boolean(authUser.email_confirmed_at),
         username: profileRow?.username ?? `bnus_${authUser.id.slice(0, 6)}`,
         displayName: profileRow?.display_name ?? authUser.email?.split('@')[0] ?? 'BNUS User',
-        avatarUrl: profileRow?.avatar_url ?? undefined,
         locale: (profileRow?.locale as 'vi' | 'en') ?? 'vi',
         theme: (profileRow?.theme as 'light' | 'dark' | 'system') ?? 'light',
         planTier: (profileRow?.plan_tier as 'free' | 'plus') ?? 'free',
       };
 
-      // 2. Load Couple Space membership
+      // 2. Load Couple Space + partner in parallel
       let coupleSpace: CoupleSpace | null = null;
       let partner: PublicProfile | null = null;
 
-      const { data: memberships } = await client
-        .from('space_members')
-        .select('space_id, status')
-        .eq('user_id', authUser.id);
-
-      const spaceIds = (memberships ?? []).map((m) => m.space_id);
+      const spaceIds = (membershipsRes.data ?? []).map((m) => m.space_id);
       if (spaceIds.length > 0) {
-        const { data: spacesRows } = await client
-          .from('spaces')
-          .select('id, space_type, status, relationship_start_date, timezone, archived_at')
-          .in('id', spaceIds)
-          .order('created_at', { ascending: false });
+        const [{ data: spacesRows }, { data: membersInFirstSpace }] = await Promise.all([
+          client
+            .from('spaces')
+            .select('id, space_type, status, relationship_start_date, timezone, archived_at')
+            .in('id', spaceIds)
+            .order('created_at', { ascending: false }),
+          client
+            .from('space_members')
+            .select('space_id, user_id')
+            .in('space_id', spaceIds)
+            .neq('user_id', authUser.id),
+        ]);
 
         const chosen =
           (spacesRows ?? []).find((s) => s.status === 'active') ??
@@ -232,17 +288,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
 
           if (chosen.status === 'active') {
-            const { data: membersInSpace } = await client
-              .from('space_members')
-              .select('user_id')
-              .eq('space_id', chosen.id)
-              .neq('user_id', authUser.id);
-
-            const partnerId = membersInSpace?.[0]?.user_id;
+            const partnerId = (membersInFirstSpace ?? []).find((m) => m.space_id === chosen.id)?.user_id;
             if (partnerId) {
               const { data: partnerRow } = await client
                 .from('profiles')
-                .select('id, username, display_name, avatar_url')
+                .select('id, username, display_name')
                 .eq('id', partnerId)
                 .maybeSingle();
 
@@ -251,7 +301,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   id: partnerRow.id,
                   username: partnerRow.username,
                   displayName: partnerRow.display_name,
-                  avatarUrl: partnerRow.avatar_url ?? undefined,
                 });
               }
             }
@@ -259,18 +308,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // 3. Load latest pending invitation
+      // 3. Map latest pending invitation
       let pendingInvitation: PendingInvitation | null = null;
-      const { data: invRows } = await client
-        .from('invitations')
-        .select('id, kind, inviter_id, invitee_id, code, status, expires_at')
-        .or(`inviter_id.eq.${authUser.id},invitee_id.eq.${authUser.id}`)
-        .eq('status', 'pending')
-        .gt('expires_at', new Date().toISOString())
-        .order('created_at', { ascending: false })
-        .limit(1);
-
-      const latestInv = invRows?.[0];
+      const latestInv = invRes.data?.[0];
       if (latestInv) {
         pendingInvitation = {
           id: latestInv.id,
@@ -283,13 +323,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
-      setState({
+      const nextState: AuthState = {
         user: userProfile,
         partner,
         coupleSpace,
         pendingInvitation,
         deletionRequestedAt: profileRow?.deleted_at ?? null,
-      });
+      };
+      writeLiveAuthCache(nextState);
+      setState(nextState);
     } finally {
       setLoading(false);
     }
@@ -484,6 +526,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await notifyAuthAudit('logout');
       const client = getBrowserSupabaseClient();
       await client?.auth.signOut();
+      writeLiveAuthCache(null);
       setState(EMPTY_AUTH_STATE);
       return;
     }

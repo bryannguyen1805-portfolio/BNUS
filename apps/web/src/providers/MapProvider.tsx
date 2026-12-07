@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { getBrowserSupabaseClient } from '@bnus/api';
 import {
   isLocationStale,
@@ -151,9 +152,12 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
     }
   }, [activeSpaceId, mode]);
 
-  // Hydrate real location_shares & saved_places in Live Mode
+  const pathname = usePathname();
+  const isRouteActive = Boolean(pathname?.startsWith('/map'));
+
+  // Hydrate real location_shares & saved_places in Live Mode only when on /map
   useEffect(() => {
-    if (mode !== 'live' || !activeSpaceId || !userId) return;
+    if (mode !== 'live' || !activeSpaceId || !userId || !isRouteActive) return;
     const client = getBrowserSupabaseClient();
     if (!client) return;
 

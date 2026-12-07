@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { isGoogleDriveConfigured, validateImageBatch, type UploadFileDescriptor } from '@bnus/storage-adapter';
 import { useAuth } from '@/providers/AuthProvider';
 import { getBrowserSupabaseClient } from '@bnus/api';
@@ -188,6 +189,8 @@ function loadSpaceMemories(spaceId: string | null): MemoryRecord[] {
 }
 
 export function MemoriesProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isRouteActive = Boolean(pathname?.startsWith('/memories') || pathname?.startsWith('/days'));
   const { mode, coupleSpace, user, partner } = useAuth();
   const activeSpaceId = coupleSpace?.id ?? null;
   const driveMode: 'live' | 'sandbox' = isGoogleDriveConfigured() ? 'live' : 'sandbox';
@@ -270,7 +273,7 @@ export function MemoriesProvider({ children }: { children: React.ReactNode }) {
   }, [mode, activeSpaceId, user, partner]);
 
   useEffect(() => {
-    if (mode !== 'live' || !activeSpaceId || !user) return;
+    if (mode !== 'live' || !activeSpaceId || !user || !isRouteActive) return;
     const client = getBrowserSupabaseClient();
     if (!client) return;
 
