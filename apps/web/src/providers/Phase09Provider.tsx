@@ -73,7 +73,7 @@ interface Phase09ContextValue {
 const Phase09Context = createContext<Phase09ContextValue | null>(null);
 
 export function Phase09Provider({ children }: { children: React.ReactNode }) {
-  const { mode, coupleSpace, user } = useAuth();
+  const { mode, coupleSpace, user, partner } = useAuth();
   const activeSpaceId = coupleSpace?.id ?? null;
   const userId = user?.id ?? null;
 
@@ -220,6 +220,27 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
           open_when_prompt: input.mode === 'open_when' ? input.openWhenPrompt ?? null : null,
         });
         if (error) return { ok: false, error: error.message };
+
+        if (input.mode === 'instant' && partner?.id) {
+          void client.auth.getSession().then(({ data }) => {
+            const accessToken = data.session?.access_token;
+            if (!accessToken) return;
+            void fetch('/api/notifications/letter', {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                spaceId: activeSpaceId,
+                recipientId: partner.id,
+                senderName: user?.displayName ?? 'Người ấy',
+                recipientName: partner.displayName,
+              }),
+            }).catch(() => {});
+          });
+        }
+
         await hydrateLive();
         return { ok: true };
       }
@@ -240,7 +261,7 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({ ...prev, letters: [created, ...prev.letters] }));
       return { ok: true };
     },
-    [mode, activeSpaceId, userId, hydrateLive]
+    [mode, activeSpaceId, userId, user?.displayName, partner?.id, partner?.displayName, hydrateLive]
   );
 
   const openLetter = useCallback(
