@@ -83,7 +83,8 @@ async function searchPhotonSingle(query: string): Promise<{
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as { url?: string };
-    const rawUrl = (body.url ?? '').trim();
+    const rawInput = (body.url ?? '').trim();
+    const rawUrl = rawInput.match(/https:\/\/\S+?(?=https:\/\/|$)/i)?.[0]?.trim() || rawInput;
     if (!rawUrl) {
       return NextResponse.json({ ok: false, error: 'Missing url' }, { status: 400 });
     }
@@ -160,15 +161,46 @@ export async function POST(request: Request) {
     });
     const finalUrl = res.url || rawUrl;
     const html = await res.text();
-    const coords = parseGoogleMapsCoords(finalUrl) || parseGoogleMapsCoords(html) || directCoords;
+    let coords = parseGoogleMapsCoords(finalUrl) || parseGoogleMapsCoords(html) || directCoords;
     const ogTitle = extractMetaContent(html, 'og:title')
       .replace(/\s*[-·|]\s*Google Maps$/i, '')
       .trim();
     const ogDesc = extractMetaContent(html, 'og:description');
     const urlName = extractPlaceNameFromGoogleUrl(finalUrl);
+    let qParam = '';
+    try {
+      qParam = new URL(finalUrl).searchParams.get('q')?.trim() || '';
+    } catch {
+      qParam = '';
+    }
+    const qParts = qParam
+      .split(',')
+      .map((s) => s.replace(/\b\d{5,6}\b/g, '').trim())
+      .filter(Boolean);
+    const qName = qParts[0] || '';
     const placeName =
-      (ogTitle && ogTitle !== 'Google Maps' ? ogTitle : '') || urlName || directName;
-    const district = extractDistrictFromText(`${ogTitle} ${ogDesc} ${finalUrl}`);
+      (ogTitle && ogTitle !== 'Google Maps' ? ogTitle : '') || urlName || directName || qName;
+    let district = extractDistrictFromText(`${ogTitle} ${ogDesc} ${finalUrl} ${qParam}`);
+
+    if (!coords) {
+      const candidates = [
+        qParam.replace(/\b\d{5,6}\b/g, '').trim(),
+        qParts.length > 1 ? qParts.slice(1).join(', ') : '',
+        qParts.length > 2 ? `${qParts[1]}, ${qParts[qParts.length - 1]}` : '',
+        placeName,
+      ].filter((q, idx, arr) => q.length >= 3 && arr.indexOf(q) === idx);
+
+      for (const candidate of candidates) {
+        const found = await searchPhotonSingle(candidate);
+        if (found?.coords) {
+          coords = found.coords;
+          if (!district && found.district) {
+            district = found.district;
+          }
+          break;
+        }
+      }
+    }
 
     if (!coords) {
       return NextResponse.json({ ok: false, error: 'Could not extract coordinates from link' }, { status: 422 });
