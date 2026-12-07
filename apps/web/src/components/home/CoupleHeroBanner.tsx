@@ -6,14 +6,10 @@ import {
   CalendarHeart,
   Camera,
   ChevronDown,
-  Coffee,
   Heart,
   ImagePlus,
-  Moon,
   MoveVertical,
   RefreshCw,
-  Sparkles,
-  Star,
   Volume2,
   VolumeX,
   X,
@@ -25,7 +21,6 @@ import {
   getTodayIsoInTimezone,
   getUpcomingAutoMilestones,
   type CuratedFrameStyle,
-  type MicroBurstKind,
 } from '@bnus/core';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
@@ -117,7 +112,6 @@ export function CoupleHeroBanner() {
     warmGlowActive,
     uploadTodayFrame,
     sendTactilePulse,
-    sendMicroBurst,
   } = useRituals();
 
   const coverInputRef = useRef<HTMLInputElement | null>(null);
@@ -140,7 +134,6 @@ export function CoupleHeroBanner() {
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [holdingHeart, setHoldingHeart] = useState(false);
   const [waveBurstActive, setWaveBurstActive] = useState(false);
-  const [flyingBurst, setFlyingBurst] = useState<{ id: number; kind: MicroBurstKind } | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     try {
@@ -300,13 +293,6 @@ export function CoupleHeroBanner() {
       clearTimeout(holdTimerRef.current);
       holdTimerRef.current = null;
     }
-  }
-
-  function handleSendMicroBurst(kind: MicroBurstKind) {
-    sendMicroBurst(kind);
-    triggerWaveAndSound();
-    setFlyingBurst({ id: Date.now(), kind });
-    setTimeout(() => setFlyingBurst(null), 800);
   }
 
   function toggleHeartbeatSound() {
@@ -685,49 +671,6 @@ export function CoupleHeroBanner() {
               />
             </div>
           )}
-
-          {/* Compact Micro-Burst Bar + Daily Energy Ring */}
-          <div className="mx-auto mt-3.5 max-w-sm rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/75 px-3 py-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                {(
-                  [
-                    { kind: 'heart', icon: Heart, color: 'text-[#FF7FA3]', label: 'Tim' },
-                    { kind: 'sparkle', icon: Sparkles, color: 'text-[#08C9E8]', label: 'Lấp lánh' },
-                    { kind: 'coffee', icon: Coffee, color: 'text-amber-500', label: 'Cà phê' },
-                    { kind: 'moon', icon: Moon, color: 'text-indigo-400', label: 'Ngủ ngon' },
-                    { kind: 'star', icon: Star, color: 'text-yellow-500', label: 'Tự hào' },
-                  ] as const
-                ).map((item) => {
-                  const Icon = item.icon;
-                  const isFlying = flyingBurst?.kind === item.kind;
-                  return (
-                    <button
-                      key={item.kind}
-                      type="button"
-                      onClick={() => handleSendMicroBurst(item.kind)}
-                      title={item.label}
-                      aria-label={item.label}
-                      className={`relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-all hover:scale-110 hover:border-[#08C9E8] active:scale-90 ${item.color} ${
-                        isFlying ? '-translate-y-3 scale-125 opacity-70' : ''
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="flex items-center gap-1.5 text-[10px] font-bold text-[var(--text-secondary)]">
-                <div className="h-2 w-14 overflow-hidden rounded-full bg-[var(--border-subtle)]">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#08C9E8] to-[#FF7FA3] transition-all duration-500"
-                    style={{ width: `${Math.min(100, touchCountToday * 5)}%` }}
-                  />
-                </div>
-                <span>{Math.min(100, touchCountToday * 5)}%</span>
-              </div>
-            </div>
-          </div>
 
           {/* Bottom Row: Next Milestone + Gentle Scroll Cue to Today's Rituals */}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
