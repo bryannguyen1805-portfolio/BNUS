@@ -6,10 +6,16 @@ import {
   CalendarHeart,
   Camera,
   ChevronDown,
+  Coffee,
   Heart,
   ImagePlus,
+  Moon,
   MoveVertical,
   RefreshCw,
+  Sparkles,
+  Star,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import {
@@ -19,6 +25,7 @@ import {
   getTodayIsoInTimezone,
   getUpcomingAutoMilestones,
   type CuratedFrameStyle,
+  type MicroBurstKind,
 } from '@bnus/core';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
@@ -31,6 +38,39 @@ function getInitials(name: string, fallback: string): string {
   if (parts.length === 0) return fallback;
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function playHeartbeatSound() {
+  if (typeof window === 'undefined') return;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return;
+  try {
+    const ctx = new AudioCtx();
+    const thump = (delay: number, startFreq: number, peakGain: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t0 = ctx.currentTime + delay;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(startFreq, t0);
+      osc.frequency.exponentialRampToValueAtTime(32, t0 + 0.14);
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.exponentialRampToValueAtTime(peakGain, t0 + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.17);
+    };
+    thump(0, 64, 0.28);
+    thump(0.16, 54, 0.2);
+    setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 600);
+  } catch {
+    // ignore autoplay restriction
+  }
 }
 
 export function CoupleHeroBanner() {
@@ -77,6 +117,7 @@ export function CoupleHeroBanner() {
     warmGlowActive,
     uploadTodayFrame,
     sendTactilePulse,
+    sendMicroBurst,
   } = useRituals();
 
   const coverInputRef = useRef<HTMLInputElement | null>(null);
@@ -98,6 +139,22 @@ export function CoupleHeroBanner() {
   const [editingBday, setEditingBday] = useState<'me' | 'partner' | null>(null);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [holdingHeart, setHoldingHeart] = useState(false);
+  const [waveBurstActive, setWaveBurstActive] = useState(false);
+  const [flyingBurst, setFlyingBurst] = useState<{ id: number; kind: MicroBurstKind } | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return window.localStorage?.getItem('bnus-heartbeat-sound') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    if (warmGlowActive && soundEnabled) {
+      playHeartbeatSound();
+    }
+  }, [warmGlowActive, soundEnabled]);
 
   const todayIso = getTodayIsoInTimezone('Asia/Ho_Chi_Minh');
   const breakdown = calculateRelationshipBreakdown(startDate, todayIso);
@@ -222,10 +279,17 @@ export function CoupleHeroBanner() {
     setRingPosition(order[(idx + 1) % order.length]);
   }
 
+  function triggerWaveAndSound() {
+    setWaveBurstActive(true);
+    setTimeout(() => setWaveBurstActive(false), 1100);
+    if (soundEnabled) playHeartbeatSound();
+  }
+
   function startHeartHold() {
     setHoldingHeart(true);
     holdTimerRef.current = setTimeout(() => {
       sendTactilePulse();
+      triggerWaveAndSound();
       setHoldingHeart(false);
     }, 500);
   }
@@ -238,17 +302,44 @@ export function CoupleHeroBanner() {
     }
   }
 
+  function handleSendMicroBurst(kind: MicroBurstKind) {
+    sendMicroBurst(kind);
+    triggerWaveAndSound();
+    setFlyingBurst({ id: Date.now(), kind });
+    setTimeout(() => setFlyingBurst(null), 800);
+  }
+
+  function toggleHeartbeatSound() {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage?.setItem('bnus-heartbeat-sound', next ? 'on' : 'off');
+      } catch {
+        // ignore storage error
+      }
+      if (next) playHeartbeatSound();
+      return next;
+    });
+  }
+
   const hasNewToday = Boolean(partnerFrame || (partnerAnswered && !myChoice));
 
   return (
     <>
       <section
-        className={`overflow-hidden rounded-none border-x-0 border-t-0 border-b bg-[var(--bg-surface)] shadow-[var(--shadow-card)] transition-all duration-500 lg:rounded-[30px] lg:border ${
-          warmGlowActive
-            ? 'border-[#FF7FA3] shadow-[0_0_40px_rgba(255,127,163,0.4)] ring-2 ring-[#FF7FA3]/40'
+        className={`relative overflow-hidden rounded-none border-x-0 border-t-0 border-b bg-[var(--bg-surface)] shadow-[var(--shadow-card)] transition-all duration-500 lg:rounded-[30px] lg:border ${
+          warmGlowActive || waveBurstActive
+            ? 'border-[#FF7FA3] shadow-[0_0_45px_rgba(8,201,232,0.28),0_0_50px_rgba(255,127,163,0.42)] ring-2 ring-[#FF7FA3]/45'
             : 'border-[var(--border-subtle)]'
         }`}
       >
+        {/* Cyan/Rose Expanding Wave Ripple Overlay when pulsing */}
+        {(holdingHeart || warmGlowActive || waveBurstActive) && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 animate-pulse bg-[radial-gradient(circle_at_50%_68%,rgba(8,201,232,0.20),rgba(255,127,163,0.24)_42%,transparent_74%)]"
+          />
+        )}
         {/* Full-Screen Dominant Couple Wallpaper + Positionable Counter Ring */}
         <div
           className={`relative flex min-h-[calc(100dvh-13.5rem)] flex-col items-center bg-cover bg-center px-4 sm:min-h-[calc(100dvh-12rem)] xl:min-h-[480px] ${
@@ -435,15 +526,30 @@ export function CoupleHeroBanner() {
               </button>
             </div>
 
-            {/* Center Press & Hold Heart = Tactile Miss-You Pulse */}
-            <div className="flex flex-col items-center pt-2">
+            {/* Center Press & Hold Heart = Tactile Miss-You Pulse + Cyan/Rose Wave + Optional Sound */}
+            <div className="relative flex flex-col items-center pt-2">
+              {(holdingHeart || warmGlowActive || waveBurstActive) && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1 h-14 w-14 animate-ping rounded-full bg-[#08C9E8]/35"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1 h-12 w-12 animate-ping rounded-full bg-[#FF7FA3]/40 [animation-delay:150ms]"
+                  />
+                </>
+              )}
               <button
                 type="button"
                 onPointerDown={startHeartHold}
                 onPointerUp={endHeartHold}
                 onPointerLeave={endHeartHold}
                 onClick={() => {
-                  if (!holdingHeart) sendTactilePulse();
+                  if (!holdingHeart) {
+                    sendTactilePulse();
+                    triggerWaveAndSound();
+                  }
                 }}
                 title={
                   locale === 'vi'
@@ -451,19 +557,40 @@ export function CoupleHeroBanner() {
                     : `Tap or hold to send a pulse to ${partnerName}`
                 }
                 aria-label={locale === 'vi' ? 'Gửi nhịp nhớ' : 'Send tactile pulse'}
-                className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#FF7FA3]/15 text-[#FF7FA3] transition-transform select-none hover:scale-110 active:scale-90 ${
-                  holdingHeart || warmGlowActive ? 'scale-125 bg-[#FF7FA3]/25 ring-4 ring-[#FF7FA3]/30' : ''
+                className={`relative z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#08C9E8]/20 to-[#FF7FA3]/25 text-[#FF7FA3] transition-transform select-none hover:scale-110 active:scale-90 ${
+                  holdingHeart || warmGlowActive || waveBurstActive
+                    ? 'scale-125 ring-4 ring-[#08C9E8]/40'
+                    : ''
                 }`}
               >
                 <Heart className="h-5 w-5 fill-[#FF7FA3]" />
               </button>
-              <span className="mt-1 text-[10px] font-bold text-[var(--text-muted)]">
-                {touchCountToday > 0
-                  ? `${touchCountToday} ${locale === 'vi' ? 'nhịp' : 'pulses'}`
-                  : locale === 'vi'
-                    ? 'Gửi nhịp'
-                    : 'Pulse'}
-              </span>
+              <div className="mt-1 flex items-center gap-1">
+                <span className="text-[10px] font-bold text-[var(--text-muted)]">
+                  {touchCountToday > 0
+                    ? `${touchCountToday} ${locale === 'vi' ? 'nhịp' : 'pulses'}`
+                    : locale === 'vi'
+                      ? 'Gửi nhịp'
+                      : 'Pulse'}
+                </span>
+                <button
+                  type="button"
+                  onClick={toggleHeartbeatSound}
+                  title={
+                    soundEnabled
+                      ? locale === 'vi'
+                        ? 'Tắt âm thanh nhịp tim'
+                        : 'Mute heartbeat sound'
+                      : locale === 'vi'
+                        ? 'Bật âm thanh nhịp tim'
+                        : 'Enable heartbeat sound'
+                  }
+                  aria-label={soundEnabled ? 'Mute heartbeat sound' : 'Enable heartbeat sound'}
+                  className="cursor-pointer rounded-full p-0.5 text-[var(--text-muted)] transition-colors hover:text-[#075BEE] dark:hover:text-[#08C9E8]"
+                >
+                  {soundEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+                </button>
+              </div>
             </div>
 
             {/* Partner Avatar, Real Name & Zodiac */}
@@ -558,6 +685,49 @@ export function CoupleHeroBanner() {
               />
             </div>
           )}
+
+          {/* Compact Micro-Burst Bar + Daily Energy Ring */}
+          <div className="mx-auto mt-3.5 max-w-sm rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/75 px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { kind: 'heart', icon: Heart, color: 'text-[#FF7FA3]', label: 'Tim' },
+                    { kind: 'sparkle', icon: Sparkles, color: 'text-[#08C9E8]', label: 'Lấp lánh' },
+                    { kind: 'coffee', icon: Coffee, color: 'text-amber-500', label: 'Cà phê' },
+                    { kind: 'moon', icon: Moon, color: 'text-indigo-400', label: 'Ngủ ngon' },
+                    { kind: 'star', icon: Star, color: 'text-yellow-500', label: 'Tự hào' },
+                  ] as const
+                ).map((item) => {
+                  const Icon = item.icon;
+                  const isFlying = flyingBurst?.kind === item.kind;
+                  return (
+                    <button
+                      key={item.kind}
+                      type="button"
+                      onClick={() => handleSendMicroBurst(item.kind)}
+                      title={item.label}
+                      aria-label={item.label}
+                      className={`relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-all hover:scale-110 hover:border-[#08C9E8] active:scale-90 ${item.color} ${
+                        isFlying ? '-translate-y-3 scale-125 opacity-70' : ''
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-1.5 text-[10px] font-bold text-[var(--text-secondary)]">
+                <div className="h-2 w-14 overflow-hidden rounded-full bg-[var(--border-subtle)]">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#08C9E8] to-[#FF7FA3] transition-all duration-500"
+                    style={{ width: `${Math.min(100, touchCountToday * 5)}%` }}
+                  />
+                </div>
+                <span>{Math.min(100, touchCountToday * 5)}%</span>
+              </div>
+            </div>
+          </div>
 
           {/* Bottom Row: Next Milestone + Gentle Scroll Cue to Today's Rituals */}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
