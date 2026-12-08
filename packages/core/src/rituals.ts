@@ -286,3 +286,154 @@ export function findOnThisDayItems(
     }))
     .sort((a, b) => a.yearsAgo - b.yearsAgo);
 }
+
+export type StreakTier = 'idle' | 'amber' | 'orange' | 'rose' | 'cyan';
+export type StreakTodayStatus = 'lit' | 'waiting_partner' | 'waiting_me' | 'idle';
+
+export interface CoupleStreakSummary {
+  currentStreak: number;
+  bestStreak: number;
+  tier: StreakTier;
+  todayStatus: StreakTodayStatus;
+  meActiveToday: boolean;
+  partnerActiveToday: boolean;
+  gracePerWeek: number;
+  graceUsedThisWeek: number;
+  graceRemainingThisWeek: number;
+  nextMilestone: number;
+}
+
+function getStreakTier(streak: number): StreakTier {
+  if (streak >= 30) return 'cyan';
+  if (streak >= 10) return 'rose';
+  if (streak >= 3) return 'orange';
+  if (streak >= 1) return 'amber';
+  return 'idle';
+}
+
+function getNextStreakMilestone(streak: number): number {
+  const milestones = [3, 10, 30, 50, 100, 365];
+  for (const m of milestones) {
+    if (streak < m) return m;
+  }
+  return Math.ceil((streak + 1) / 100) * 100;
+}
+
+/**
+ * Computes TikTok-style couple streak:
+ * - Both partners must interact on a day for that day to ignite (+1 streak).
+ * - Automatic Grace Shield: up to `gracePerWeek` (default 3) missed days per 7-day window
+ *   can be bridged without breaking the streak.
+ */
+export function computeCoupleStreak(params: {
+  bothCompletedDates: string[];
+  todayIso: string;
+  meActiveToday: boolean;
+  partnerActiveToday: boolean;
+  gracePerWeek?: number;
+}): CoupleStreakSummary {
+  const {
+    bothCompletedDates,
+    todayIso,
+    meActiveToday,
+    partnerActiveToday,
+    gracePerWeek = 3,
+  } = params;
+
+  const bothSet = new Set(bothCompletedDates);
+  const bothActiveToday = (meActiveToday && partnerActiveToday) || bothSet.has(todayIso);
+
+  const todayStatus: StreakTodayStatus = bothActiveToday
+    ? 'lit'
+    : meActiveToday && !partnerActiveToday
+      ? 'waiting_partner'
+      : !meActiveToday && partnerActiveToday
+        ? 'waiting_me'
+        : 'idle';
+
+  // Walk backwards from yesterday (-1) up to 365 days using pending grace bridges
+  let pastStreak = 0;
+  let committedGraceThisWeek = 0;
+  const pendingGraceByBucket: Record<number, number> = {};
+  const usedGraceByBucket: Record<number, number> = {};
+
+  for (let daysAgo = 1; daysAgo <= 365; daysAgo++) {
+    const iso = shiftIsoDate(todayIso, -daysAgo);
+    const bucket = Math.floor((daysAgo - 1) / 7);
+
+    if (bothSet.has(iso)) {
+      // Commit any pending grace shields that bridged to this lit day
+      for (const [bKey, count] of Object.entries(pendingGraceByBucket)) {
+        const bNum = Number(bKey);
+        usedGraceByBucket[bNum] = (usedGraceByBucket[bNum] ?? 0) + count;
+        if (bNum === 0) {
+          committedGraceThisWeek += count;
+        }
+        delete pendingGraceByBucket[bNum];
+      }
+      pastStreak += 1;
+    } else {
+      const alreadyUsed = (usedGraceByBucket[bucket] ?? 0) + (pendingGraceByBucket[bucket] ?? 0);
+      if (alreadyUsed >= gracePerWeek) {
+        break;
+      }
+      pendingGraceByBucket[bucket] = (pendingGraceByBucket[bucket] ?? 0) + 1;
+    }
+  }
+
+  const currentStreak = pastStreak + (bothActiveToday ? 1 : 0);
+
+  // Compute historical best streak across all recorded dates
+  let bestStreak = currentStreak;
+  if (bothCompletedDates.length > 0) {
+    const sortedAsc = Array.from(bothSet).sort();
+    let running = 0;
+    const windowMisses: number[] = [];
+
+    for (let i = 0; i < sortedAsc.length; i++) {
+      if (i === 0) {
+        running = 1;
+      } else {
+        const prev = sortedAsc[i - 1];
+        const curr = sortedAsc[i];
+        const prevMs = Date.parse(`${prev}T00:00:00Z`);
+        const currMs = Date.parse(`${curr}T00:00:00Z`);
+        const gapDays = Math.max(0, Math.round((currMs - prevMs) / 86_400_000) - 1);
+
+        if (gapDays === 0) {
+          running += 1;
+        } else if (gapDays <= gracePerWeek) {
+          // Check 7-day rolling miss count
+          const currDayIdx = Math.round(currMs / 86_400_000);
+          for (let g = 1; g <= gapDays; g++) {
+            windowMisses.push(currDayIdx - g);
+          }
+          const recentMisses = windowMisses.filter((d) => currDayIdx - d < 7);
+          if (recentMisses.length <= gracePerWeek) {
+            running += 1;
+          } else {
+            running = 1;
+            windowMisses.length = 0;
+          }
+        } else {
+          running = 1;
+          windowMisses.length = 0;
+        }
+      }
+      if (running > bestStreak) bestStreak = running;
+    }
+  }
+
+  return {
+    currentStreak,
+    bestStreak,
+    tier: getStreakTier(currentStreak),
+    todayStatus,
+    meActiveToday,
+    partnerActiveToday,
+    gracePerWeek,
+    graceUsedThisWeek: committedGraceThisWeek,
+    graceRemainingThisWeek: Math.max(0, gracePerWeek - committedGraceThisWeek),
+    nextMilestone: getNextStreakMilestone(currentStreak),
+  };
+}

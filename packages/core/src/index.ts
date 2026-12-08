@@ -30,6 +30,7 @@ export {
   DAILY_PROMPTS,
   getDailyPromptForDate,
   computeWeeklyRhythm,
+  computeCoupleStreak,
   findOnThisDayItems,
 } from './rituals';
 export type {
@@ -39,6 +40,9 @@ export type {
   DailyPromptItem,
   CuratedFrameOption,
   RhythmDaySlot,
+  StreakTier,
+  StreakTodayStatus,
+  CoupleStreakSummary,
   OnThisDayCandidate,
   OnThisDayMatch,
 } from './rituals';

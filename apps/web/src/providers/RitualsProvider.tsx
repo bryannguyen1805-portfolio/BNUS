@@ -42,6 +42,9 @@ interface RitualsPersistedState {
   myFrame: DailyFrameEntry | null;
   partnerFrame: DailyFrameEntry | null;
   completedDates: string[];
+  bothCompletedDates?: string[];
+  meTouchedToday?: boolean;
+  partnerTouchedToday?: boolean;
   touchCountToday: number;
 }
 
@@ -56,6 +59,9 @@ function createEmptyRitualsState(todayIso: string): RitualsPersistedState {
     myFrame: null,
     partnerFrame: null,
     completedDates: [],
+    bothCompletedDates: [],
+    meTouchedToday: false,
+    partnerTouchedToday: false,
     touchCountToday: 0,
   };
 }
@@ -71,6 +77,7 @@ function loadLocalRituals(spaceId: string | null, todayIso: string): RitualsPers
         return {
           ...createEmptyRitualsState(todayIso),
           completedDates: parsed.completedDates ?? [],
+          bothCompletedDates: parsed.bothCompletedDates ?? [],
         };
       }
     } catch {
@@ -93,6 +100,9 @@ interface RitualsContextValue {
   myFrame: DailyFrameEntry | null;
   partnerFrame: DailyFrameEntry | null;
   completedDates: string[];
+  bothCompletedDates: string[];
+  meActiveToday: boolean;
+  partnerActiveToday: boolean;
   touchCountToday: number;
   warmGlowActive: boolean;
   recentBursts: IncomingPulseEvent[];
@@ -206,10 +216,10 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         .eq('frame_date', todayIso),
       client
         .from('space_rhythms')
-        .select('rhythm_date, completed_rituals, touch_count')
+        .select('rhythm_date, completed_rituals, touch_count, actor_ids')
         .eq('space_id', activeSpaceId)
         .order('rhythm_date', { ascending: false })
-        .limit(14),
+        .limit(180),
     ]);
 
     const promptRow = Array.isArray(promptRes.data) ? promptRes.data[0] : null;
@@ -218,7 +228,15 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
     const completedDates = (rhythmRes.data ?? [])
       .filter((r) => (r.completed_rituals ?? 0) > 0 || (r.touch_count ?? 0) > 0)
       .map((r) => String(r.rhythm_date));
+    const bothCompletedDates = (rhythmRes.data ?? [])
+      .filter((r) => Array.isArray(r.actor_ids) && r.actor_ids.length >= 2)
+      .map((r) => String(r.rhythm_date));
     const todayRhythm = (rhythmRes.data ?? []).find((r) => String(r.rhythm_date) === todayIso);
+    const todayActors = Array.isArray(todayRhythm?.actor_ids)
+      ? todayRhythm.actor_ids.map(String)
+      : [];
+    const meTouchedFromDb = todayActors.includes(userId);
+    const partnerTouchedFromDb = todayActors.some((id) => id !== userId);
 
     setState((prev) => ({
       promptDate: todayIso,
@@ -252,6 +270,10 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
           }
         : null,
       completedDates: completedDates.length > 0 ? completedDates : prev.completedDates,
+      bothCompletedDates:
+        bothCompletedDates.length > 0 ? bothCompletedDates : (prev.bothCompletedDates ?? []),
+      meTouchedToday: meTouchedFromDb || Boolean(prev.meTouchedToday),
+      partnerTouchedToday: partnerTouchedFromDb || Boolean(prev.partnerTouchedToday),
       touchCountToday: todayRhythm?.touch_count ?? prev.touchCountToday,
     }));
   }, [mode, activeSpaceId, userId, todayIso]);
@@ -275,6 +297,10 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
           senderName: String(payload.senderName ?? 'Partner'),
           ts: Date.now(),
         });
+        setState((prev) => ({
+          ...prev,
+          partnerTouchedToday: true,
+        }));
       })
       .on(
         'postgres_changes',
@@ -325,6 +351,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         myChoice: choice,
         myGuess: guess ?? prev.myGuess ?? null,
+        meTouchedToday: true,
         completedDates: markTodayCompleted(prev),
       }));
       emitCoupleEnergy(bonusBothAnswered ? 35 : 15, bonusBothAnswered ? 22 : 12);
@@ -369,6 +396,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         myFrame: entry,
+        meTouchedToday: true,
         completedDates: markTodayCompleted(prev),
       }));
       emitCoupleEnergy(15, 12);
@@ -486,6 +514,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
     emitCoupleEnergy(5, 4);
     setState((prev) => ({
       ...prev,
+      meTouchedToday: true,
       touchCountToday: prev.touchCountToday + 1,
       completedDates: markTodayCompleted(prev),
     }));
@@ -563,6 +592,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
       emitCoupleEnergy(5, 4);
       setState((prev) => ({
         ...prev,
+        meTouchedToday: true,
         touchCountToday: prev.touchCountToday + 1,
         completedDates: markTodayCompleted(prev),
       }));
@@ -593,6 +623,10 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
 
   const bothAnswered = Boolean(state.myChoice && state.partnerAnswered && state.partnerChoice);
   const matched = bothAnswered ? state.myChoice === state.partnerChoice : null;
+  const meActiveToday = Boolean(state.meTouchedToday || state.myChoice || state.myFrame);
+  const partnerActiveToday = Boolean(
+    state.partnerTouchedToday || state.partnerAnswered || state.partnerFrame
+  );
 
   return (
     <RitualsContext.Provider
@@ -609,6 +643,9 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         myFrame: state.myFrame,
         partnerFrame: state.partnerFrame,
         completedDates: state.completedDates,
+        bothCompletedDates: state.bothCompletedDates ?? [],
+        meActiveToday,
+        partnerActiveToday,
         touchCountToday: state.touchCountToday,
         warmGlowActive,
         recentBursts,

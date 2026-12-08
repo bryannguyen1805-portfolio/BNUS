@@ -32,6 +32,7 @@ import {
   playHeartbeatSound,
 } from './heroUtils';
 import { LocketCameraModal } from './LocketCameraModal';
+import { StreakFlameBadge } from './StreakFlameBadge';
 
 export function CoupleHeroBanner() {
   const { locale, formatDate } = useI18n();
@@ -514,6 +515,7 @@ export function CoupleHeroBanner() {
                   {soundEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
                 </button>
               </div>
+              <StreakFlameBadge myName={myName} partnerName={partnerName} />
             </div>
 
             {/* Partner Avatar, Real Name & Zodiac */}
