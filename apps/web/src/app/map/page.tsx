@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Check,
   Crosshair,
@@ -45,6 +46,12 @@ import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { useRituals } from '@/providers/RitualsProvider';
 import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
 
+const MysteryCardsPickerModal = dynamic(
+  () =>
+    import('@/components/map/MysteryCardsPickerModal').then((m) => m.MysteryCardsPickerModal),
+  { ssr: false }
+);
+
 function getInitials(name?: string | null, fallback = 'BN'): string {
   if (!name) return fallback;
   const cleaned = name.replace(/\([^)]*\)/g, '').trim();
@@ -87,6 +94,7 @@ export default function MapPage() {
   const [districtFilter, setDistrictFilter] = useState<string>('all');
   const [searchPlaceQuery, setSearchPlaceQuery] = useState<string>('');
   const [visiblePlaceCount, setVisiblePlaceCount] = useState<number>(5);
+  const [mysteryPickerOpen, setMysteryPickerOpen] = useState(false);
   const [editingPlaceId, setEditingPlaceId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editCategory, setEditCategory] = useState<PlaceCategory>('food');
@@ -356,17 +364,7 @@ export default function MapPage() {
                 variant="soft"
                 size="sm"
                 className="shrink-0 whitespace-nowrap"
-                onClick={() => {
-                  const pool = sortedPlaces.filter((p) => p.status === 'want');
-                  const source = pool.length > 0 ? pool : sortedPlaces;
-                  const chosen = source[Math.floor(Math.random() * source.length)];
-                  if (chosen) {
-                    setPickedSpot({ id: chosen.id, name: chosen.name, district: chosen.district });
-                    setSelectedPlaceId(chosen.id);
-                    setPartnerFocused(false);
-                    mapControllerRef.current?.flyTo(chosen.coords, { zoom: 16, pitch: 36 });
-                  }
-                }}
+                onClick={() => setMysteryPickerOpen(true)}
               >
                 <Dices className="h-3.5 w-3.5 text-[#FF7FA3]" />
                 <span>
@@ -963,6 +961,21 @@ export default function MapPage() {
             </div>
           </Card>
         </div>
+      )}
+      {mysteryPickerOpen && (
+        <MysteryCardsPickerModal
+          open={mysteryPickerOpen}
+          locale={locale}
+          places={sortedPlaces}
+          categoryFilter={categoryFilter}
+          onClose={() => setMysteryPickerOpen(false)}
+          onFocusPlace={(chosen) => {
+            setPickedSpot({ id: chosen.id, name: chosen.name, district: chosen.district });
+            setSelectedPlaceId(chosen.id);
+            setPartnerFocused(false);
+            mapControllerRef.current?.flyTo(chosen.coords, { zoom: 16, pitch: 36 });
+          }}
+        />
       )}
     </div>
     </CoupleSpaceGate>
