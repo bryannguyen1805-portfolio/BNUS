@@ -112,6 +112,23 @@ export function CompanionPetCard() {
   const [draftName, setDraftName] = useState(pet.name);
   const [happyPulse, setHappyPulse] = useState(false);
 
+  const moodLabel =
+    pet.hunger >= 85
+      ? locale === 'vi'
+        ? '✨ Phấn khích lấp lánh'
+        : '✨ Sparkling Happy'
+      : pet.hunger >= 55
+        ? locale === 'vi'
+          ? '💛 Đang vui vẻ'
+          : '💛 Feeling Cheerful'
+        : pet.hunger >= 30
+          ? locale === 'vi'
+            ? '😌 Thư giãn'
+            : '😌 Relaxed'
+          : locale === 'vi'
+            ? '🥺 Hơi đói bụng'
+            : '🥺 A Little Hungry';
+
   function handleFeed() {
     feedPet();
     setHappyPulse(true);
@@ -138,7 +155,7 @@ export function CompanionPetCard() {
 
       <div className="flex flex-col items-center gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 sm:flex-row">
         <div className="shrink-0">
-          <MinimalBnusCatSvg accessory={pet.accessory} happyPulse={happyPulse} />
+          <MinimalBnusCatSvg accessory={pet.accessory} happyPulse={happyPulse || pet.hunger >= 85} />
         </div>
 
         <div className="w-full min-w-0 flex-1 space-y-2.5 text-center sm:text-left">
@@ -179,7 +196,9 @@ export function CompanionPetCard() {
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)]">
               <span>XP {levelInfo.currentLevelXp}/{levelInfo.nextLevelXp}</span>
-              <span>{locale === 'vi' ? `Độ vui ${pet.hunger}%` : `Mood ${pet.hunger}%`}</span>
+              <span>
+                {moodLabel} · {pet.hunger}%
+              </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]">
               <div
@@ -192,11 +211,16 @@ export function CompanionPetCard() {
             </div>
           </div>
 
-          <div className="pt-0.5">
+          <div className="space-y-1.5 pt-0.5">
             <Button variant="primary" size="sm" onClick={handleFeed}>
               <Utensils className="h-3.5 w-3.5" />
               {locale === 'vi' ? 'Cho ăn & Chơi (+15 XP)' : 'Feed & Play (+15 XP)'}
             </Button>
+            <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+              {locale === 'vi'
+                ? 'Câu hỏi hằng ngày, Today’s Frame, Hộp thư & Nhịp tim cũng tự động cộng XP cho bé.'
+                : 'Daily Question, Today’s Frame, Love Letters & Heart Pulse also feed your pet.'}
+            </p>
           </div>
         </div>
       </div>

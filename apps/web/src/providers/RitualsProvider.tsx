@@ -109,6 +109,11 @@ interface RitualsContextValue {
   sendMicroBurst: (kind: MicroBurstKind) => void;
 }
 
+function emitCoupleEnergy(xp: number, hunger: number) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent('bnus:couple-energy', { detail: { xp, hunger } }));
+}
+
 const RitualsContext = createContext<RitualsContextValue | null>(null);
 
 export function RitualsProvider({ children }: { children: React.ReactNode }) {
@@ -315,12 +320,14 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
 
   const submitDailyChoice = useCallback(
     async (choice: DailyChoice, guess?: DailyChoice | null) => {
+      const bonusBothAnswered = state.partnerAnswered;
       setState((prev) => ({
         ...prev,
         myChoice: choice,
         myGuess: guess ?? prev.myGuess ?? null,
         completedDates: markTodayCompleted(prev),
       }));
+      emitCoupleEnergy(bonusBothAnswered ? 35 : 15, bonusBothAnswered ? 22 : 12);
 
       if (mode === 'live' && activeSpaceId && userId) {
         const client = getBrowserSupabaseClient();
@@ -343,7 +350,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         await hydrateLiveRituals();
       }
     },
-    [mode, activeSpaceId, userId, todayIso, markTodayCompleted, hydrateLiveRituals]
+    [mode, activeSpaceId, userId, todayIso, markTodayCompleted, hydrateLiveRituals, state.partnerAnswered]
   );
 
   const uploadTodayFrame = useCallback(
@@ -364,6 +371,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         myFrame: entry,
         completedDates: markTodayCompleted(prev),
       }));
+      emitCoupleEnergy(15, 12);
 
       if (mode === 'live' && activeSpaceId && userId) {
         let finalImageUrl = input.imageUrl;
@@ -404,7 +412,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         await hydrateLiveRituals();
       }
     },
-    [mode, activeSpaceId, userId, todayIso, markTodayCompleted, hydrateLiveRituals]
+    [mode, activeSpaceId, userId, todayIso, markTodayCompleted, hydrateLiveRituals, state.partnerAnswered]
   );
 
   const updateMyFrameStyle = useCallback(
@@ -475,6 +483,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
       ts: Date.now(),
     };
     triggerVisualPulse(evt);
+    emitCoupleEnergy(5, 4);
     setState((prev) => ({
       ...prev,
       touchCountToday: prev.touchCountToday + 1,
@@ -551,6 +560,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         ts: Date.now(),
       };
       triggerVisualPulse(evt);
+      emitCoupleEnergy(5, 4);
       setState((prev) => ({
         ...prev,
         touchCountToday: prev.touchCountToday + 1,

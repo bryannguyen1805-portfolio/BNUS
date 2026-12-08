@@ -194,6 +194,23 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
     [mode, activeSpaceId]
   );
 
+  const grantPetEnergy = useCallback(
+    (deltaXp: number, hungerBoost = 10) => {
+      if (deltaXp <= 0 && hungerBoost <= 0) return;
+      setState((prev) => {
+        const nextPet: CompanionPetState = {
+          ...prev.pet,
+          xp: prev.pet.xp + Math.max(0, deltaXp),
+          hunger: Math.min(100, prev.pet.hunger + Math.max(0, hungerBoost)),
+          lastFedAt: new Date().toISOString(),
+        };
+        persistPet(nextPet);
+        return { ...prev, pet: nextPet };
+      });
+    },
+    [persistPet]
+  );
+
   const sendLetter = useCallback(
     async (input: {
       title: string;
@@ -242,6 +259,7 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
         }
 
         await hydrateLive();
+        grantPetEnergy(10, 8);
         return { ok: true };
       }
 
@@ -259,9 +277,10 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
       };
       setState((prev) => ({ ...prev, letters: [created, ...prev.letters] }));
+      grantPetEnergy(10, 8);
       return { ok: true };
     },
-    [mode, activeSpaceId, userId, user?.displayName, partner?.id, partner?.displayName, hydrateLive]
+    [mode, activeSpaceId, userId, user?.displayName, partner?.id, partner?.displayName, hydrateLive, grantPetEnergy]
   );
 
   const openLetter = useCallback(
@@ -287,18 +306,20 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
     [mode, state.letters, hydrateLive]
   );
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleCoupleEnergy = (event: Event) => {
+      const detail = (event as CustomEvent<{ xp?: number; hunger?: number }>).detail;
+      if (!detail) return;
+      grantPetEnergy(detail.xp ?? 0, detail.hunger ?? 0);
+    };
+    window.addEventListener('bnus:couple-energy', handleCoupleEnergy);
+    return () => window.removeEventListener('bnus:couple-energy', handleCoupleEnergy);
+  }, [grantPetEnergy]);
+
   const feedPet = useCallback(() => {
-    setState((prev) => {
-      const nextPet: CompanionPetState = {
-        ...prev.pet,
-        xp: prev.pet.xp + 15,
-        hunger: Math.min(100, prev.pet.hunger + 20),
-        lastFedAt: new Date().toISOString(),
-      };
-      persistPet(nextPet);
-      return { ...prev, pet: nextPet };
-    });
-  }, [persistPet]);
+    grantPetEnergy(15, 20);
+  }, [grantPetEnergy]);
 
   const renamePet = useCallback(
     (name: string) => {
