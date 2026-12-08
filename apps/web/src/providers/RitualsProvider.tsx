@@ -35,8 +35,10 @@ export interface IncomingPulseEvent {
 interface RitualsPersistedState {
   promptDate: string;
   myChoice: DailyChoice | null;
+  myGuess?: DailyChoice | null;
   partnerAnswered: boolean;
   partnerChoice: DailyChoice | null;
+  partnerGuess?: DailyChoice | null;
   myFrame: DailyFrameEntry | null;
   partnerFrame: DailyFrameEntry | null;
   completedDates: string[];
@@ -47,8 +49,10 @@ function createEmptyRitualsState(todayIso: string): RitualsPersistedState {
   return {
     promptDate: todayIso,
     myChoice: null,
+    myGuess: null,
     partnerAnswered: false,
     partnerChoice: null,
+    partnerGuess: null,
     myFrame: null,
     partnerFrame: null,
     completedDates: [],
@@ -80,8 +84,10 @@ interface RitualsContextValue {
   todayIso: string;
   todayPrompt: DailyPromptItem;
   myChoice: DailyChoice | null;
+  myGuess: DailyChoice | null;
   partnerAnswered: boolean;
   partnerChoice: DailyChoice | null;
+  partnerGuess: DailyChoice | null;
   bothAnswered: boolean;
   matched: boolean | null;
   myFrame: DailyFrameEntry | null;
@@ -90,7 +96,7 @@ interface RitualsContextValue {
   touchCountToday: number;
   warmGlowActive: boolean;
   recentBursts: IncomingPulseEvent[];
-  submitDailyChoice: (choice: DailyChoice) => Promise<void>;
+  submitDailyChoice: (choice: DailyChoice, guess?: DailyChoice | null) => Promise<void>;
   uploadTodayFrame: (input: {
     imageUrl: string;
     frameStyle: CuratedFrameStyle;
@@ -110,7 +116,24 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
   const activeSpaceId = coupleSpace?.id ?? null;
   const userId = user?.id ?? null;
   const todayIso = getTodayIsoInTimezone('Asia/Ho_Chi_Minh');
-  const todayPrompt = getDailyPromptForDate(todayIso);
+  const [serverPrompt, setServerPrompt] = useState<DailyPromptItem | null>(null);
+  const todayPrompt = serverPrompt ?? getDailyPromptForDate(todayIso);
+
+  useEffect(() => {
+    let active = true;
+    if (typeof fetch !== 'function') return;
+    void fetch(`/api/rituals/today-prompt?date=${encodeURIComponent(todayIso)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; prompt?: DailyPromptItem } | null) => {
+        if (active && data?.ok && data.prompt) {
+          setServerPrompt(data.prompt);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [todayIso]);
 
   const [state, setState] = useState<RitualsPersistedState>(() =>
     loadLocalRituals(activeSpaceId, todayIso)
@@ -195,8 +218,10 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       promptDate: todayIso,
       myChoice: (promptRow?.my_choice as DailyChoice | null) ?? prev.myChoice,
+      myGuess: (promptRow?.my_guess as DailyChoice | null) ?? prev.myGuess ?? null,
       partnerAnswered: Boolean(promptRow?.partner_answered ?? prev.partnerAnswered),
       partnerChoice: (promptRow?.partner_choice as DailyChoice | null) ?? null,
+      partnerGuess: (promptRow?.partner_guess as DailyChoice | null) ?? null,
       myFrame: myFrameRow
         ? {
             id: myFrameRow.id,
@@ -253,6 +278,13 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
           void hydrateLiveRituals();
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'daily_answers', filter: `space_id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLiveRituals();
+        }
+      )
       .subscribe();
 
     channelRef.current = channel;
@@ -282,10 +314,11 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
   }, [todayIso]);
 
   const submitDailyChoice = useCallback(
-    async (choice: DailyChoice) => {
+    async (choice: DailyChoice, guess?: DailyChoice | null) => {
       setState((prev) => ({
         ...prev,
         myChoice: choice,
+        myGuess: guess ?? prev.myGuess ?? null,
         completedDates: markTodayCompleted(prev),
       }));
 
@@ -298,6 +331,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
             prompt_date: todayIso,
             user_id: userId,
             choice,
+            guessed_choice: guess ?? null,
           },
           { onConflict: 'space_id,prompt_date,user_id' }
         );
@@ -556,8 +590,10 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         todayIso,
         todayPrompt,
         myChoice: state.myChoice,
+        myGuess: state.myGuess ?? null,
         partnerAnswered: state.partnerAnswered,
         partnerChoice: bothAnswered ? state.partnerChoice : null,
+        partnerGuess: bothAnswered ? (state.partnerGuess ?? null) : null,
         bothAnswered,
         matched,
         myFrame: state.myFrame,
