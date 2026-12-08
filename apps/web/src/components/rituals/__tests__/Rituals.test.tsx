@@ -34,15 +34,13 @@ describe('Phase 08 Rituals UI (Daily Question, Tactile Pulse & Curated Frames)',
 
   it('records a Daily Question pick & guess, locks answer, and keeps partner answer hidden until both pick', () => {
     render(wrap(<DailyQuestionCard />));
-    expect(screen.getByText('Câu hỏi hôm nay')).toBeInTheDocument();
+    expect(screen.getByText(/Bạn nghiêng về bên nào/i)).toBeInTheDocument();
 
-    const optABtn = screen.getByRole('button', { name: /^A /i });
-    const guessBBtn = screen.getByRole('button', { name: /^B\./i });
-    fireEvent.click(optABtn);
-    fireEvent.click(guessBBtn);
-    fireEvent.click(screen.getByRole('button', { name: /Khóa đáp án & Gửi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đi dạo công viên/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Ăn tối quán mới/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Chốt & Giữ bí mật/i }));
 
-    expect(screen.getByText(/Đã khóa/i)).toBeInTheDocument();
+    expect(screen.getByText(/Đã giữ bí mật/i)).toBeInTheDocument();
   });
 
   it('increments daily touch counter on Micro-Burst click and renders all 4 Curated Frame styles', () => {
