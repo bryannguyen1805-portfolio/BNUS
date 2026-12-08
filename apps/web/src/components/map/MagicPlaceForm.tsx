@@ -54,6 +54,7 @@ export function MagicPlaceForm({
   const [suggestions, setSuggestions] = useState<SearchResultItem[]>([]);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
 
   async function resolveUrlInput(rawUrl: string) {
     setResolving(true);
@@ -131,6 +132,7 @@ export function MagicPlaceForm({
     setQuery(val);
     setPlaceName(val);
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    if (searchAbortRef.current) searchAbortRef.current.abort();
 
     const trimmed = val.trim();
     if (/^https?:\/\//i.test(trimmed)) {
@@ -144,21 +146,25 @@ export function MagicPlaceForm({
     }
 
     searchTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      searchAbortRef.current = controller;
       try {
         const qs = new URLSearchParams({
           q: trimmed,
           lat: String(referenceCoords.lat),
           lng: String(referenceCoords.lng),
         });
-        const res = await fetch(`/api/places/search?${qs.toString()}`);
+        const res = await fetch(`/api/places/search?${qs.toString()}`, {
+          signal: controller.signal,
+        });
         const json = (await res.json()) as { ok?: boolean; results?: SearchResultItem[] };
         if (json.ok && Array.isArray(json.results)) {
           setSuggestions(json.results);
         }
       } catch {
-        // ignore offline search error
+        // ignore offline or aborted search
       }
-    }, 320);
+    }, 220);
   }
 
   async function handleQuickPaste() {

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { parseGoogleMapsCoords } from '@bnus/core';
+import { searchPlacesFast } from '@/lib/places/geocoder';
 
 const GOOGLE_HOSTS = new Set([
   'maps.app.goo.gl',
@@ -54,30 +55,41 @@ async function searchPhotonSingle(query: string): Promise<{
   coords: { lat: number; lng: number };
 } | null> {
   if (!query || query.length < 3) return null;
-  try {
-    const res = await fetch(
-      `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=1`,
-      { headers: { 'User-Agent': 'BNUS-App/1.0' } }
-    );
-    if (!res.ok) return null;
-    const json = (await res.json()) as {
-      features?: Array<{
-        geometry?: { coordinates?: [number, number] };
-        properties?: { name?: string; district?: string; city?: string; county?: string; street?: string };
-      }>;
-    };
-    const feat = json.features?.[0];
-    const coordsArr = feat?.geometry?.coordinates;
-    if (!coordsArr || coordsArr.length < 2) return null;
-    const props = feat?.properties ?? {};
-    return {
-      name: props.name || props.street || query,
-      district: props.district || props.county || props.city || '',
-      coords: { lat: Number(coordsArr[1]), lng: Number(coordsArr[0]) },
-    };
-  } catch {
-    return null;
+  const results = await searchPlacesFast(query, { limit: 1 });
+  const first = results[0];
+  if (!first) return null;
+  return {
+    name: first.name,
+    district: first.district,
+    coords: first.coords,
+  };
+}
+
+async function resolveRedirectUrlFast(startUrl: string): Promise<string> {
+  let current = startUrl;
+  for (let hop = 0; hop < 5; hop++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    try {
+      const res = await fetch(current, {
+        method: 'GET',
+        redirect: 'manual',
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BNUS/1.0)' },
+        signal: controller.signal,
+      });
+      const loc = res.headers.get('location');
+      if (res.status >= 300 && res.status < 400 && loc) {
+        current = new URL(loc, current).toString();
+        continue;
+      }
+      return res.url || current;
+    } catch {
+      return current;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return current;
 }
 
 export async function POST(request: Request) {
@@ -154,24 +166,39 @@ export async function POST(request: Request) {
       });
     }
 
-    const res = await fetch(rawUrl, {
-      method: 'GET',
-      redirect: 'follow',
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BNUS/1.0)' },
-    });
-    const finalUrl = res.url || rawUrl;
-    const html = await res.text();
-    let coords = parseGoogleMapsCoords(finalUrl) || parseGoogleMapsCoords(html) || directCoords;
-    const ogTitle = extractMetaContent(html, 'og:title')
-      .replace(/\s*[-·|]\s*Google Maps$/i, '')
-      .trim();
-    const ogDesc = extractMetaContent(html, 'og:description');
+    const finalUrl = await resolveRedirectUrlFast(rawUrl);
+    let coords = parseGoogleMapsCoords(finalUrl) || directCoords;
+    let ogTitle = '';
+    let ogDesc = '';
     const urlName = extractPlaceNameFromGoogleUrl(finalUrl);
     let qParam = '';
     try {
       qParam = new URL(finalUrl).searchParams.get('q')?.trim() || '';
     } catch {
       qParam = '';
+    }
+
+    // Only download HTML if neither coordinates nor ?q= address were found in finalUrl
+    if (!coords && !qParam && !urlName) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        const res = await fetch(finalUrl, {
+          method: 'GET',
+          redirect: 'follow',
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BNUS/1.0)' },
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        const html = await res.text();
+        coords = parseGoogleMapsCoords(html) || coords;
+        ogTitle = extractMetaContent(html, 'og:title')
+          .replace(/\s*[-·|]\s*Google Maps$/i, '')
+          .trim();
+        ogDesc = extractMetaContent(html, 'og:description');
+      } catch {
+        // ignore HTML fallback timeout
+      }
     }
     const qParts = qParam
       .split(',')
