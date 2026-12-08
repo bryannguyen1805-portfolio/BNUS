@@ -24,6 +24,7 @@ import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { useRituals } from '@/providers/RitualsProvider';
+import { DriveAwareImage } from '@/components/ui/DriveAwareImage';
 import {
   HERO_MOODS,
   compressImageFile,
@@ -290,7 +291,7 @@ export function CoupleHeroBanner() {
             >
               {partnerFrame ? (
                 <span className="relative h-7 w-7 overflow-hidden rounded-full border-2 border-[#FF7FA3]">
-                  <img
+                  <DriveAwareImage
                     src={partnerFrame.imageUrl}
                     alt={partnerName}
                     className="h-full w-full object-cover"

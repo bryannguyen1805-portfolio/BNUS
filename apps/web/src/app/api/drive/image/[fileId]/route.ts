@@ -37,7 +37,10 @@ export async function GET(
     : req.cookies.get('bnus_sb_at')?.value || '';
 
   if (!fileId || !spaceId || !token) {
-    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    return NextResponse.json(
+      { error: 'unauthorized' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 
   const supabase = createAuthedSupabaseClient(token);
@@ -51,7 +54,10 @@ export async function GET(
   const secret = Array.isArray(secretRows) ? secretRows[0] : secretRows;
 
   if (rpcError || !secret?.encrypted_refresh_token) {
-    return NextResponse.json({ error: 'drive_not_connected' }, { status: 404 });
+    return NextResponse.json(
+      { error: 'drive_not_connected' },
+      { status: 404, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 
   try {
@@ -64,7 +70,10 @@ export async function GET(
 
     const driveRes = await downloadFileFromDrive(accessToken, fileId);
     if (!driveRes.ok || !driveRes.body) {
-      return NextResponse.json({ error: 'drive_file_not_found' }, { status: driveRes.status || 404 });
+      return NextResponse.json(
+        { error: 'drive_file_not_found' },
+        { status: driveRes.status || 404, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
     const contentType = driveRes.headers.get('content-type') || 'image/jpeg';

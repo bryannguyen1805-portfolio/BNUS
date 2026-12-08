@@ -13,6 +13,7 @@ import {
 import { CURATED_FRAMES, type CuratedFrameStyle } from '@bnus/core';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { DriveAwareImage } from '@/components/ui/DriveAwareImage';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useRituals } from '@/providers/RitualsProvider';
@@ -324,7 +325,7 @@ export function TodaysFrameCard() {
           ) : myFrame ? (
             <div className="space-y-2">
               <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900/10">
-                <img
+                <DriveAwareImage
                   src={myFrame.imageUrl}
                   alt={myName}
                   className="h-full w-full object-cover"
@@ -417,7 +418,7 @@ export function TodaysFrameCard() {
           {partnerFrame ? (
             <div className="space-y-2">
               <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900/10">
-                <img
+                <DriveAwareImage
                   src={partnerFrame.imageUrl}
                   alt={partnerName}
                   className="h-full w-full object-cover"

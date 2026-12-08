@@ -257,7 +257,19 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
 
     channelRef.current = channel;
 
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void hydrateLiveRituals();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+
     return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
       channelRef.current = null;
       void client.removeChannel(channel);
     };

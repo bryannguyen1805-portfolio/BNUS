@@ -332,6 +332,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
       writeLiveAuthCache(nextState);
       setState(nextState);
+      if (coupleSpace?.id && sessionData.session?.access_token && typeof fetch === 'function') {
+        void fetch(`/api/drive/status?spaceId=${encodeURIComponent(coupleSpace.id)}`, {
+          headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+        }).catch(() => {});
+      }
     } finally {
       setLoading(false);
     }
