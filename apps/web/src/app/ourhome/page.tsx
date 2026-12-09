@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { ChibiStudioCard } from '@/components/ourhome/ChibiStudioCard';
+import { ChapterIntroOverlay } from '@/components/ourhome/ChapterIntroOverlay';
 import type { DayPeriod } from '@/components/ourhome/OurhomeLoungeCanvas';
 import { useI18n } from '@/providers/LocaleProvider';
 import {
@@ -96,15 +97,18 @@ export default function OurhomePage() {
   const {
     loveHearts,
     unlockedRooms,
+    chapterStep,
     dailyHeartLedger,
     myChibi,
     partnerChibi,
     todayIso,
     loading,
+    completeChapterIntro,
   } = useOurhome();
 
   const [periodMode, setPeriodMode] = useState<'auto' | DayPeriod>('auto');
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
+  const [replayIntro, setReplayIntro] = useState(false);
 
   const myName = user?.displayName ?? (locale === 'vi' ? 'Bạn' : 'You');
   const partnerName = partner?.displayName ?? (locale === 'vi' ? 'Người ấy' : 'Partner');
@@ -338,56 +342,82 @@ export default function OurhomePage() {
             )}
 
             {activeSheet === 'rooms' && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {ROOM_ROADMAP.map((room) => {
-                  const isUnlocked = unlockedRooms.includes(room.id);
-                  const progress =
-                    room.cost === 0 ? 100 : Math.min(100, Math.round((loveHearts / room.cost) * 100));
-                  return (
-                    <div
-                      key={room.id}
-                      className={`rounded-2xl border p-3.5 ${
-                        isUnlocked
-                          ? 'border-[#08C9E8]/50 bg-[#08C9E8]/8'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-extrabold text-[var(--text-primary)]">
-                          {locale === 'vi' ? room.nameVi : room.nameEn}
-                        </p>
-                        <Badge tone={isUnlocked ? 'cyan' : 'neutral'}>
-                          {isUnlocked ? (
-                            <>
-                              <Unlock className="mr-1 h-3 w-3" />
-                              {locale === 'vi' ? 'Đã mở' : 'Unlocked'}
-                            </>
-                          ) : (
-                            <>
-                              <Lock className="mr-1 h-3 w-3" />
-                              {room.cost.toLocaleString()} 💗
-                            </>
-                          )}
-                        </Badge>
-                      </div>
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                        {locale === 'vi' ? room.descVi : room.descEn}
-                      </p>
-                      {!isUnlocked && (
-                        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#FF7FA3] to-[#08C9E8]"
-                            style={{ width: `${progress}%` }}
-                          />
+              <div className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {ROOM_ROADMAP.map((room) => {
+                    const isUnlocked = unlockedRooms.includes(room.id);
+                    const progress =
+                      room.cost === 0 ? 100 : Math.min(100, Math.round((loveHearts / room.cost) * 100));
+                    return (
+                      <div
+                        key={room.id}
+                        className={`rounded-2xl border p-3.5 ${
+                          isUnlocked
+                            ? 'border-[#08C9E8]/50 bg-[#08C9E8]/8'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-extrabold text-[var(--text-primary)]">
+                            {locale === 'vi' ? room.nameVi : room.nameEn}
+                          </p>
+                          <Badge tone={isUnlocked ? 'cyan' : 'neutral'}>
+                            {isUnlocked ? (
+                              <>
+                                <Unlock className="mr-1 h-3 w-3" />
+                                {locale === 'vi' ? 'Đã mở' : 'Unlocked'}
+                              </>
+                            ) : (
+                              <>
+                                <Lock className="mr-1 h-3 w-3" />
+                                {room.cost.toLocaleString()} 💗
+                              </>
+                            )}
+                          </Badge>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                          {locale === 'vi' ? room.descVi : room.descEn}
+                        </p>
+                        {!isUnlocked && (
+                          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-[#FF7FA3] to-[#08C9E8]"
+                              style={{ width: `${progress}%` }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flex justify-end border-t border-[var(--border-subtle)] pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveSheet(null);
+                      setReplayIntro(true);
+                    }}
+                    className="cursor-pointer text-[11px] font-bold text-[#075BEE] hover:underline dark:text-[#08C9E8]"
+                  >
+                    {locale === 'vi' ? '📖 Xem lại Chương 1: Đón Mochi' : '📖 Replay Chapter 1 Intro'}
+                  </button>
+                </div>
               </div>
             )}
           </div>
         </div>
+      )}
+
+      {/* Chapter 1 Intro Overlay (Milestone 1.4) */}
+      {((!loading && chapterStep < 3) || replayIntro) && (
+        <ChapterIntroOverlay
+          myName={myName}
+          partnerName={partnerName}
+          locale={locale}
+          alreadyCompleted={chapterStep >= 3}
+          onFinish={completeChapterIntro}
+          onDismissReplay={() => setReplayIntro(false)}
+        />
       )}
     </div>
   );

@@ -52,6 +52,7 @@ interface OurhomeContextValue extends OurhomeState {
   todayIso: string;
   grantHearts: (source: HeartSourceKind, amount: number, dailyCap?: number) => Promise<number>;
   saveMyChibi: (appearance: ChibiAppearance) => Promise<boolean>;
+  completeChapterIntro: () => Promise<void>;
   refreshOurhome: () => Promise<void>;
 }
 
@@ -314,6 +315,31 @@ export function OurhomeProvider({ children }: { children: React.ReactNode }) {
     [mode, activeSpaceId, userId]
   );
 
+  const completeChapterIntro = useCallback(async () => {
+    const firstTime = state.chapterStep < 3;
+    setState((prev) => ({
+      ...prev,
+      chapterStep: Math.max(prev.chapterStep, 3),
+    }));
+
+    if (mode === 'live' && activeSpaceId && userId) {
+      const client = getBrowserSupabaseClient();
+      if (client) {
+        await client
+          .from('ourhome_spaces')
+          .update({
+            chapter_step: 3,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('space_id', activeSpaceId);
+      }
+    }
+
+    if (firstTime) {
+      await grantHearts('other', 50, 50);
+    }
+  }, [state.chapterStep, mode, activeSpaceId, userId, grantHearts]);
+
   return (
     <OurhomeContext.Provider
       value={{
@@ -321,6 +347,7 @@ export function OurhomeProvider({ children }: { children: React.ReactNode }) {
         todayIso,
         grantHearts,
         saveMyChibi,
+        completeChapterIntro,
         refreshOurhome: hydrateLive,
       }}
     >
