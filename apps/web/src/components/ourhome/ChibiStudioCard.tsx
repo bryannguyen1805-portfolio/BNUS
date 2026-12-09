@@ -13,6 +13,7 @@ import {
   DEFAULT_PARTNER_CHIBI,
   useOurhome,
   type ChibiAppearance,
+  type ChibiGender,
 } from '@/providers/OurhomeProvider';
 import { HERO_MOODS } from '@/components/home/heroUtils';
 import { ChibiAvatarArt } from './ChibiAvatarArt';
@@ -49,6 +50,30 @@ export function ChibiStudioCard() {
 
   const myMoodInfo = HERO_MOODS.find((m) => m.id === myMood) ?? HERO_MOODS[0];
   const partnerMoodInfo = HERO_MOODS.find((m) => m.id === partnerMood) ?? HERO_MOODS[1];
+
+  const hairOptions = CHIBI_HAIR_STYLES.filter((h) => h.genders.includes(draft.gender));
+  const outfitOptions = CHIBI_OUTFITS.filter((o) => o.genders.includes(draft.gender));
+  const accessoryOptions = CHIBI_ACCESSORIES.filter((a) => a.genders.includes(draft.gender));
+
+  function handleGenderChange(nextGender: ChibiGender) {
+    const validHairs = CHIBI_HAIR_STYLES.filter((h) => h.genders.includes(nextGender));
+    const validOutfits = CHIBI_OUTFITS.filter((o) => o.genders.includes(nextGender));
+    const validAccessories = CHIBI_ACCESSORIES.filter((a) => a.genders.includes(nextGender));
+
+    setDraft((d) => ({
+      ...d,
+      gender: nextGender,
+      hairStyle: validHairs.some((h) => h.id === d.hairStyle)
+        ? d.hairStyle
+        : (validHairs[0]?.id ?? d.hairStyle),
+      outfit: validOutfits.some((o) => o.id === d.outfit)
+        ? d.outfit
+        : (validOutfits[0]?.id ?? d.outfit),
+      accessory: validAccessories.some((a) => a.id === d.accessory)
+        ? d.accessory
+        : 'none',
+    }));
+  }
 
   async function handleSave() {
     setSaving(true);
@@ -160,6 +185,34 @@ export function ChibiStudioCard() {
       {/* Interactive Chibi Appearance Editor */}
       {editing && (
         <div className="space-y-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4">
+          {/* Gender Selector */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-extrabold text-[var(--text-secondary)]">
+              {locale === 'vi' ? 'Phong cách nhân vật' : 'Character Style'}
+            </p>
+            <div className="flex gap-2">
+              {(
+                [
+                  { id: 'male', vi: '👦 Nam', en: '👦 Male' },
+                  { id: 'female', vi: '👧 Nữ', en: '👧 Female' },
+                ] as const
+              ).map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => handleGenderChange(g.id)}
+                  className={`cursor-pointer rounded-xl border px-3.5 py-1.5 text-xs font-extrabold transition-all ${
+                    draft.gender === g.id
+                      ? 'border-[#075BEE] bg-[#08C9E8]/15 text-[#075BEE] shadow-xs dark:border-[#08C9E8] dark:text-[#08C9E8]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {locale === 'vi' ? g.vi : g.en}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Skin Tone */}
           <div className="space-y-1.5">
             <p className="text-[11px] font-extrabold text-[var(--text-secondary)]">
@@ -193,7 +246,7 @@ export function ChibiStudioCard() {
               {locale === 'vi' ? 'Kiểu tóc' : 'Hair Style'}
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {CHIBI_HAIR_STYLES.map((h) => (
+              {hairOptions.map((h) => (
                 <button
                   key={h.id}
                   type="button"
@@ -243,7 +296,7 @@ export function ChibiStudioCard() {
               {locale === 'vi' ? 'Trang phục ở nhà' : 'Home Outfit'}
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {CHIBI_OUTFITS.map((o) => (
+              {outfitOptions.map((o) => (
                 <button
                   key={o.id}
                   type="button"
@@ -270,7 +323,7 @@ export function ChibiStudioCard() {
               {locale === 'vi' ? 'Phụ kiện nhỏ' : 'Accessory'}
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {CHIBI_ACCESSORIES.map((a) => (
+              {accessoryOptions.map((a) => (
                 <button
                   key={a.id}
                   type="button"

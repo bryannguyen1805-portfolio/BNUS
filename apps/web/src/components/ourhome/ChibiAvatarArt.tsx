@@ -174,6 +174,19 @@ export function ChibiAvatarArt({
         {appearance.outfit === 'cardigan_warm' && (
           <line x1="70" y1="90" x2="70" y2="115" stroke={OUTLINE} strokeWidth="2" />
         )}
+        {appearance.outfit === 'pijama_stripe' && (
+          <g stroke="#FFFFFF" strokeWidth="2" opacity="0.75">
+            <line x1="57" y1="90" x2="57" y2="114" />
+            <line x1="70" y1="90" x2="70" y2="114" />
+            <line x1="83" y1="90" x2="83" y2="114" />
+          </g>
+        )}
+        {appearance.outfit === 'shirt_casual' && (
+          <g stroke={OUTLINE} strokeWidth="1.8" strokeLinejoin="round">
+            <path d="M62 88 L70 96 L78 88" fill="#FFFFFF" />
+            <line x1="70" y1="96" x2="70" y2="115" />
+          </g>
+        )}
 
         {/* Arms (dynamic by Mood) */}
         {isNeedHug ? (
@@ -299,7 +312,15 @@ export function ChibiAvatarArt({
             strokeWidth="2.4"
             strokeLinejoin="round"
           />
-        ) : appearance.hairStyle === 'curly_fluff' ? (
+        ) : appearance.hairStyle === 'male_layer' ? (
+          <path
+            d="M36 59 C35 33 52 25 70 25 C88 25 105 33 104 59 C97 48 89 46 81 51 L75 43 L66 53 L58 45 L48 53 C43 49 40 54 36 59 Z"
+            fill={hairFill}
+            stroke={OUTLINE}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+        ) : appearance.hairStyle === 'curly_fluff' || appearance.hairStyle === 'male_curly' ? (
           <path
             d="M37 56 C35 34 52 26 70 26 C88 26 105 34 103 56 C94 46 84 50 76 45 C68 51 58 46 49 51 C44 50 40 53 37 56 Z"
             fill={hairFill}
@@ -360,6 +381,32 @@ export function ChibiAvatarArt({
             stroke={OUTLINE}
             strokeWidth="1.3"
           />
+        )}
+        {appearance.accessory === 'headphones' && (
+          <g>
+            <path d="M36 62 C36 29 104 29 104 62" stroke="#334155" strokeWidth="4" strokeLinecap="round" fill="none" />
+            <rect x="31" y="55" width="9" height="16" rx="4.5" fill="#08C9E8" stroke={OUTLINE} strokeWidth="2" />
+            <rect x="100" y="55" width="9" height="16" rx="4.5" fill="#08C9E8" stroke={OUTLINE} strokeWidth="2" />
+          </g>
+        )}
+        {appearance.accessory === 'beanie' && (
+          <g>
+            <path
+              d="M40 42 C42 22 98 22 100 42 Z"
+              fill="#64748B"
+              stroke={OUTLINE}
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <rect x="38" y="38" width="64" height="9" rx="4.5" fill="#475569" stroke={OUTLINE} strokeWidth="2" />
+          </g>
+        )}
+        {appearance.accessory === 'ribbon_bow' && (
+          <g fill="#FF7FA3" stroke={OUTLINE} strokeWidth="1.6" strokeLinejoin="round">
+            <path d="M88 42 L80 37 L82 46 Z" />
+            <path d="M88 42 L97 38 L95 47 Z" />
+            <circle cx="88.5" cy="42.5" r="2.5" fill="#FFE4EC" />
+          </g>
         )}
       </svg>
     </div>

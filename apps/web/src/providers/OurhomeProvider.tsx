@@ -8,7 +8,10 @@ import { getBrowserSupabaseClient } from '@bnus/api';
 export type OurhomeRoomId = 'lounge' | 'garden' | 'kitchen' | 'bedroom';
 export type HeartSourceKind = 'daily_question' | 'today_frame' | 'pulse' | 'streak' | 'letter' | 'other';
 
+export type ChibiGender = 'male' | 'female';
+
 export interface ChibiAppearance {
+  gender: ChibiGender;
   skinTone: string;
   hairStyle: string;
   hairColor: string;
@@ -17,6 +20,7 @@ export interface ChibiAppearance {
 }
 
 export const DEFAULT_MY_CHIBI: ChibiAppearance = {
+  gender: 'male',
   skinTone: 'warm',
   hairStyle: 'short_soft',
   hairColor: '#2B2220',
@@ -25,6 +29,7 @@ export const DEFAULT_MY_CHIBI: ChibiAppearance = {
 };
 
 export const DEFAULT_PARTNER_CHIBI: ChibiAppearance = {
+  gender: 'female',
   skinTone: 'porcelain',
   hairStyle: 'long_silky',
   hairColor: '#5C4033',
@@ -134,7 +139,7 @@ export function OurhomeProvider({ children }: { children: React.ReactNode }) {
         .maybeSingle(),
       client
         .from('ourhome_chibis')
-        .select('user_id, skin_tone, hair_style, hair_color, outfit, accessory')
+        .select('user_id, gender, skin_tone, hair_style, hair_color, outfit, accessory')
         .eq('space_id', activeSpaceId),
     ]);
 
@@ -156,6 +161,7 @@ export function OurhomeProvider({ children }: { children: React.ReactNode }) {
           : prev.dailyHeartLedger,
       myChibi: myRow
         ? {
+            gender: myRow.gender === 'female' ? 'female' : 'male',
             skinTone: myRow.skin_tone,
             hairStyle: myRow.hair_style,
             hairColor: myRow.hair_color,
@@ -165,6 +171,7 @@ export function OurhomeProvider({ children }: { children: React.ReactNode }) {
         : prev.myChibi,
       partnerChibi: partnerRow
         ? {
+            gender: partnerRow.gender === 'female' ? 'female' : 'male',
             skinTone: partnerRow.skin_tone,
             hairStyle: partnerRow.hair_style,
             hairColor: partnerRow.hair_color,
@@ -289,6 +296,7 @@ export function OurhomeProvider({ children }: { children: React.ReactNode }) {
           {
             space_id: activeSpaceId,
             user_id: userId,
+            gender: appearance.gender,
             skin_tone: appearance.skinTone,
             hair_style: appearance.hairStyle,
             hair_color: appearance.hairColor,
