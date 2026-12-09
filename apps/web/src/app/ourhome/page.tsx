@@ -144,7 +144,7 @@ export default function OurhomePage() {
             : 'Night';
 
   return (
-    <div className="relative h-[calc(100dvh-134px)] min-h-[500px] w-full overflow-hidden bg-[#FFF8ED] lg:h-[calc(100dvh-65px)]">
+    <div className="relative h-[calc(100dvh-132px)] min-h-[280px] w-full overflow-hidden bg-[#F7F5EE] lg:h-[calc(100dvh-65px)]">
       {/* Full-Screen PixiJS 2D Room */}
       <OurhomeLoungeCanvas
         myName={myName}
@@ -193,8 +193,8 @@ export default function OurhomePage() {
       </div>
 
       {/* BOTTOM FLOATING DOCK: Minimalist Adorable Home Game Menu */}
-      <div className="pointer-events-none absolute right-0 bottom-3.5 left-0 z-20 flex justify-center px-3">
-        <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border-2 border-[#4A3631]/20 bg-[#FFFDF8]/92 p-1.5 shadow-lg backdrop-blur-md">
+      <div className="pointer-events-none absolute right-0 bottom-3 left-0 z-30 flex justify-center px-3">
+        <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border-2 border-[#2A2321]/25 bg-[#FFFDF8]/95 p-1.5 shadow-lg backdrop-blur-md">
           <button
             type="button"
             onClick={() => setActiveSheet((s) => (s === 'chibi' ? null : 'chibi'))}

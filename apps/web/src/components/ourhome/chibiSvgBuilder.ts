@@ -5,7 +5,7 @@ import {
   CHIBI_SKIN_TONES,
 } from './chibiCatalog';
 
-const OUTLINE = '#6E564B';
+const OUTLINE = '#2A2321';
 
 /**
  * Generates an Adorable-Home-proportioned hand-drawn pastel character SVG data URI
