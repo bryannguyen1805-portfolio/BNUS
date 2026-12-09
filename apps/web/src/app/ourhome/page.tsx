@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   Camera,
@@ -16,8 +17,27 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { ChibiStudioCard } from '@/components/ourhome/ChibiStudioCard';
 import { useI18n } from '@/providers/LocaleProvider';
-import { useOurhome, type OurhomeRoomId } from '@/providers/OurhomeProvider';
+import {
+  DEFAULT_MY_CHIBI,
+  DEFAULT_PARTNER_CHIBI,
+  useOurhome,
+  type OurhomeRoomId,
+} from '@/providers/OurhomeProvider';
 import { useAuth } from '@/providers/AuthProvider';
+import { useCoupleData } from '@/providers/CoupleDataProvider';
+import { useRituals } from '@/providers/RitualsProvider';
+
+const OurhomeLoungeCanvas = dynamic(
+  () => import('@/components/ourhome/OurhomeLoungeCanvas').then((m) => m.OurhomeLoungeCanvas),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex aspect-[16/9] w-full items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[#FFF8EC] text-xs font-bold text-[#4A3631]/70">
+        Đang mở Phòng Khách 2D...
+      </div>
+    ),
+  }
+);
 
 const ROOM_ROADMAP: {
   id: OurhomeRoomId;
@@ -63,8 +83,23 @@ const ROOM_ROADMAP: {
 
 export default function OurhomePage() {
   const { locale } = useI18n();
-  const { mode } = useAuth();
-  const { loveHearts, unlockedRooms, dailyHeartLedger, todayIso, loading } = useOurhome();
+  const { mode, user, partner } = useAuth();
+  const { myMood, partnerMood } = useCoupleData();
+  const { myFrame, partnerFrame } = useRituals();
+  const {
+    loveHearts,
+    unlockedRooms,
+    dailyHeartLedger,
+    myChibi,
+    partnerChibi,
+    todayIso,
+    loading,
+  } = useOurhome();
+
+  const myName = user?.displayName ?? (locale === 'vi' ? 'Bạn' : 'You');
+  const partnerName = partner?.displayName ?? (locale === 'vi' ? 'Người ấy' : 'Partner');
+  const featuredFrame = partnerFrame ?? myFrame;
+  const featuredAuthor = partnerFrame ? partnerName : myFrame ? myName : null;
 
   const earnedToday = {
     dailyQuestion: dailyHeartLedger[`${todayIso}:daily_question`] ?? 0,
@@ -85,7 +120,7 @@ export default function OurhomePage() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="rose">
                 <Home className="mr-1 h-3 w-3" />
-                Ourhome · Mốc 1.2
+                Ourhome · Mốc 1.3
               </Badge>
               <Badge tone="cyan">
                 {mode === 'live'
@@ -119,6 +154,22 @@ export default function OurhomePage() {
             </div>
           </div>
         </div>
+      </Card>
+
+      {/* PixiJS 2D Living Lounge Stage (Milestone 1.3) */}
+      <Card>
+        <OurhomeLoungeCanvas
+          myName={myName}
+          partnerName={partnerName}
+          myChibi={myChibi ?? DEFAULT_MY_CHIBI}
+          partnerChibi={partnerChibi ?? DEFAULT_PARTNER_CHIBI}
+          myMood={myMood}
+          partnerMood={partnerMood}
+          todayFrameUrl={featuredFrame?.imageUrl ?? null}
+          todayFrameCaption={featuredFrame?.caption ?? null}
+          todayFrameAuthor={featuredAuthor}
+          locale={locale}
+        />
       </Card>
 
       {/* Chibi Studio (Milestone 1.2) */}
@@ -203,8 +254,8 @@ export default function OurhomePage() {
           </h2>
           <span className="text-[11px] font-semibold text-[var(--text-muted)]">
             {locale === 'vi'
-              ? 'Mốc 1.3 (Phòng 2D PixiJS & Mochi sống động) sắp lên sóng'
-              : 'Milestone 1.3 (2D PixiJS Room & Living Mochi) coming next'}
+              ? 'Mốc 1.4 (Màn mở đầu Chương 1: Đón Mochi) sắp lên sóng'
+              : 'Milestone 1.4 (Chapter 1 Intro: Adopting Mochi) coming next'}
           </span>
         </div>
 
