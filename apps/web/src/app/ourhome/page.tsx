@@ -192,45 +192,45 @@ export default function OurhomePage() {
         </button>
       </div>
 
-      {/* BOTTOM FLOATING DOCK: Minimalist Adorable Home Game Menu (compact, always visible above mobile Bottom Nav) */}
+      {/* BOTTOM FLOATING DOCK: Minimalist Adorable Home Game Menu (compact, single-line above mobile Bottom Nav) */}
       <div className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+82px)] left-1/2 z-30 -translate-x-1/2 px-2 lg:absolute lg:bottom-4">
-        <div className="pointer-events-auto inline-flex items-center gap-1 rounded-full border-2 border-[#2A2321]/25 bg-[#FFFDF8]/92 p-1 shadow-md backdrop-blur-md">
+        <div className="pointer-events-auto inline-flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#2A2321]/25 bg-[#FFFDF8]/92 p-1 shadow-md backdrop-blur-md">
           <button
             type="button"
             onClick={() => setActiveSheet((s) => (s === 'chibi' ? null : 'chibi'))}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold transition-all ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-extrabold transition-all ${
               activeSheet === 'chibi'
                 ? 'bg-[#FF7FA3] text-white shadow-xs'
                 : 'text-[#4A3631] hover:bg-[#FFF0F5]'
             }`}
           >
-            <User className="h-3 w-3" />
+            <User className="h-3 w-3 shrink-0" />
             <span>{locale === 'vi' ? 'Chibi' : 'Chibis'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSheet((s) => (s === 'rooms' ? null : 'rooms'))}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold transition-all ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-extrabold transition-all ${
               activeSheet === 'rooms'
                 ? 'bg-[#08C9E8] text-white shadow-xs'
                 : 'text-[#4A3631] hover:bg-[#E8FAFF]'
             }`}
           >
-            <Home className="h-3 w-3" />
+            <Home className="h-3 w-3 shrink-0" />
             <span>{locale === 'vi' ? 'Phòng' : 'Rooms'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSheet((s) => (s === 'hearts' ? null : 'hearts'))}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold transition-all ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-extrabold transition-all ${
               activeSheet === 'hearts'
                 ? 'bg-[#FF5C8D] text-white shadow-xs'
                 : 'text-[#4A3631] hover:bg-[#FFF0F5]'
             }`}
           >
-            <Sparkles className="h-3 w-3" />
+            <Sparkles className="h-3 w-3 shrink-0" />
             <span>{locale === 'vi' ? 'Kiếm 💗' : 'Earn 💗'}</span>
           </button>
         </div>

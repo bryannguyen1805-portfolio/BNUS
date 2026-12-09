@@ -242,17 +242,18 @@ export function OurhomeLoungeCanvas({
       const updateCameraLayout = () => {
         const vw = app.screen.width;
         const vh = app.screen.height;
-        // Landscape: fit full height so top wall frame & bottom table are never clipped!
-        // Portrait: fit height & allow horizontal panning.
-        scale = vh / WORLD_H;
+        const isPortrait = vw < vh;
+        // Portrait mobile: zoom out slightly (~0.70) so sofa, frame, both characters & cat fit comfortably
+        scale = isPortrait ? Math.max(vw / 620, vh / (WORLD_H * 1.34)) : vh / WORLD_H;
         world.scale.set(scale);
         const renderedW = WORLD_W * scale;
-        world.y = 0;
+        const renderedH = WORLD_H * scale;
+        world.y = isPortrait ? Math.round((vh - renderedH) * 0.46) : 0;
         if (renderedW >= vw) {
           minCamX = vw - renderedW;
           setCanPan(minCamX < -12);
           if (camX === 0) {
-            camX = minCamX * 0.45;
+            camX = isPortrait ? minCamX * 0.44 : minCamX * 0.45;
           }
           camX = Math.max(minCamX, Math.min(0, camX));
           world.x = camX;
@@ -460,9 +461,10 @@ export function OurhomeLoungeCanvas({
       let catSprite: import('pixi.js').Sprite | null = null;
       let catHop = 0;
       const customCatPath: [number, number][] = [
-        [875, 560],
-        [960, 630],
-        [840, 685],
+        [755, 670],
+        [875, 655],
+        [955, 630],
+        [835, 690],
         [580, 725],
         [275, 665],
       ];
