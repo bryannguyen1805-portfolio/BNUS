@@ -21,8 +21,8 @@ interface OurhomeLoungeCanvasProps {
 }
 
 const WORLD_W = 1400;
-const WORLD_H = 820;
-const OUTLINE = 0x4a3631;
+const WORLD_H = 1140;
+const OUTLINE = 0x6e564b;
 
 function detectVietnamPeriod(): DayPeriod {
   const now = new Date();
@@ -48,42 +48,77 @@ const PERIOD_PALETTES: Record<
   }
 > = {
   day: {
-    wall: 0xfff8ed,
-    wallLower: 0xf7ead6,
-    wallTrim: 0xe6ccb2,
-    floor: 0xedd2b0,
-    floorPlank: 0xdcb98e,
-    sky: 0xbde6ff,
+    wall: 0xfaf3e7,
+    wallLower: 0xf4e7d4,
+    wallTrim: 0xe2cbb0,
+    floor: 0xebd3b7,
+    floorPlank: 0xd9bb97,
+    sky: 0xc2e7ff,
     windowSun: 0xfff3b0,
     ambientTint: 0xffffff,
     ambientAlpha: 0,
     lampOn: false,
   },
   sunset: {
-    wall: 0xffe6d4,
-    wallLower: 0xf5d1ba,
-    wallTrim: 0xdfa98b,
-    floor: 0xdfb995,
-    floorPlank: 0xca9d74,
-    sky: 0xff9f94,
+    wall: 0xfce4d4,
+    wallLower: 0xf2ccb7,
+    wallTrim: 0xdba98d,
+    floor: 0xddba9a,
+    floorPlank: 0xc79e78,
+    sky: 0xffa69e,
     windowSun: 0xffd166,
-    ambientTint: 0xff8e6b,
-    ambientAlpha: 0.13,
+    ambientTint: 0xff9370,
+    ambientAlpha: 0.12,
     lampOn: true,
   },
   night: {
-    wall: 0xd4d2e6,
-    wallLower: 0xbebbd4,
-    wallTrim: 0x9e9ab8,
-    floor: 0xb69f8d,
-    floorPlank: 0x9e8573,
-    sky: 0x1b2646,
+    wall: 0xd3d1e4,
+    wallLower: 0xbcb9d1,
+    wallTrim: 0x9c98b5,
+    floor: 0xb39e8e,
+    floorPlank: 0x9b8473,
+    sky: 0x1d2948,
     windowSun: 0xfef08a,
-    ambientTint: 0x111933,
-    ambientAlpha: 0.25,
+    ambientTint: 0x121a33,
+    ambientAlpha: 0.24,
     lampOn: true,
   },
 };
+
+function buildMochiCatDataUri(): string {
+  const stroke = '#6E564B';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 110" width="240" height="220" fill="none">
+    <ellipse cx="58" cy="96" rx="28" ry="6" fill="${stroke}" opacity="0.1"/>
+    <!-- Sitting cat body -->
+    <path d="M36 86 C34 64 43 52 57 52 C71 52 80 64 78 88 C78 93 36 93 36 86 Z" fill="#FFFFFF" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+    <!-- Back haunch & hind paw -->
+    <path d="M72 72 C82 74 85 88 76 91 L67 91" fill="#FFFFFF" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round"/>
+    <!-- Front legs & cute paws -->
+    <path d="M47 68 L46 90 C46 93 53 93 53 90 L54 70" fill="#FFFFFF" stroke="${stroke}" stroke-width="1.45" stroke-linecap="round"/>
+    <path d="M58 68 L58 90 C58 93 65 93 65 90 L65 70" fill="#FFFFFF" stroke="${stroke}" stroke-width="1.45" stroke-linecap="round"/>
+    <!-- Soft pastel patch on back -->
+    <ellipse cx="70" cy="68" rx="6" ry="8" fill="#FDE2E4" opacity="0.75"/>
+    <!-- Cat Head -->
+    <ellipse cx="55" cy="40" rx="19" ry="16.5" fill="#FFFFFF" stroke="${stroke}" stroke-width="1.6"/>
+    <!-- Ears -->
+    <path d="M39 32 L36 16 L49 25 Z" fill="#FFFFFF" stroke="${stroke}" stroke-width="1.55" stroke-linejoin="round"/>
+    <path d="M71 32 L74 16 L61 25 Z" fill="#FFFFFF" stroke="${stroke}" stroke-width="1.55" stroke-linejoin="round"/>
+    <path d="M39.5 29 L38 19.5 L46.5 25 Z" fill="#FFC2D1"/>
+    <path d="M70.5 29 L72 19.5 L63.5 25 Z" fill="#FFC2D1"/>
+    <!-- Gentle eyes, blush, nose & whiskers -->
+    <circle cx="47.5" cy="39.5" r="2" fill="${stroke}"/>
+    <circle cx="62.5" cy="39.5" r="2" fill="${stroke}"/>
+    <ellipse cx="42.5" cy="43.5" rx="3.2" ry="1.8" fill="#FF9EBB" opacity="0.55"/>
+    <ellipse cx="67.5" cy="43.5" rx="3.2" ry="1.8" fill="#FF9EBB" opacity="0.55"/>
+    <path d="M53.5 43 L56.5 43 L55 44.8 Z" fill="#FF8FA3"/>
+    <path d="M51.5 46 Q55 48.2 58.5 46" stroke="${stroke}" stroke-width="1.2" stroke-linecap="round"/>
+    <g stroke="${stroke}" stroke-width="1" stroke-linecap="round" opacity="0.7">
+      <line x1="33" y1="40" x2="40" y2="41"/><line x1="33" y1="44" x2="40" y2="44"/>
+      <line x1="70" y1="41" x2="77" y2="40"/><line x1="70" y1="44" x2="77" y2="44"/>
+    </g>
+  </svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
 
 function loadHtmlImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -171,7 +206,6 @@ export function OurhomeLoungeCanvas({
       const world = new PIXI.Container();
       app.stage.addChild(world);
 
-      // Camera Pan State (Drag left/right like Adorable Home)
       let scale = 1;
       let minCamX = 0;
       let camX = 0;
@@ -183,17 +217,13 @@ export function OurhomeLoungeCanvas({
       const updateCameraLayout = () => {
         const vw = app.screen.width;
         const vh = app.screen.height;
+        // Portrait phones: fit taller 1140px world so ~640px width is visible instead of over-zooming
         scale = Math.max(vh / WORLD_H, vw / WORLD_W);
-        // Ensure world always covers height and allows nice horizontal panning on mobile
-        if (WORLD_W * scale < vw) {
-          scale = vw / WORLD_W;
-        }
         world.scale.set(scale);
         const renderedW = WORLD_W * scale;
         const renderedH = WORLD_H * scale;
         world.y = Math.min(0, (vh - renderedH) / 2);
         minCamX = Math.min(0, vw - renderedW);
-        // Center initially if never dragged
         if (camX === 0 && minCamX < 0) {
           camX = minCamX / 2;
         }
@@ -203,7 +233,6 @@ export function OurhomeLoungeCanvas({
       updateCameraLayout();
       app.renderer.on('resize', updateCameraLayout);
 
-      // Horizontal Drag/Pan Handlers
       app.stage.eventMode = 'static';
       app.stage.hitArea = new PIXI.Rectangle(0, 0, 4000, 4000);
       app.stage.on('pointerdown', (e) => {
@@ -226,67 +255,61 @@ export function OurhomeLoungeCanvas({
       app.stage.on('pointerup', stopDrag);
       app.stage.on('pointerupoutside', stopDrag);
 
-      // ==================== 1. WALL & WOODEN PLANK FLOOR ====================
+      // ==================== 1. WALL & WOODEN FLOOR (Fine 1.5px Adorable Home Linework) ====================
       const roomBg = new PIXI.Graphics();
-      // Upper wall
-      roomBg.rect(0, 0, WORLD_W, 400).fill(pal.wall);
-      // Lower wainscot wall paneling
-      roomBg.rect(0, 400, WORLD_W, 120).fill(pal.wallLower);
-      for (let x = 20; x < WORLD_W; x += 64) {
-        roomBg.moveTo(x, 404).lineTo(x, 516).stroke({ width: 1.5, color: pal.wallTrim, alpha: 0.45 });
+      roomBg.rect(0, 0, WORLD_W, 560).fill(pal.wall);
+      roomBg.rect(0, 560, WORLD_W, 145).fill(pal.wallLower);
+      for (let x = 24; x < WORLD_W; x += 68) {
+        roomBg.moveTo(x, 564).lineTo(x, 700).stroke({ width: 1.2, color: pal.wallTrim, alpha: 0.4 });
       }
-      // Wooden chair rail & baseboard
-      roomBg.rect(0, 392, WORLD_W, 14).fill(pal.wallTrim).stroke({ width: 2, color: OUTLINE });
-      roomBg.rect(0, 514, WORLD_W, 16).fill(pal.wallTrim).stroke({ width: 2, color: OUTLINE });
+      roomBg.rect(0, 552, WORLD_W, 12).fill(pal.wallTrim).stroke({ width: 1.5, color: OUTLINE });
+      roomBg.rect(0, 696, WORLD_W, 14).fill(pal.wallTrim).stroke({ width: 1.5, color: OUTLINE });
 
-      // Floor planks
-      roomBg.rect(0, 530, WORLD_W, WORLD_H - 530).fill(pal.floor);
-      for (let row = 0; row < 7; row++) {
-        const y = 568 + row * 42;
-        roomBg.moveTo(0, y).lineTo(WORLD_W, y).stroke({ width: 1.8, color: pal.floorPlank, alpha: 0.8 });
-        const offset = (row % 2) * 90;
-        for (let px = offset; px < WORLD_W; px += 180) {
-          roomBg.moveTo(px, y - 42).lineTo(px, y).stroke({ width: 1.5, color: pal.floorPlank, alpha: 0.55 });
+      roomBg.rect(0, 710, WORLD_W, WORLD_H - 710).fill(pal.floor);
+      for (let row = 0; row < 10; row++) {
+        const y = 752 + row * 44;
+        roomBg.moveTo(0, y).lineTo(WORLD_W, y).stroke({ width: 1.4, color: pal.floorPlank, alpha: 0.72 });
+        const offset = (row % 2) * 95;
+        for (let px = offset; px < WORLD_W; px += 190) {
+          roomBg.moveTo(px, y - 44).lineTo(px, y).stroke({ width: 1.2, color: pal.floorPlank, alpha: 0.45 });
         }
       }
       world.addChild(roomBg);
 
-      // ==================== 2. LEFT ZONE: LARGE WINDOW, SUCCULENTS & SUNBEAM ====================
-      const winX = 110;
-      const winY = 104;
-      const winW = 240;
-      const winH = 236;
+      // ==================== 2. LEFT ZONE: WINDOW, CURTAINS & SUNBEAM ====================
+      const winX = 115;
+      const winY = 250;
+      const winW = 245;
+      const winH = 245;
 
       const skyGfx = new PIXI.Graphics();
       skyGfx.roundRect(winX, winY, winW, winH, 16).fill(pal.sky);
       if (activePeriod === 'night') {
-        skyGfx.circle(winX + 178, winY + 58, 22).fill(pal.windowSun);
-        skyGfx.circle(winX + 188, winY + 52, 19).fill(pal.sky);
+        skyGfx.circle(winX + 182, winY + 58, 22).fill(pal.windowSun);
+        skyGfx.circle(winX + 192, winY + 52, 19).fill(pal.sky);
         [
           [winX + 44, winY + 46],
           [winX + 102, winY + 34],
           [winX + 68, winY + 95],
           [winX + 145, winY + 115],
-          [winX + 195, winY + 142],
         ].forEach(([sx, sy]) => {
-          skyGfx.circle(sx, sy, 2.5).fill(0xffffff);
+          skyGfx.circle(sx, sy, 2.2).fill(0xffffff);
         });
       } else {
         skyGfx.circle(winX + 185, winY + 58, 24).fill(pal.windowSun);
       }
       world.addChild(skyGfx);
 
-      // Drifting clouds
       const cloudContainer = new PIXI.Container();
       if (activePeriod !== 'night') {
         const c1 = new PIXI.Graphics();
-        c1.circle(0, 0, 16).circle(18, -6, 19).circle(36, 0, 15).fill({ color: 0xffffff, alpha: 0.88 });
+        c1.circle(0, 0, 15).circle(16, -5, 18).circle(33, 0, 14).fill({ color: 0xffffff, alpha: 0.88 });
         c1.position.set(winX + 42, winY + 62);
         cloudContainer.addChild(c1);
 
         const c2 = new PIXI.Graphics();
-        c2.circle(0, 0, 12).circle(14, -4, 14).circle(28, 0, 12).fill({ color: 0xffffff, alpha: 0.78 });
-        c2.position.set(winX + 125, winY + 118);
+        c2.circle(0, 0, 11).circle(13, -4, 13).circle(25, 0, 11).fill({ color: 0xffffff, alpha: 0.78 });
+        c2.position.set(winX + 125, winY + 122);
         cloudContainer.addChild(c2);
       }
       const winMask = new PIXI.Graphics().roundRect(winX, winY, winW, winH, 16).fill(0xffffff);
@@ -294,89 +317,78 @@ export function OurhomeLoungeCanvas({
       world.addChild(winMask);
       world.addChild(cloudContainer);
 
-      // Window frame, sill & pleated pastel curtains
       const winDecor = new PIXI.Graphics();
-      winDecor.roundRect(winX, winY, winW, winH, 16).stroke({ width: 7, color: 0xfffdf8 });
-      winDecor.roundRect(winX, winY, winW, winH, 16).stroke({ width: 2.8, color: OUTLINE });
+      winDecor.roundRect(winX, winY, winW, winH, 16).stroke({ width: 6, color: 0xfffdf8 });
+      winDecor.roundRect(winX, winY, winW, winH, 16).stroke({ width: 1.6, color: OUTLINE });
       winDecor
         .moveTo(winX + winW / 2, winY)
         .lineTo(winX + winW / 2, winY + winH)
         .moveTo(winX, winY + winH / 2)
         .lineTo(winX + winW, winY + winH / 2)
-        .stroke({ width: 4, color: 0xfffdf8 });
-      // Curtains
-      winDecor.roundRect(winX - 24, winY - 12, 46, winH + 28, 12).fill(0xffd1dc).stroke({ width: 2.6, color: OUTLINE });
-      winDecor.roundRect(winX + winW - 22, winY - 12, 46, winH + 28, 12).fill(0xffd1dc).stroke({ width: 2.6, color: OUTLINE });
-      // Curtain folds
-      winDecor.moveTo(winX - 8, winY - 8).lineTo(winX - 8, winY + winH + 12).stroke({ width: 1.8, color: 0xf497b6 });
-      winDecor.moveTo(winX + winW + 8, winY - 8).lineTo(winX + winW + 8, winY + winH + 12).stroke({ width: 1.8, color: 0xf497b6 });
-      // Curtain rod
-      winDecor.roundRect(winX - 36, winY - 22, winW + 72, 10, 5).fill(0xc89b7b).stroke({ width: 2.2, color: OUTLINE });
-      // Window sill
-      winDecor.roundRect(winX - 18, winY + winH - 4, winW + 36, 16, 6).fill(0xf3d5b5).stroke({ width: 2.4, color: OUTLINE });
-      // Two tiny succulents on sill
-      winDecor.roundRect(winX + 28, winY + winH - 28, 28, 24, 5).fill(0xe9c46a).stroke({ width: 2, color: OUTLINE });
-      winDecor.ellipse(winX + 42, winY + winH - 36, 12, 11).fill(0x52b788).stroke({ width: 2, color: OUTLINE });
-      winDecor.roundRect(winX + 180, winY + winH - 26, 24, 22, 5).fill(0xf4a261).stroke({ width: 2, color: OUTLINE });
-      winDecor.roundRect(winX + 186, winY + winH - 48, 12, 24, 6).fill(0x40916c).stroke({ width: 2, color: OUTLINE });
+        .stroke({ width: 3.5, color: 0xfffdf8 });
+      winDecor.roundRect(winX - 24, winY - 12, 46, winH + 28, 12).fill(0xf9d5df).stroke({ width: 1.6, color: OUTLINE });
+      winDecor.roundRect(winX + winW - 22, winY - 12, 46, winH + 28, 12).fill(0xf9d5df).stroke({ width: 1.6, color: OUTLINE });
+      winDecor.roundRect(winX - 36, winY - 22, winW + 72, 9, 4.5).fill(0xc89b7b).stroke({ width: 1.5, color: OUTLINE });
+      winDecor.roundRect(winX - 18, winY + winH - 4, winW + 36, 14, 6).fill(0xf0d6b8).stroke({ width: 1.5, color: OUTLINE });
+      winDecor.roundRect(winX + 28, winY + winH - 26, 26, 22, 5).fill(0xe9c46a).stroke({ width: 1.4, color: OUTLINE });
+      winDecor.ellipse(winX + 41, winY + winH - 33, 11, 10).fill(0x74c69d).stroke({ width: 1.4, color: OUTLINE });
+      winDecor.roundRect(winX + 185, winY + winH - 24, 22, 20, 5).fill(0xf4a261).stroke({ width: 1.4, color: OUTLINE });
+      winDecor.roundRect(winX + 190, winY + winH - 44, 12, 22, 6).fill(0x52b788).stroke({ width: 1.4, color: OUTLINE });
       world.addChild(winDecor);
 
-      // Diagonal sunbeam during day
       if (activePeriod === 'day') {
         const sunbeam = new PIXI.Graphics();
         sunbeam
-          .poly([winX + 20, winY + winH + 12, winX + winW - 10, winY + winH + 12, winX + winW + 130, 620, winX + 60, 620])
-          .fill({ color: 0xfff9c4, alpha: 0.24 });
+          .poly([winX + 20, winY + winH + 10, winX + winW - 10, winY + winH + 10, winX + winW + 130, 820, winX + 60, 820])
+          .fill({ color: 0xfff9c4, alpha: 0.2 });
         world.addChild(sunbeam);
       }
 
-      // Tall Snake Plant on far left
       const leftPlant = new PIXI.Graphics();
-      leftPlant.ellipse(90, 578, 34, 10).fill({ color: OUTLINE, alpha: 0.1 });
-      leftPlant.roundRect(62, 514, 56, 62, 12).fill(0xf4a261).stroke({ width: 2.6, color: OUTLINE });
-      leftPlant.poly([72, 514, 78, 420, 88, 514]).fill(0x52b788).stroke({ width: 2.2, color: OUTLINE });
-      leftPlant.poly([84, 514, 94, 405, 104, 514]).fill(0x74c69d).stroke({ width: 2.2, color: OUTLINE });
-      leftPlant.poly([96, 514, 110, 435, 112, 514]).fill(0x40916c).stroke({ width: 2.2, color: OUTLINE });
+      leftPlant.ellipse(90, 756, 32, 9).fill({ color: OUTLINE, alpha: 0.08 });
+      leftPlant.roundRect(64, 694, 52, 60, 12).fill(0xf4b078).stroke({ width: 1.6, color: OUTLINE });
+      leftPlant.poly([74, 694, 80, 605, 89, 694]).fill(0x74c69d).stroke({ width: 1.5, color: OUTLINE });
+      leftPlant.poly([85, 694, 94, 588, 103, 694]).fill(0x95d5b2).stroke({ width: 1.5, color: OUTLINE });
+      leftPlant.poly([97, 694, 108, 620, 112, 694]).fill(0x52b788).stroke({ width: 1.5, color: OUTLINE });
       world.addChild(leftPlant);
 
-      // ==================== 3. CENTER ZONE: TODAY'S FRAME, CLOCK, SOFA, RUG & TEA TABLE ====================
-      // Pastel Wall Clock
+      // ==================== 3. CENTER ZONE: CLOCK, TODAY'S FRAME, SOFA, RUG & TABLE ====================
       const clock = new PIXI.Graphics();
-      clock.circle(472, 152, 34).fill(0xfffdf9).stroke({ width: 3, color: OUTLINE });
-      clock.circle(472, 152, 27).stroke({ width: 1.5, color: 0x9be2f2 });
-      clock.moveTo(472, 152).lineTo(472, 134).stroke({ width: 2.6, color: OUTLINE, cap: 'round' });
-      clock.moveTo(472, 152).lineTo(486, 158).stroke({ width: 2.2, color: 0xff7fa3, cap: 'round' });
+      clock.circle(472, 295, 32).fill(0xfffdf9).stroke({ width: 1.6, color: OUTLINE });
+      clock.circle(472, 295, 25).stroke({ width: 1.2, color: 0xb8e3ee });
+      clock.moveTo(472, 295).lineTo(472, 279).stroke({ width: 1.8, color: OUTLINE, cap: 'round' });
+      clock.moveTo(472, 295).lineTo(485, 301).stroke({ width: 1.6, color: 0xff8fa3, cap: 'round' });
       world.addChild(clock);
 
-      // Today's Frame Wall Photo (with string & nail!)
-      const frameX = 590;
-      const frameY = 122;
-      const frameW = 164;
-      const frameH = 186;
+      // Today's Frame Wall Photo
+      const frameX = 602;
+      const frameY = 262;
+      const frameW = 160;
+      const frameH = 180;
 
       const wallFrameGroup = new PIXI.Container();
       wallFrameGroup.eventMode = 'static';
       wallFrameGroup.cursor = 'pointer';
 
       const frameArt = new PIXI.Graphics();
-      frameArt.moveTo(frameX + frameW / 2, frameY - 28).lineTo(frameX + 24, frameY - 8).stroke({ width: 2, color: OUTLINE });
-      frameArt.moveTo(frameX + frameW / 2, frameY - 28).lineTo(frameX + frameW - 24, frameY - 8).stroke({ width: 2, color: OUTLINE });
-      frameArt.circle(frameX + frameW / 2, frameY - 28, 4).fill(0xc89b7b).stroke({ width: 1.8, color: OUTLINE });
-      frameArt.roundRect(frameX - 10, frameY - 10, frameW + 20, frameH + 34, 14).fill(0xfffdf9).stroke({ width: 2.8, color: OUTLINE });
-      frameArt.roundRect(frameX, frameY, frameW, frameH, 8).fill(0xf3e8ee).stroke({ width: 1.8, color: 0xd6c7cf });
+      frameArt.moveTo(frameX + frameW / 2, frameY - 26).lineTo(frameX + 24, frameY - 8).stroke({ width: 1.4, color: OUTLINE });
+      frameArt.moveTo(frameX + frameW / 2, frameY - 26).lineTo(frameX + frameW - 24, frameY - 8).stroke({ width: 1.4, color: OUTLINE });
+      frameArt.circle(frameX + frameW / 2, frameY - 26, 3.5).fill(0xc89b7b).stroke({ width: 1.3, color: OUTLINE });
+      frameArt.roundRect(frameX - 10, frameY - 10, frameW + 20, frameH + 34, 14).fill(0xfffdf9).stroke({ width: 1.7, color: OUTLINE });
+      frameArt.roundRect(frameX, frameY, frameW, frameH, 8).fill(0xf3e8ee).stroke({ width: 1.2, color: 0xd6c7cf });
       wallFrameGroup.addChild(frameArt);
 
       const frameCaptionText = new PIXI.Text({
         text: "Today's Frame",
         style: {
           fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSize: 13,
+          fontSize: 12,
           fontWeight: '700',
-          fill: 0x4a3631,
+          fill: 0x6e564b,
         },
       });
       frameCaptionText.anchor.set(0.5, 0);
-      frameCaptionText.position.set(frameX + frameW / 2, frameY + frameH + 5);
+      frameCaptionText.position.set(frameX + frameW / 2, frameY + frameH + 6);
       wallFrameGroup.addChild(frameCaptionText);
 
       wallFrameGroup.on('pointertap', () => {
@@ -411,133 +423,141 @@ export function OurhomeLoungeCanvas({
         });
       }
 
-      // Cozy Woven Oval Rug with Fringe
+      // Rug, Sofa, Table, Lamp (fine 1.6px outline)
       const loungeDecor = new PIXI.Graphics();
-      loungeDecor.ellipse(665, 678, 285, 78).fill(0xfde2e4).stroke({ width: 2.6, color: OUTLINE });
-      loungeDecor.ellipse(665, 678, 245, 58).stroke({ width: 2, color: 0xf4a2b8, alpha: 0.7 });
-      for (let fy = 640; fy <= 716; fy += 14) {
-        loungeDecor.moveTo(372, fy).lineTo(384, fy).stroke({ width: 2.2, color: 0xf4a2b8 });
-        loungeDecor.moveTo(946, fy).lineTo(958, fy).stroke({ width: 2.2, color: 0xf4a2b8 });
+      loungeDecor.ellipse(675, 920, 290, 76).fill(0xf7d9e0).stroke({ width: 1.6, color: OUTLINE });
+      loungeDecor.ellipse(675, 920, 250, 56).stroke({ width: 1.4, color: 0xeba9ba, alpha: 0.7 });
+      for (let fy = 885; fy <= 955; fy += 14) {
+        loungeDecor.moveTo(376, fy).lineTo(388, fy).stroke({ width: 1.6, color: 0xeba9ba });
+        loungeDecor.moveTo(962, fy).lineTo(974, fy).stroke({ width: 1.6, color: 0xeba9ba });
       }
 
-      // Plush Pastel Sofa + Cushions + Throw Blanket
-      loungeDecor.ellipse(660, 560, 210, 22).fill({ color: OUTLINE, alpha: 0.1 });
-      // Sofa legs
-      loungeDecor.roundRect(475, 535, 16, 26, 6).fill(0xc89b7b).stroke({ width: 2.4, color: OUTLINE });
-      loungeDecor.roundRect(825, 535, 16, 26, 6).fill(0xc89b7b).stroke({ width: 2.4, color: OUTLINE });
-      // Back & body
-      loungeDecor.roundRect(465, 396, 390, 134, 30).fill(0x9be2f2).stroke({ width: 3, color: OUTLINE });
-      // Armrests
-      loungeDecor.roundRect(446, 444, 44, 98, 18).fill(0x7fd2e6).stroke({ width: 3, color: OUTLINE });
-      loungeDecor.roundRect(830, 444, 44, 98, 18).fill(0x7fd2e6).stroke({ width: 3, color: OUTLINE });
-      // Seat cushions
-      loungeDecor.roundRect(486, 480, 174, 54, 16).fill(0xbef0fa).stroke({ width: 2.6, color: OUTLINE });
-      loungeDecor.roundRect(662, 480, 174, 54, 16).fill(0xbef0fa).stroke({ width: 2.6, color: OUTLINE });
-      // Throw pillows
-      loungeDecor.roundRect(504, 424, 62, 54, 14).fill(0xff9ebb).stroke({ width: 2.5, color: OUTLINE });
-      loungeDecor.roundRect(750, 428, 58, 50, 14).fill(0xfef08a).stroke({ width: 2.5, color: OUTLINE });
-      // Cozy knit blanket draped over right cushion
-      loungeDecor.roundRect(712, 466, 78, 86, 12).fill(0xffd6e0).stroke({ width: 2.5, color: OUTLINE });
-      loungeDecor.moveTo(724, 486).lineTo(778, 486).moveTo(724, 512).lineTo(778, 512).stroke({ width: 2, color: 0xf497b6 });
+      // Plush Sofa
+      loungeDecor.ellipse(675, 756, 205, 18).fill({ color: OUTLINE, alpha: 0.08 });
+      loungeDecor.roundRect(492, 730, 14, 24, 5).fill(0xc89b7b).stroke({ width: 1.5, color: OUTLINE });
+      loungeDecor.roundRect(840, 730, 14, 24, 5).fill(0xc89b7b).stroke({ width: 1.5, color: OUTLINE });
+      loungeDecor.roundRect(480, 594, 390, 132, 28).fill(0xb8e3ee).stroke({ width: 1.7, color: OUTLINE });
+      loungeDecor.roundRect(460, 642, 42, 94, 16).fill(0xa2d6e4).stroke({ width: 1.7, color: OUTLINE });
+      loungeDecor.roundRect(848, 642, 42, 94, 16).fill(0xa2d6e4).stroke({ width: 1.7, color: OUTLINE });
+      loungeDecor.roundRect(502, 678, 172, 52, 14).fill(0xcff0f8).stroke({ width: 1.5, color: OUTLINE });
+      loungeDecor.roundRect(676, 678, 172, 52, 14).fill(0xcff0f8).stroke({ width: 1.5, color: OUTLINE });
+      loungeDecor.roundRect(516, 622, 58, 50, 13).fill(0xffb3c6).stroke({ width: 1.5, color: OUTLINE });
+      loungeDecor.roundRect(764, 626, 54, 48, 13).fill(0xfef08a).stroke({ width: 1.5, color: OUTLINE });
+      loungeDecor.roundRect(726, 666, 74, 82, 10).fill(0xffd6e0).stroke({ width: 1.5, color: OUTLINE });
 
-      // Round Coffee Table + Tea Set
-      loungeDecor.ellipse(665, 654, 95, 28).fill(0xd9a773).stroke({ width: 2.6, color: OUTLINE });
-      loungeDecor.roundRect(615, 672, 12, 34, 5).fill(0xb98552).stroke({ width: 2.2, color: OUTLINE });
-      loungeDecor.roundRect(703, 672, 12, 34, 5).fill(0xb98552).stroke({ width: 2.2, color: OUTLINE });
-      // Teapot & 2 teacups
-      loungeDecor.circle(648, 642, 14).fill(0xfffdf9).stroke({ width: 2.2, color: OUTLINE });
-      loungeDecor.circle(648, 628, 4).fill(0xff9ebb).stroke({ width: 1.8, color: OUTLINE });
-      loungeDecor.roundRect(682, 640, 14, 12, 4).fill(0x9be2f2).stroke({ width: 2, color: OUTLINE });
-      loungeDecor.roundRect(702, 644, 14, 12, 4).fill(0xffd1dc).stroke({ width: 2, color: OUTLINE });
+      // Coffee Table & Tea Set
+      loungeDecor.ellipse(675, 902, 92, 26).fill(0xd9ae82).stroke({ width: 1.6, color: OUTLINE });
+      loungeDecor.roundRect(625, 918, 10, 32, 4).fill(0xb98c60).stroke({ width: 1.5, color: OUTLINE });
+      loungeDecor.roundRect(713, 918, 10, 32, 4).fill(0xb98c60).stroke({ width: 1.5, color: OUTLINE });
+      loungeDecor.circle(658, 890, 13).fill(0xfffdf9).stroke({ width: 1.4, color: OUTLINE });
+      loungeDecor.circle(658, 877, 3.5).fill(0xff9ebb).stroke({ width: 1.2, color: OUTLINE });
+      loungeDecor.roundRect(690, 888, 13, 11, 3.5).fill(0xb8e3ee).stroke({ width: 1.3, color: OUTLINE });
+      loungeDecor.roundRect(709, 892, 13, 11, 3.5).fill(0xffd1dc).stroke({ width: 1.3, color: OUTLINE });
 
       // Floor Lamp
-      loungeDecor.ellipse(925, 558, 28, 9).fill({ color: OUTLINE, alpha: 0.12 });
-      loungeDecor.ellipse(925, 554, 24, 8).fill(0xc89b7b).stroke({ width: 2.2, color: OUTLINE });
-      loungeDecor.moveTo(925, 552).lineTo(925, 290).stroke({ width: 5.5, color: OUTLINE });
+      loungeDecor.ellipse(942, 746, 24, 8).fill(0xc89b7b).stroke({ width: 1.5, color: OUTLINE });
+      loungeDecor.moveTo(942, 744).lineTo(942, 490).stroke({ width: 4, color: OUTLINE });
       loungeDecor
-        .poly([884, 302, 966, 302, 948, 232, 902, 232])
+        .poly([902, 502, 982, 502, 964, 434, 920, 434])
         .fill(pal.lampOn ? 0xfef08a : 0xfff8e7)
-        .stroke({ width: 2.6, color: OUTLINE });
+        .stroke({ width: 1.6, color: OUTLINE });
       world.addChild(loungeDecor);
 
       if (pal.lampOn) {
         const lampGlow = new PIXI.Graphics();
-        lampGlow.circle(925, 310, 155).fill({ color: 0xfde047, alpha: 0.16 });
+        lampGlow.circle(942, 508, 160).fill({ color: 0xfde047, alpha: 0.16 });
         world.addChild(lampGlow);
       }
 
-      // ==================== 4. RIGHT ZONE: BOOKSHELF, MONSTERA & MOCHI CORNER ====================
+      // ==================== 4. RIGHT ZONE: BOOKSHELF & MOCHI CORNER ====================
       const rightDecor = new PIXI.Graphics();
-      // Wooden Bookshelf
-      rightDecor.roundRect(1015, 250, 170, 295, 14).fill(0xe6be9a).stroke({ width: 2.8, color: OUTLINE });
-      rightDecor.roundRect(1028, 266, 144, 72, 6).fill(0xd4a373).stroke({ width: 2, color: OUTLINE });
-      rightDecor.roundRect(1028, 354, 144, 76, 6).fill(0xd4a373).stroke({ width: 2, color: OUTLINE });
-      rightDecor.roundRect(1028, 446, 144, 82, 6).fill(0xd4a373).stroke({ width: 2, color: OUTLINE });
-      // Books on shelves
+      rightDecor.roundRect(1025, 445, 165, 290, 14).fill(0xe6c3a1).stroke({ width: 1.7, color: OUTLINE });
+      rightDecor.roundRect(1038, 460, 139, 70, 6).fill(0xd4a982).stroke({ width: 1.3, color: OUTLINE });
+      rightDecor.roundRect(1038, 546, 139, 74, 6).fill(0xd4a982).stroke({ width: 1.3, color: OUTLINE });
+      rightDecor.roundRect(1038, 636, 139, 80, 6).fill(0xd4a982).stroke({ width: 1.3, color: OUTLINE });
       [
-        [1038, 282, 18, 54, 0xff9ebb],
-        [1058, 288, 16, 48, 0x9be2f2],
-        [1076, 278, 20, 58, 0xfef08a],
-        [1042, 372, 20, 56, 0xa7f3d0],
-        [1064, 380, 16, 48, 0xc4b5fd],
-        [1110, 466, 22, 60, 0xfdba74],
-        [1134, 472, 18, 54, 0x9be2f2],
+        [1048, 476, 16, 52, 0xffb3c6],
+        [1066, 482, 15, 46, 0xb8e3ee],
+        [1083, 472, 18, 56, 0xfef08a],
+        [1052, 564, 18, 54, 0xb7e4c7],
+        [1072, 572, 15, 46, 0xd8b4fe],
+        [1116, 656, 20, 58, 0xfdba74],
+        [1138, 662, 17, 52, 0xb8e3ee],
       ].forEach(([bx, by, bw, bh, col]) => {
-        rightDecor.roundRect(bx, by, bw, bh, 3).fill(col).stroke({ width: 2, color: OUTLINE });
+        rightDecor.roundRect(bx, by, bw, bh, 3).fill(col).stroke({ width: 1.3, color: OUTLINE });
       });
 
-      // Big Monstera on far right
-      rightDecor.roundRect(1235, 472, 72, 68, 14).fill(0xf4a261).stroke({ width: 2.6, color: OUTLINE });
-      rightDecor.ellipse(1250, 442, 32, 22).fill(0x52b788).stroke({ width: 2.4, color: OUTLINE });
-      rightDecor.ellipse(1292, 434, 34, 24).fill(0x40916c).stroke({ width: 2.4, color: OUTLINE });
-      rightDecor.ellipse(1272, 405, 28, 24).fill(0x74c69d).stroke({ width: 2.4, color: OUTLINE });
+      rightDecor.roundRect(1235, 664, 68, 66, 13).fill(0xf4b078).stroke({ width: 1.6, color: OUTLINE });
+      rightDecor.ellipse(1250, 636, 30, 20).fill(0x74c69d).stroke({ width: 1.5, color: OUTLINE });
+      rightDecor.ellipse(1290, 628, 32, 22).fill(0x52b788).stroke({ width: 1.5, color: OUTLINE });
+      rightDecor.ellipse(1270, 600, 26, 22).fill(0x95d5b2).stroke({ width: 1.5, color: OUTLINE });
 
-      // Mochi's Cat Tree / Scratcher
-      rightDecor.roundRect(1025, 622, 86, 18, 8).fill(0xf3d5b5).stroke({ width: 2.4, color: OUTLINE });
-      rightDecor.roundRect(1058, 534, 22, 90, 6).fill(0xd4a373).stroke({ width: 2.4, color: OUTLINE });
-      rightDecor.roundRect(1032, 518, 74, 18, 8).fill(0xffd1dc).stroke({ width: 2.4, color: OUTLINE });
-      rightDecor.moveTo(1042, 536).lineTo(1042, 564).stroke({ width: 2, color: OUTLINE });
-      rightDecor.circle(1042, 570, 9).fill(0xff9ebb).stroke({ width: 2, color: OUTLINE });
+      // Cat Tree, Cushion Bed & Bowls
+      rightDecor.roundRect(1032, 830, 82, 16, 7).fill(0xf0d6b8).stroke({ width: 1.5, color: OUTLINE });
+      rightDecor.roundRect(1064, 744, 20, 88, 5).fill(0xd4a982).stroke({ width: 1.5, color: OUTLINE });
+      rightDecor.roundRect(1038, 728, 70, 16, 7).fill(0xf9d5df).stroke({ width: 1.5, color: OUTLINE });
+      rightDecor.moveTo(1048, 744).lineTo(1048, 772).stroke({ width: 1.4, color: OUTLINE });
+      rightDecor.circle(1048, 777, 8).fill(0xffb3c6).stroke({ width: 1.4, color: OUTLINE });
 
-      // Mochi's Cozy Round Cushion Bed
-      rightDecor.ellipse(1192, 646, 56, 22).fill(0xffd1dc).stroke({ width: 2.6, color: OUTLINE });
-      rightDecor.ellipse(1192, 642, 38, 13).fill(0xfff0f3).stroke({ width: 1.8, color: 0xf497b6 });
+      rightDecor.ellipse(1196, 855, 52, 20).fill(0xf9d5df).stroke({ width: 1.5, color: OUTLINE });
+      rightDecor.ellipse(1196, 851, 35, 11).fill(0xfff5f7).stroke({ width: 1.2, color: 0xf4a2b8 });
 
-      // Mochi's Food & Water Bowls
-      rightDecor.roundRect(1140, 704, 108, 34, 10).fill(0xfffdf9).stroke({ width: 2, color: 0xd6c7cf });
-      rightDecor.ellipse(1168, 720, 20, 10).fill(0x9be2f2).stroke({ width: 2.2, color: OUTLINE });
-      rightDecor.ellipse(1220, 720, 20, 10).fill(0xfde68a).stroke({ width: 2.2, color: OUTLINE });
+      rightDecor.roundRect(1145, 910, 102, 32, 9).fill(0xfffdf9).stroke({ width: 1.4, color: 0xd6c7cf });
+      rightDecor.ellipse(1172, 925, 18, 9).fill(0xb8e3ee).stroke({ width: 1.4, color: OUTLINE });
+      rightDecor.ellipse(1222, 925, 18, 9).fill(0xfde68a).stroke({ width: 1.4, color: OUTLINE });
       world.addChild(rightDecor);
 
-      // ==================== 5. LIVING ACTORS: 2 CHIBIS + MOCHI ====================
+      // ==================== 5. SLENDER ADORABLE-HOME CHARACTERS & MOCHI ====================
       const actorsLayer = new PIXI.Container();
       world.addChild(actorsLayer);
 
       const myUri = buildChibiDataUri(myChibi, myMood);
       const partnerUri = buildChibiDataUri(partnerChibi, partnerMood);
+      const mochiUri = buildMochiCatDataUri();
 
       let mySprite: import('pixi.js').Sprite | null = null;
       let partnerSprite: import('pixi.js').Sprite | null = null;
+      let mochiSprite: import('pixi.js').Sprite | null = null;
       let myHop = 0;
       let partnerHop = 0;
-      let myTargetX = 360;
+      let mochiHop = 0;
+      let myTargetX = 430;
       let partnerTargetX = 875;
-      let myTimer = 3;
-      let partnerTimer = 4;
+      let mochiTargetX = 560;
+      let myTimer = 3.2;
+      let partnerTimer = 4.2;
+      let mochiTimer = 2.6;
 
-      void Promise.all([loadHtmlImage(myUri), loadHtmlImage(partnerUri)]).then(([myImg, pImg]) => {
+      // Tail attached gently behind Mochi
+      const mochiTail = new PIXI.Graphics();
+      mochiTail
+        .moveTo(0, 0)
+        .bezierCurveTo(18, -10, 22, -28, 12, -32)
+        .stroke({ width: 6, color: 0xffffff, cap: 'round' });
+      mochiTail
+        .moveTo(0, 0)
+        .bezierCurveTo(18, -10, 22, -28, 12, -32)
+        .stroke({ width: 1.6, color: OUTLINE, cap: 'round' });
+      actorsLayer.addChild(mochiTail);
+
+      void Promise.all([
+        loadHtmlImage(myUri),
+        loadHtmlImage(partnerUri),
+        loadHtmlImage(mochiUri),
+      ]).then(([myImg, pImg, mImg]) => {
         if (cancelled) return;
+
         if (myImg) {
           const sp = new PIXI.Sprite(PIXI.Texture.from(myImg));
           sp.anchor.set(0.5, 1);
-          sp.scale.set(0.76);
-          sp.position.set(360, 628);
+          sp.scale.set(0.68);
+          sp.position.set(430, 825);
           sp.eventMode = 'static';
           sp.cursor = 'pointer';
           sp.on('pointertap', () => {
             if (dragDistance > 10) return;
             myHop = 1;
-            spawnHearts(sp.x, sp.y - 165, 5);
+            spawnHearts(sp.x, sp.y - 210, 5);
             showBubble(
               `${myName}: ${
                 myMood === 'missing_you'
@@ -551,17 +571,18 @@ export function OurhomeLoungeCanvas({
           actorsLayer.addChild(sp);
           mySprite = sp;
         }
+
         if (pImg) {
           const sp = new PIXI.Sprite(PIXI.Texture.from(pImg));
           sp.anchor.set(0.5, 1);
-          sp.scale.set(-0.76, 0.76);
-          sp.position.set(875, 628);
+          sp.scale.set(-0.68, 0.68);
+          sp.position.set(875, 825);
           sp.eventMode = 'static';
           sp.cursor = 'pointer';
           sp.on('pointertap', () => {
             if (dragDistance > 10) return;
             partnerHop = 1;
-            spawnHearts(sp.x, sp.y - 165, 5);
+            spawnHearts(sp.x, sp.y - 210, 5);
             showBubble(
               `${partnerName}: ${
                 partnerMood === 'missing_you'
@@ -575,43 +596,37 @@ export function OurhomeLoungeCanvas({
           actorsLayer.addChild(sp);
           partnerSprite = sp;
         }
+
+        if (mImg) {
+          const sp = new PIXI.Sprite(PIXI.Texture.from(mImg));
+          sp.anchor.set(0.5, 1);
+          sp.scale.set(0.52);
+          sp.position.set(560, 965);
+          sp.eventMode = 'static';
+          sp.cursor = 'pointer';
+          sp.on('pointertap', () => {
+            if (dragDistance > 10) return;
+            mochiHop = 1;
+            spawnHearts(sp.x, sp.y - 80, 6);
+            const lines =
+              locale === 'vi'
+                ? [
+                    'Meo~ Mochi thích được hai bạn vuốt ve lắm!',
+                    'Meo~ Phòng khách hôm nay ấm áp ghê 💗',
+                    'Mochi đang đợi hai bạn chơi cùng nè ✨',
+                  ]
+                : [
+                    'Meow~ Mochi loves your head pats!',
+                    'Meow~ The living room feels so cozy today 💗',
+                    'Mochi is waiting to play with you two ✨',
+                  ];
+            showBubble(lines[Math.floor(Math.random() * lines.length)]);
+          });
+          actorsLayer.addChild(sp);
+          mochiSprite = sp;
+        }
       });
 
-      // Mochi Cat
-      const mochiGroup = new PIXI.Container();
-      mochiGroup.position.set(665, 725);
-      mochiGroup.scale.set(1.28);
-      mochiGroup.eventMode = 'static';
-      mochiGroup.cursor = 'pointer';
-
-      const mochiTail = new PIXI.Graphics();
-      mochiTail
-        .moveTo(0, 0)
-        .bezierCurveTo(18, -8, 22, -24, 14, -26)
-        .stroke({ width: 7, color: 0xffffff, cap: 'round' });
-      mochiTail
-        .moveTo(0, 0)
-        .bezierCurveTo(18, -8, 22, -24, 14, -26)
-        .stroke({ width: 2.2, color: OUTLINE, cap: 'round' });
-      mochiTail.position.set(20, -10);
-      mochiGroup.addChild(mochiTail);
-
-      const mochiBody = new PIXI.Graphics();
-      mochiBody.ellipse(0, 4, 24, 6).fill({ color: OUTLINE, alpha: 0.12 });
-      mochiBody.ellipse(0, -14, 24, 18).fill(0xffffff).stroke({ width: 2.3, color: OUTLINE });
-      mochiBody.poly([-18, -24, -13, -38, -4, -28]).fill(0xffffff).stroke({ width: 2.2, color: OUTLINE });
-      mochiBody.poly([18, -24, 13, -38, 4, -28]).fill(0xffffff).stroke({ width: 2.2, color: OUTLINE });
-      mochiBody.poly([-15, -26, -12, -34, -7, -28]).fill(0xffb3c6);
-      mochiBody.poly([15, -26, 12, -34, 7, -28]).fill(0xffb3c6);
-      mochiBody.circle(-8, -16, 2.3).fill(OUTLINE);
-      mochiBody.circle(8, -16, 2.3).fill(OUTLINE);
-      mochiBody.ellipse(-13, -11, 3.8, 2.1).fill({ color: 0xff8fa3, alpha: 0.65 });
-      mochiBody.ellipse(13, -11, 3.8, 2.1).fill({ color: 0xff8fa3, alpha: 0.65 });
-      mochiBody.poly([-2, -13, 2, -13, 0, -10]).fill(0xff7fa3);
-      mochiGroup.addChild(mochiBody);
-      actorsLayer.addChild(mochiGroup);
-
-      // FX Hearts Layer
       const fxLayer = new PIXI.Container();
       world.addChild(fxLayer);
 
@@ -634,29 +649,6 @@ export function OurhomeLoungeCanvas({
         }
       }
 
-      let mochiHop = 0;
-      let mochiTargetX = 665;
-      let mochiPauseTimer = 2.4;
-
-      mochiGroup.on('pointertap', () => {
-        if (dragDistance > 10) return;
-        mochiHop = 1;
-        spawnHearts(mochiGroup.x, mochiGroup.y - 52, 6);
-        const lines =
-          locale === 'vi'
-            ? [
-                'Meo~ Mochi thích được hai bạn vuốt ve lắm!',
-                'Meo~ Phòng khách hôm nay ấm áp ghê 💗',
-                'Mochi đang đợi hai bạn chơi cùng nè ✨',
-              ]
-            : [
-                'Meow~ Mochi loves your head pats!',
-                'Meow~ The living room feels so cozy today 💗',
-                'Mochi is waiting to play with you two ✨',
-              ];
-        showBubble(lines[Math.floor(Math.random() * lines.length)]);
-      });
-
       if (pal.ambientAlpha > 0) {
         const overlay = new PIXI.Graphics();
         overlay.rect(0, 0, WORLD_W, WORLD_H).fill({ color: pal.ambientTint, alpha: pal.ambientAlpha });
@@ -664,7 +656,6 @@ export function OurhomeLoungeCanvas({
         world.addChild(overlay);
       }
 
-      // ==================== 6. 60FPS GAME LOOP ====================
       let elapsed = 0;
       app.ticker.add((ticker) => {
         const dt = Math.min(ticker.deltaMS / 1000, 0.05);
@@ -675,40 +666,38 @@ export function OurhomeLoungeCanvas({
           if (c.x > winX + winW + 25) c.x = winX - 45;
         });
 
-        // Chibi 1 gentle stroll & hop
         if (mySprite) {
           const hop = myHop > 0 ? Math.sin(myHop * Math.PI) * 24 : 0;
           if (myHop > 0) myHop = Math.max(0, myHop - dt * 2.4);
           const dx = myTargetX - mySprite.x;
           if (Math.abs(dx) > 2) {
             const dir = Math.sign(dx);
-            mySprite.x += dir * 32 * dt;
-            mySprite.scale.x = dir >= 0 ? 0.76 : -0.76;
-            mySprite.y = 628 - hop - Math.abs(Math.sin(elapsed * 7)) * 3;
+            mySprite.x += dir * 30 * dt;
+            mySprite.scale.x = dir >= 0 ? 0.68 : -0.68;
+            mySprite.y = 825 - hop - Math.abs(Math.sin(elapsed * 7)) * 2.5;
           } else {
-            mySprite.y = 628 - hop;
+            mySprite.y = 825 - hop;
             myTimer -= dt;
             if (myTimer <= 0) {
-              const spots = [225, 360, 480, 560];
+              const spots = [245, 390, 480, 560];
               myTargetX = spots[Math.floor(Math.random() * spots.length)];
               myTimer = 3.5 + Math.random() * 4;
             }
           }
-          mySprite.scale.y = 0.76 + Math.sin(elapsed * 2.4) * 0.01;
+          mySprite.scale.y = 0.68 + Math.sin(elapsed * 2.4) * 0.008;
         }
 
-        // Chibi 2 gentle stroll & hop
         if (partnerSprite) {
           const hop = partnerHop > 0 ? Math.sin(partnerHop * Math.PI) * 24 : 0;
           if (partnerHop > 0) partnerHop = Math.max(0, partnerHop - dt * 2.4);
           const dx = partnerTargetX - partnerSprite.x;
           if (Math.abs(dx) > 2) {
             const dir = Math.sign(dx);
-            partnerSprite.x += dir * 30 * dt;
-            partnerSprite.scale.x = dir >= 0 ? 0.76 : -0.76;
-            partnerSprite.y = 628 - hop - Math.abs(Math.sin(elapsed * 7 + 1)) * 3;
+            partnerSprite.x += dir * 28 * dt;
+            partnerSprite.scale.x = dir >= 0 ? 0.68 : -0.68;
+            partnerSprite.y = 825 - hop - Math.abs(Math.sin(elapsed * 7 + 1)) * 2.5;
           } else {
-            partnerSprite.y = 628 - hop;
+            partnerSprite.y = 825 - hop;
             partnerTimer -= dt;
             if (partnerTimer <= 0) {
               const spots = [760, 875, 980, 1080];
@@ -716,28 +705,31 @@ export function OurhomeLoungeCanvas({
               partnerTimer = 3.5 + Math.random() * 4;
             }
           }
-          partnerSprite.scale.y = 0.76 + Math.sin(elapsed * 2.4 + 1.5) * 0.01;
+          partnerSprite.scale.y = 0.68 + Math.sin(elapsed * 2.4 + 1.5) * 0.008;
         }
 
-        // Mochi tail wag + wandering
-        mochiTail.rotation = Math.sin(elapsed * 4.5) * 0.24;
-        const mHop = mochiHop > 0 ? Math.sin(mochiHop * Math.PI) * 26 : 0;
-        if (mochiHop > 0) mochiHop = Math.max(0, mochiHop - dt * 2.6);
-
-        const mdx = mochiTargetX - mochiGroup.x;
-        if (Math.abs(mdx) > 2) {
-          const dir = Math.sign(mdx);
-          mochiGroup.x += dir * 42 * dt;
-          mochiGroup.scale.x = dir >= 0 ? 1.28 : -1.28;
-          mochiGroup.y = 725 - mHop - Math.abs(Math.sin(elapsed * 8)) * 4;
-        } else {
-          mochiGroup.y = 725 - mHop;
-          mochiPauseTimer -= dt;
-          if (mochiPauseTimer <= 0) {
-            const spots = [450, 560, 665, 860, 1050, 1170];
-            mochiTargetX = spots[Math.floor(Math.random() * spots.length)];
-            mochiPauseTimer = 2.5 + Math.random() * 3.5;
+        if (mochiSprite) {
+          const mHop = mochiHop > 0 ? Math.sin(mochiHop * Math.PI) * 22 : 0;
+          if (mochiHop > 0) mochiHop = Math.max(0, mochiHop - dt * 2.6);
+          const mdx = mochiTargetX - mochiSprite.x;
+          if (Math.abs(mdx) > 2) {
+            const dir = Math.sign(mdx);
+            mochiSprite.x += dir * 38 * dt;
+            mochiSprite.scale.x = dir >= 0 ? 0.52 : -0.52;
+            mochiSprite.y = 965 - mHop - Math.abs(Math.sin(elapsed * 8)) * 3;
+          } else {
+            mochiSprite.y = 965 - mHop;
+            mochiTimer -= dt;
+            if (mochiTimer <= 0) {
+              const spots = [470, 560, 780, 960, 1140];
+              mochiTargetX = spots[Math.floor(Math.random() * spots.length)];
+              mochiTimer = 2.5 + Math.random() * 3.5;
+            }
           }
+          const facing = mochiSprite.scale.x >= 0 ? 1 : -1;
+          mochiTail.position.set(mochiSprite.x + facing * 14, mochiSprite.y - 18);
+          mochiTail.scale.x = facing;
+          mochiTail.rotation = Math.sin(elapsed * 4.5) * 0.22;
         }
 
         for (let i = particles.length - 1; i >= 0; i--) {
@@ -789,17 +781,17 @@ export function OurhomeLoungeCanvas({
   ]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#FFF8ED]">
+    <div className="relative h-full w-full overflow-hidden bg-[#FAF3E7]">
       <div ref={hostRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
 
       {!hasDragged && (
-        <div className="pointer-events-none absolute top-14 left-1/2 z-10 -translate-x-1/2 rounded-full border border-[#4A3631]/15 bg-[#FFFDF8]/85 px-3 py-1 text-[11px] font-bold text-[#4A3631]/80 shadow-xs backdrop-blur-sm">
+        <div className="pointer-events-none absolute top-14 left-1/2 z-10 -translate-x-1/2 rounded-full border border-[#6E564B]/15 bg-[#FFFDF8]/85 px-3 py-1 text-[11px] font-bold text-[#6E564B]/80 shadow-xs backdrop-blur-sm">
           {locale === 'vi' ? '← Kéo ngang để ngắm toàn bộ phòng →' : '← Drag horizontally to explore →'}
         </div>
       )}
 
       {bubbleText && (
-        <div className="pointer-events-none absolute bottom-20 left-1/2 z-20 w-max max-w-[88%] -translate-x-1/2 rounded-full border-2 border-[#4A3631]/20 bg-[#FFFDF8]/95 px-4 py-1.5 text-center text-xs font-extrabold text-[#4A3631] shadow-lg backdrop-blur-sm">
+        <div className="pointer-events-none absolute bottom-20 left-1/2 z-20 w-max max-w-[88%] -translate-x-1/2 rounded-full border border-[#6E564B]/20 bg-[#FFFDF8]/95 px-4 py-1.5 text-center text-xs font-extrabold text-[#6E564B] shadow-lg backdrop-blur-sm">
           {bubbleText}
         </div>
       )}
