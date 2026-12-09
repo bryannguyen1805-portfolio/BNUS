@@ -427,8 +427,9 @@ export function OurhomeLoungeCanvas({
       }
       world.addChild(sofaBack);
 
-      // Layer for Characters + Mochi
+      // Layer for Characters + Mochi (with automatic 2.5D Y-depth sorting)
       const actorsLayer = new PIXI.Container();
+      actorsLayer.sortableChildren = true;
       world.addChild(actorsLayer);
 
       if (customSofaImg) {
@@ -458,12 +459,44 @@ export function OurhomeLoungeCanvas({
       let partnerActor: ActorState | null = null;
       let catSprite: import('pixi.js').Sprite | null = null;
       let catHop = 0;
-      let catTargetX = customBgImg ? 860 : 760;
-      let catTargetY = customBgImg ? 560 : 435;
-      let catTimer = 2.4;
+      const customCatPath: [number, number][] = [
+        [875, 560],
+        [960, 630],
+        [840, 685],
+        [580, 725],
+        [275, 665],
+      ];
+      let catPathIdx = 0;
+      let catPathDir = 1;
+      let catTargetX = customBgImg ? customCatPath[0][0] : 760;
+      let catTargetY = customBgImg ? customCatPath[0][1] : 435;
+      let catTimer = 3.0;
 
-      const CHAR_SCALE = manifest.charMe ? 0.56 : 0.84;
-      const CAT_SCALE = manifest.mochi ? 0.42 : 0.54;
+      const CHAR_SCALE = manifest.charMe ? 0.54 : 0.84;
+      const CAT_SCALE = manifest.mochi ? 0.4 : 0.54;
+
+      const myZones: [number, number][] = customBgImg
+        ? [
+            [975, 575],
+            [1045, 595],
+            [945, 645],
+          ]
+        : [
+            [350, 490],
+            [445, 475],
+            [610, 460],
+          ];
+      const partnerZones: [number, number][] = customBgImg
+        ? [
+            [835, 585],
+            [885, 635],
+            [820, 665],
+          ]
+        : [
+            [675, 578],
+            [855, 475],
+            [995, 505],
+          ];
 
       void Promise.all([
         loadHtmlImage(myUri),
@@ -476,9 +509,10 @@ export function OurhomeLoungeCanvas({
           const sp = new PIXI.Sprite(PIXI.Texture.from(myImg));
           sp.anchor.set(0.5, 1);
           sp.scale.set(CHAR_SCALE);
-          const initX = customBgImg ? 850 : 420;
-          const initY = customBgImg ? 535 : 485;
+          const initX = myZones[0][0];
+          const initY = myZones[0][1];
           sp.position.set(initX, initY);
+          sp.zIndex = Math.round(initY);
           sp.eventMode = 'static';
           sp.cursor = 'pointer';
           myActor = {
@@ -486,7 +520,7 @@ export function OurhomeLoungeCanvas({
             activity: 'stand',
             targetX: initX,
             targetY: initY,
-            timer: 2.5,
+            timer: 4.5,
             hop: 0,
             sitSeatX: 545,
           };
@@ -511,9 +545,10 @@ export function OurhomeLoungeCanvas({
           const sp = new PIXI.Sprite(PIXI.Texture.from(pImg));
           sp.anchor.set(0.5, 1);
           sp.scale.set(-CHAR_SCALE, CHAR_SCALE);
-          const pInitX = customBgImg ? 985 : 675;
-          const pInitY = customBgImg ? 550 : 578;
+          const pInitX = partnerZones[0][0];
+          const pInitY = partnerZones[0][1];
           sp.position.set(pInitX, pInitY);
+          sp.zIndex = Math.round(pInitY);
           sp.eventMode = 'static';
           sp.cursor = 'pointer';
           partnerActor = {
@@ -521,7 +556,7 @@ export function OurhomeLoungeCanvas({
             activity: customBgImg ? 'stand' : 'sit',
             targetX: pInitX,
             targetY: pInitY,
-            timer: 4.5,
+            timer: 6.0,
             hop: 0,
             sitSeatX: 675,
           };
@@ -593,7 +628,13 @@ export function OurhomeLoungeCanvas({
         world.addChild(overlay);
       }
 
-      const updateActor = (actor: ActorState | null, dt: number, elapsed: number, phaseOffset: number) => {
+      const updateActor = (
+        actor: ActorState | null,
+        zones: [number, number][],
+        dt: number,
+        elapsed: number,
+        phaseOffset: number
+      ) => {
         if (!actor) return;
         const { sprite } = actor;
         const hop = actor.hop > 0 ? Math.sin(actor.hop * Math.PI) * 18 : 0;
@@ -604,46 +645,35 @@ export function OurhomeLoungeCanvas({
           const dy = actor.targetY - sprite.y;
           const dist = Math.hypot(dx, dy);
           if (dist > 4) {
-            sprite.x += (dx / dist) * 42 * dt;
-            sprite.y += (dy / dist) * 28 * dt;
+            sprite.x += (dx / dist) * 34 * dt;
+            sprite.y += (dy / dist) * 22 * dt;
+            sprite.zIndex = Math.round(sprite.y);
             const facing = dx >= 0 ? 1 : -1;
             sprite.scale.x = facing * CHAR_SCALE;
-            sprite.scale.y = CHAR_SCALE + Math.abs(Math.sin(elapsed * 8 + phaseOffset)) * 0.015;
+            sprite.scale.y = CHAR_SCALE + Math.abs(Math.sin(elapsed * 7 + phaseOffset)) * 0.012;
           } else {
-            // Reached destination: if it was a sofa seat, sit down; else stand
-            const isSeat = Math.abs(actor.targetX - actor.sitSeatX) < 6 && Math.abs(actor.targetY - 578) < 6;
+            const isSeat = !customBgImg && Math.abs(actor.targetX - actor.sitSeatX) < 6 && Math.abs(actor.targetY - 578) < 6;
             actor.activity = isSeat ? 'sit' : 'stand';
-            actor.timer = isSeat ? 5 + Math.random() * 4 : 3 + Math.random() * 3.5;
+            actor.timer = isSeat ? 6 + Math.random() * 4 : 5.5 + Math.random() * 4.5;
           }
         } else {
           actor.timer -= dt;
           const baseY = actor.activity === 'sit' ? 578 : actor.targetY;
           sprite.y = baseY - hop;
+          sprite.zIndex = Math.round(baseY);
           sprite.scale.y = CHAR_SCALE + Math.sin(elapsed * 2.2 + phaseOffset) * 0.007;
 
           if (actor.timer <= 0) {
-            const goSit = !customBgImg && Math.random() < 0.38;
+            const goSit = !customBgImg && Math.random() < 0.35;
             if (goSit) {
               actor.targetX = actor.sitSeatX;
               actor.targetY = 578;
             } else {
-              const spots: [number, number][] = customBgImg
-                ? [
-                    [820, 495],
-                    [920, 520],
-                    [1020, 545],
-                    [875, 615],
-                    [780, 645],
-                    [295, 565],
-                  ]
-                : [
-                    [350, 490],
-                    [445, 475],
-                    [610, 460],
-                    [855, 475],
-                    [995, 505],
-                  ];
-              const next = spots[Math.floor(Math.random() * spots.length)];
+              const otherSpots = zones.filter(
+                (z) => Math.hypot(z[0] - sprite.x, z[1] - sprite.y) > 15
+              );
+              const pool = otherSpots.length > 0 ? otherSpots : zones;
+              const next = pool[Math.floor(Math.random() * pool.length)];
               actor.targetX = next[0];
               actor.targetY = next[1];
             }
@@ -657,8 +687,8 @@ export function OurhomeLoungeCanvas({
         const dt = Math.min(ticker.deltaMS / 1000, 0.05);
         elapsed += dt;
 
-        updateActor(myActor, dt, elapsed, 0);
-        updateActor(partnerActor, dt, elapsed, 1.8);
+        updateActor(myActor, myZones, dt, elapsed, 0);
+        updateActor(partnerActor, partnerZones, dt, elapsed, 1.8);
 
         if (catSprite) {
           const hop = catHop > 0 ? Math.sin(catHop * Math.PI) * 18 : 0;
@@ -667,33 +697,35 @@ export function OurhomeLoungeCanvas({
           const dy = catTargetY - catSprite.y;
           const dist = Math.hypot(dx, dy);
           if (dist > 3) {
-            catSprite.x += (dx / dist) * 34 * dt;
+            catSprite.x += (dx / dist) * 32 * dt;
             catSprite.y += (dy / dist) * 18 * dt - hop * 0.05;
+            catSprite.zIndex = Math.round(catSprite.y);
             catSprite.scale.x = dx < 0 ? CAT_SCALE : -CAT_SCALE;
-            catSprite.y -= Math.abs(Math.sin(elapsed * 8)) * 0.35;
+            catSprite.y -= Math.abs(Math.sin(elapsed * 7.5)) * 0.3;
           } else {
             catSprite.y = catTargetY - hop;
+            catSprite.zIndex = Math.round(catTargetY);
             catTimer -= dt;
             if (catTimer <= 0) {
-              const spots: [number, number][] = customBgImg
-                ? [
-                    [820, 540],
-                    [940, 600],
-                    [780, 665],
-                    [580, 695],
-                    [340, 615],
-                  ]
-                : [
-                    [460, 425],
-                    [760, 435],
-                    [920, 495],
-                    [650, 415],
-                    [1020, 595],
-                  ];
-              const next = spots[Math.floor(Math.random() * spots.length)];
-              catTargetX = next[0];
-              catTargetY = next[1];
-              catTimer = 2.6 + Math.random() * 3.5;
+              if (customBgImg) {
+                if (catPathIdx >= customCatPath.length - 1) catPathDir = -1;
+                else if (catPathIdx <= 0) catPathDir = 1;
+                catPathIdx += catPathDir;
+                catTargetX = customCatPath[catPathIdx][0];
+                catTargetY = customCatPath[catPathIdx][1];
+              } else {
+                const spots: [number, number][] = [
+                  [460, 425],
+                  [760, 435],
+                  [920, 495],
+                  [650, 415],
+                  [1020, 595],
+                ];
+                const next = spots[Math.floor(Math.random() * spots.length)];
+                catTargetX = next[0];
+                catTargetY = next[1];
+              }
+              catTimer = 3.5 + Math.random() * 3.5;
             }
           }
         }
