@@ -98,6 +98,25 @@ function buildAdorableCatDataUri(): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+interface OurhomeAssetManifest {
+  loungeBg?: string | null;
+  sofa?: string | null;
+  cabinet?: string | null;
+  mochi?: string | null;
+  charMe?: string | null;
+  charPartner?: string | null;
+}
+
+async function loadAssetManifest(): Promise<OurhomeAssetManifest> {
+  try {
+    const res = await fetch('/ourhome/assets/manifest.json', { cache: 'no-store' });
+    if (!res.ok) return {};
+    return (await res.json()) as OurhomeAssetManifest;
+  } catch {
+    return {};
+  }
+}
+
 function loadHtmlImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -193,6 +212,21 @@ export function OurhomeLoungeCanvas({
       container.appendChild(canvas);
 
       const pal = PERIOD_PALETTES[activePeriod];
+      const manifest = await loadAssetManifest();
+      if (cancelled) {
+        app.destroy(true, { children: true, texture: true });
+        return;
+      }
+
+      const [customBgImg, customSofaImg] = await Promise.all([
+        manifest.loungeBg ? loadHtmlImage(manifest.loungeBg) : Promise.resolve(null),
+        manifest.sofa ? loadHtmlImage(manifest.sofa) : Promise.resolve(null),
+      ]);
+      if (cancelled) {
+        app.destroy(true, { children: true, texture: true });
+        return;
+      }
+
       const world = new PIXI.Container();
       app.stage.addChild(world);
 
@@ -250,51 +284,78 @@ export function OurhomeLoungeCanvas({
       app.stage.on('pointerup', stopDrag);
       app.stage.on('pointerupoutside', stopDrag);
 
-      // ==================== 1. ADORABLE HOME 2.5D ROOM SHELL ====================
-      const room = new PIXI.Graphics();
-      room.rect(0, 0, WORLD_W, 330).fill(pal.wall);
-      room.rect(0, 330, WORLD_W, WORLD_H - 330).fill(pal.floor);
-      room.moveTo(310, 330).lineTo(WORLD_W, 330).stroke({ width: 2.2, color: OUTLINE });
+      // ==================== 1..4. ROOM SHELL (Custom Illustrated PNG or Fallback) ====================
+      if (customBgImg) {
+        const bgSprite = new PIXI.Sprite(PIXI.Texture.from(customBgImg));
+        const bgScale = Math.max(WORLD_W / customBgImg.width, WORLD_H / customBgImg.height);
+        bgSprite.scale.set(bgScale);
+        bgSprite.anchor.set(0.5);
+        bgSprite.position.set(WORLD_W / 2, WORLD_H / 2);
+        world.addChild(bgSprite);
+      } else {
+        const room = new PIXI.Graphics();
+        room.rect(0, 0, WORLD_W, 330).fill(pal.wall);
+        room.rect(0, 330, WORLD_W, WORLD_H - 330).fill(pal.floor);
+        room.moveTo(310, 330).lineTo(WORLD_W, 330).stroke({ width: 2.2, color: OUTLINE });
 
-      for (let py = 368; py < WORLD_H; py += 38) {
-        room.moveTo(0, py).lineTo(WORLD_W, py).stroke({ width: 1.3, color: pal.floorLine, alpha: 0.75 });
+        for (let py = 368; py < WORLD_H; py += 38) {
+          room.moveTo(0, py).lineTo(WORLD_W, py).stroke({ width: 1.3, color: pal.floorLine, alpha: 0.75 });
+        }
+        for (let px = 60; px < WORLD_W + 400; px += 155) {
+          room.moveTo(px, 330).lineTo(px - 310, WORLD_H).stroke({ width: 1.2, color: pal.floorLine, alpha: 0.5 });
+        }
+        world.addChild(room);
+
+        // LEFT: ANGLED SLIDING GLASS GARDEN DOOR
+        const door = new PIXI.Graphics();
+        door.poly([0, 0, 310, 0, 310, 330, 0, 690]).fill(pal.skyTint);
+        door.poly([0, 210, 310, 120, 310, 330, 0, 690]).fill(pal.gardenGrass);
+        [35, 115, 195, 265].forEach((fx) => {
+          const fy = 120 - fx * 0.16;
+          door.roundRect(fx, fy - 42, 24, 58, 4).fill(0xf4efe6).stroke({ width: 1.8, color: OUTLINE });
+        });
+        door.circle(55, 175, 36).circle(120, 155, 40).circle(205, 130, 38).circle(270, 115, 30).fill(pal.gardenBush);
+        door.poly([0, 560, 270, 285, 310, 330, 0, 690]).fill(0xe4d5bd).stroke({ width: 1.8, color: OUTLINE });
+        door.poly([0, 0, 310, 0, 310, 330, 0, 690]).stroke({ width: 8, color: 0xffffff });
+        door.poly([0, 0, 310, 0, 310, 330, 0, 690]).stroke({ width: 2.2, color: OUTLINE });
+        door.moveTo(155, 0).lineTo(155, 510).stroke({ width: 6, color: 0xffffff });
+        door.moveTo(152, 0).lineTo(152, 514).stroke({ width: 2, color: OUTLINE });
+        door.moveTo(158, 0).lineTo(158, 506).stroke({ width: 2, color: OUTLINE });
+        door.poly([185, 500, 250, 500, 335, 395, 270, 395]).fill(0xf7f3e8).stroke({ width: 1.8, color: OUTLINE });
+        door.moveTo(197, 486).lineTo(259, 486).stroke({ width: 2, color: 0xe79e85 });
+        world.addChild(door);
+
+        // CENTER BACK WALL: CABINET
+        const cabinet = new PIXI.Graphics();
+        cabinet.roundRect(525, 264, 270, 74, 4).fill(0xd4b475).stroke({ width: 2.2, color: OUTLINE });
+        cabinet.rect(535, 274, 80, 52).stroke({ width: 1.6, color: OUTLINE });
+        cabinet.rect(620, 274, 80, 52).stroke({ width: 1.6, color: OUTLINE });
+        cabinet.rect(705, 274, 80, 52).stroke({ width: 1.6, color: OUTLINE });
+        cabinet.circle(575, 300, 3.5).fill(0x9e7652).stroke({ width: 1.5, color: OUTLINE });
+        cabinet.circle(660, 300, 3.5).fill(0x9e7652).stroke({ width: 1.5, color: OUTLINE });
+        cabinet.circle(745, 300, 3.5).fill(0x9e7652).stroke({ width: 1.5, color: OUTLINE });
+        cabinet.rect(538, 338, 10, 14).fill(0x9e7652).stroke({ width: 1.8, color: OUTLINE });
+        cabinet.rect(772, 338, 10, 14).fill(0x9e7652).stroke({ width: 1.8, color: OUTLINE });
+        world.addChild(cabinet);
+
+        // RIGHT: DIAGONAL WOODEN STAIRCASE
+        const stairs = new PIXI.Graphics();
+        for (let i = 0; i < 7; i++) {
+          const sx = 1085 + i * 38;
+          const sy = 40 + i * 44;
+          stairs.rect(sx, sy, 145, 28).fill(0x9e7652).stroke({ width: 2, color: OUTLINE });
+        }
+        stairs.poly([1045, 0, 1080, 0, 1345, 340, 1310, 340]).fill(0x8a6443).stroke({ width: 2.2, color: OUTLINE });
+        [0, 1, 2, 3, 4].forEach((p) => {
+          const px = 1095 + p * 52;
+          const py = 25 + p * 62;
+          stairs.rect(px, py - 90, 14, 92).fill(0x9e7652).stroke({ width: 1.8, color: OUTLINE });
+        });
+        stairs.poly([1045, -75, 1075, -75, 1355, 255, 1325, 255]).fill(0x9e7652).stroke({ width: 2.2, color: OUTLINE });
+        world.addChild(stairs);
       }
-      for (let px = 60; px < WORLD_W + 400; px += 155) {
-        room.moveTo(px, 330).lineTo(px - 310, WORLD_H).stroke({ width: 1.2, color: pal.floorLine, alpha: 0.5 });
-      }
-      world.addChild(room);
 
-      // ==================== 2. LEFT: ANGLED SLIDING GLASS GARDEN DOOR ====================
-      const door = new PIXI.Graphics();
-      door.poly([0, 0, 310, 0, 310, 330, 0, 690]).fill(pal.skyTint);
-      door.poly([0, 210, 310, 120, 310, 330, 0, 690]).fill(pal.gardenGrass);
-      [35, 115, 195, 265].forEach((fx) => {
-        const fy = 120 - fx * 0.16;
-        door.roundRect(fx, fy - 42, 24, 58, 4).fill(0xf4efe6).stroke({ width: 1.8, color: OUTLINE });
-      });
-      door.circle(55, 175, 36).circle(120, 155, 40).circle(205, 130, 38).circle(270, 115, 30).fill(pal.gardenBush);
-      door.poly([0, 560, 270, 285, 310, 330, 0, 690]).fill(0xe4d5bd).stroke({ width: 1.8, color: OUTLINE });
-      door.poly([0, 0, 310, 0, 310, 330, 0, 690]).stroke({ width: 8, color: 0xffffff });
-      door.poly([0, 0, 310, 0, 310, 330, 0, 690]).stroke({ width: 2.2, color: OUTLINE });
-      door.moveTo(155, 0).lineTo(155, 510).stroke({ width: 6, color: 0xffffff });
-      door.moveTo(152, 0).lineTo(152, 514).stroke({ width: 2, color: OUTLINE });
-      door.moveTo(158, 0).lineTo(158, 506).stroke({ width: 2, color: OUTLINE });
-      door.poly([185, 500, 250, 500, 335, 395, 270, 395]).fill(0xf7f3e8).stroke({ width: 1.8, color: OUTLINE });
-      door.moveTo(197, 486).lineTo(259, 486).stroke({ width: 2, color: 0xe79e85 });
-      world.addChild(door);
-
-      // ==================== 3. CENTER BACK WALL: CABINET + TODAY'S FRAME ====================
-      const cabinet = new PIXI.Graphics();
-      cabinet.roundRect(525, 264, 270, 74, 4).fill(0xd4b475).stroke({ width: 2.2, color: OUTLINE });
-      cabinet.rect(535, 274, 80, 52).stroke({ width: 1.6, color: OUTLINE });
-      cabinet.rect(620, 274, 80, 52).stroke({ width: 1.6, color: OUTLINE });
-      cabinet.rect(705, 274, 80, 52).stroke({ width: 1.6, color: OUTLINE });
-      cabinet.circle(575, 300, 3.5).fill(0x9e7652).stroke({ width: 1.5, color: OUTLINE });
-      cabinet.circle(660, 300, 3.5).fill(0x9e7652).stroke({ width: 1.5, color: OUTLINE });
-      cabinet.circle(745, 300, 3.5).fill(0x9e7652).stroke({ width: 1.5, color: OUTLINE });
-      cabinet.rect(538, 338, 10, 14).fill(0x9e7652).stroke({ width: 1.8, color: OUTLINE });
-      cabinet.rect(772, 338, 10, 14).fill(0x9e7652).stroke({ width: 1.8, color: OUTLINE });
-      world.addChild(cabinet);
+      // TODAY'S FRAME WALL PHOTO (Always live on wall!)
 
       const frameX = 598;
       const frameY = 74;
@@ -355,50 +416,41 @@ export function OurhomeLoungeCanvas({
         });
       }
 
-      // ==================== 4. RIGHT: DIAGONAL WOODEN STAIRCASE ====================
-      const stairs = new PIXI.Graphics();
-      for (let i = 0; i < 7; i++) {
-        const sx = 1085 + i * 38;
-        const sy = 40 + i * 44;
-        stairs.rect(sx, sy, 145, 28).fill(0x9e7652).stroke({ width: 2, color: OUTLINE });
-      }
-      stairs.poly([1045, 0, 1080, 0, 1345, 340, 1310, 340]).fill(0x8a6443).stroke({ width: 2.2, color: OUTLINE });
-      [0, 1, 2, 3, 4].forEach((p) => {
-        const px = 1095 + p * 52;
-        const py = 25 + p * 62;
-        stairs.rect(px, py - 90, 14, 92).fill(0x9e7652).stroke({ width: 1.8, color: OUTLINE });
-      });
-      stairs.poly([1045, -75, 1075, -75, 1355, 255, 1325, 255]).fill(0x9e7652).stroke({ width: 2.2, color: OUTLINE });
-      world.addChild(stairs);
-
-      // ==================== 5. FOREGROUND: SOFA (FRONT-FACING COZY) + COFFEE TABLE ====================
-      // Back-to-front depth: Sofa Backrest -> Characters sitting on sofa -> Sofa Armrests & Cushion -> Coffee Table
+      // ==================== 5. FOREGROUND: SOFA + COFFEE TABLE (Custom PNG or Fallback) ====================
       const sofaBack = new PIXI.Graphics();
-      sofaBack.roundRect(415, 458, 390, 94, 20).fill(0x868f96).stroke({ width: 2.2, color: OUTLINE });
-      sofaBack.roundRect(435, 488, 52, 46, 10).fill(0xffb3c6).stroke({ width: 1.8, color: OUTLINE });
-      sofaBack.roundRect(732, 488, 52, 46, 10).fill(0xfef08a).stroke({ width: 1.8, color: OUTLINE });
+      if (!customSofaImg) {
+        sofaBack.roundRect(415, 458, 390, 94, 20).fill(0x868f96).stroke({ width: 2.2, color: OUTLINE });
+        sofaBack.roundRect(435, 488, 52, 46, 10).fill(0xffb3c6).stroke({ width: 1.8, color: OUTLINE });
+        sofaBack.roundRect(732, 488, 52, 46, 10).fill(0xfef08a).stroke({ width: 1.8, color: OUTLINE });
+      }
       world.addChild(sofaBack);
 
-      // Layer for Characters + Mochi (with dynamic Y-sorting / sitting behind coffee table)
+      // Layer for Characters + Mochi
       const actorsLayer = new PIXI.Container();
       world.addChild(actorsLayer);
 
-      // Sofa seat front & armrests + Coffee table in front of seated characters
-      const sofaSeatAndTable = new PIXI.Graphics();
-      sofaSeatAndTable.roundRect(398, 502, 36, 86, 12).fill(0x747d84).stroke({ width: 2.2, color: OUTLINE });
-      sofaSeatAndTable.roundRect(786, 502, 36, 86, 12).fill(0x747d84).stroke({ width: 2.2, color: OUTLINE });
-      sofaSeatAndTable.roundRect(430, 540, 360, 44, 10).fill(0x98a1a8).stroke({ width: 2.2, color: OUTLINE });
-      // Low ivory coffee table in front of sofa
-      sofaSeatAndTable.roundRect(475, 608, 270, 44, 6).fill(0xf3efe6).stroke({ width: 2.1, color: OUTLINE });
-      sofaSeatAndTable.roundRect(475, 598, 270, 28, 6).fill(0xfaf8f2).stroke({ width: 2.1, color: OUTLINE });
-      sofaSeatAndTable.rect(492, 652, 16, 20).fill(0xe4dfd3).stroke({ width: 1.8, color: OUTLINE });
-      sofaSeatAndTable.rect(712, 652, 16, 20).fill(0xe4dfd3).stroke({ width: 1.8, color: OUTLINE });
-      world.addChild(sofaSeatAndTable);
+      if (customSofaImg) {
+        const sofaSprite = new PIXI.Sprite(PIXI.Texture.from(customSofaImg));
+        sofaSprite.anchor.set(0.5, 1);
+        sofaSprite.scale.set(Math.min(440 / customSofaImg.width, 220 / customSofaImg.height));
+        sofaSprite.position.set(610, 680);
+        world.addChild(sofaSprite);
+      } else {
+        const sofaSeatAndTable = new PIXI.Graphics();
+        sofaSeatAndTable.roundRect(398, 502, 36, 86, 12).fill(0x747d84).stroke({ width: 2.2, color: OUTLINE });
+        sofaSeatAndTable.roundRect(786, 502, 36, 86, 12).fill(0x747d84).stroke({ width: 2.2, color: OUTLINE });
+        sofaSeatAndTable.roundRect(430, 540, 360, 44, 10).fill(0x98a1a8).stroke({ width: 2.2, color: OUTLINE });
+        sofaSeatAndTable.roundRect(475, 608, 270, 44, 6).fill(0xf3efe6).stroke({ width: 2.1, color: OUTLINE });
+        sofaSeatAndTable.roundRect(475, 598, 270, 28, 6).fill(0xfaf8f2).stroke({ width: 2.1, color: OUTLINE });
+        sofaSeatAndTable.rect(492, 652, 16, 20).fill(0xe4dfd3).stroke({ width: 1.8, color: OUTLINE });
+        sofaSeatAndTable.rect(712, 652, 16, 20).fill(0xe4dfd3).stroke({ width: 1.8, color: OUTLINE });
+        world.addChild(sofaSeatAndTable);
+      }
 
-      // ==================== 6. LIVING CHARACTERS (Stand, Walk & Sit on Sofa!) ====================
-      const myUri = buildChibiDataUri(myChibi, myMood);
-      const partnerUri = buildChibiDataUri(partnerChibi, partnerMood);
-      const catUri = buildAdorableCatDataUri();
+      // ==================== 6. LIVING CHARACTERS (Custom PNG Sprites or Fallback SVG) ====================
+      const myUri = manifest.charMe || buildChibiDataUri(myChibi, myMood);
+      const partnerUri = manifest.charPartner || buildChibiDataUri(partnerChibi, partnerMood);
+      const catUri = manifest.mochi || buildAdorableCatDataUri();
 
       let myActor: ActorState | null = null;
       let partnerActor: ActorState | null = null;
