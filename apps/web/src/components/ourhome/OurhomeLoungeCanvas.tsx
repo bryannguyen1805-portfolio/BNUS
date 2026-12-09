@@ -2,11 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChibiAppearance } from '@/providers/OurhomeProvider';
-import {
-  CHIBI_HAIR_COLORS,
-  CHIBI_OUTFITS,
-  CHIBI_SKIN_TONES,
-} from './chibiCatalog';
+import { buildChibiDataUri } from './chibiSvgBuilder';
 
 export type DayPeriod = 'day' | 'sunset' | 'night';
 
@@ -81,92 +77,23 @@ const PERIOD_PALETTES: Record<
   },
 };
 
-/**
- * Adorable Home signature walking white cat (side-profile 4-leg pose matching screenshot #1)
- */
 function buildAdorableCatDataUri(): string {
   const ink = '#2A2321';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 80" width="220" height="160" fill="none">
     <ellipse cx="56" cy="68" rx="28" ry="5" fill="${ink}" opacity="0.1"/>
-    <!-- Tail curving up softly on right -->
     <path d="M77 45 C90 42 93 52 86 58" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round"/>
     <path d="M77 45 C90 42 93 52 86 58" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
-    <!-- Back legs -->
     <path d="M68 50 L72 64 C73 67 67 67 66 64 L62 52" fill="#FFFFFF" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
     <path d="M76 47 L81 61 C82 64 76 64 75 61 L71 50" fill="#FFFFFF" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
-    <!-- Cat Torso -->
     <path d="M35 44 C42 35 66 34 78 44 C82 48 81 56 72 57 L42 57 C34 57 32 49 35 44 Z" fill="#FFFFFF" stroke="${ink}" stroke-width="1.9" stroke-linejoin="round"/>
-    <!-- Front legs -->
     <path d="M38 52 L35 65 C34 68 40 68 41 65 L44 54" fill="#FFFFFF" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
     <path d="M46 53 L47 66 C47 69 53 69 53 66 L52 54" fill="#FFFFFF" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
-    <!-- Round Head -->
     <ellipse cx="34" cy="34" rx="14.5" ry="12.5" fill="#FFFFFF" stroke="${ink}" stroke-width="1.9"/>
-    <!-- Pointed Ears -->
     <path d="M23 26 L21 15 L31 22 Z" fill="#FFFFFF" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
     <path d="M44 25 L47 15 L37 22 Z" fill="#FFFFFF" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
-    <!-- Tiny Adorable Home face -->
     <circle cx="28" cy="33" r="1.7" fill="${ink}"/>
     <circle cx="38" cy="33" r="1.7" fill="${ink}"/>
     <path d="M30 37.5 Q32 39.5 33.5 37.5 Q35 39.5 37 37.5" stroke="${ink}" stroke-width="1.4" stroke-linecap="round" fill="none"/>
-  </svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-/**
- * Seated couple on the sofa (seen from cozy 3/4 back-view with arms around each other,
- * matching Adorable Home screenshot #1, using each partner's real hair & outfit colors!)
- */
-function buildSeatedCoupleDataUri(
-  left: ChibiAppearance,
-  right: ChibiAppearance
-): string {
-  const ink = '#2A2321';
-  const leftSkin = CHIBI_SKIN_TONES.find((s) => s.id === left.skinTone) ?? CHIBI_SKIN_TONES[1];
-  const leftHair = CHIBI_HAIR_COLORS.find((c) => c.id === left.hairColor) ?? CHIBI_HAIR_COLORS[0];
-  const leftOutfit = CHIBI_OUTFITS.find((o) => o.id === left.outfit) ?? CHIBI_OUTFITS[0];
-
-  const rightSkin = CHIBI_SKIN_TONES.find((s) => s.id === right.skinTone) ?? CHIBI_SKIN_TONES[0];
-  const rightHair = CHIBI_HAIR_COLORS.find((c) => c.id === right.hairColor) ?? CHIBI_HAIR_COLORS[1];
-  const rightOutfit = CHIBI_OUTFITS.find((o) => o.id === right.outfit) ?? CHIBI_OUTFITS[5];
-
-  const leftLongHair =
-    left.hairStyle === 'long_silky' || left.hairStyle === 'bob_bangs'
-      ? `<path d="M68 58 C65 76 66 94 72 98 L108 98 C114 94 115 76 112 58 Z" fill="${leftHair.hex}" stroke="${ink}" stroke-width="2"/>`
-      : '';
-  const rightLongHair =
-    right.hairStyle === 'long_silky' || right.hairStyle === 'bob_bangs'
-      ? `<path d="M138 58 C135 78 136 96 142 100 L178 100 C184 96 185 78 182 58 Z" fill="${rightHair.hex}" stroke="${ink}" stroke-width="2"/>`
-      : '';
-
-  const leftBun =
-    left.hairStyle === 'messy_bun'
-      ? `<circle cx="90" cy="34" r="9" fill="${leftHair.hex}" stroke="${ink}" stroke-width="2"/>`
-      : '';
-  const rightBun =
-    right.hairStyle === 'messy_bun'
-      ? `<circle cx="160" cy="34" r="9" fill="${rightHair.hex}" stroke="${ink}" stroke-width="2"/>`
-      : '';
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 140" width="500" height="280" fill="none">
-    <!-- Left partner torso & shoulders -->
-    <path d="M56 112 C56 84 68 78 90 78 C112 78 122 86 122 112 Z" fill="${leftOutfit.primary}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-    <!-- Right partner torso & shoulders -->
-    <path d="M126 112 C126 86 138 78 160 78 C182 78 194 84 194 112 Z" fill="${rightOutfit.primary}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-    <!-- Cozy arm wrapped around shoulder -->
-    <path d="M112 92 C128 96 145 96 156 90" stroke="${leftSkin.hex}" stroke-width="9" stroke-linecap="round"/>
-    <path d="M112 92 C128 96 145 96 156 90" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
-    <!-- Left head & hair -->
-    ${leftLongHair}
-    <rect x="84" y="68" width="12" height="14" rx="4" fill="${leftSkin.hex}" stroke="${ink}" stroke-width="1.8"/>
-    <ellipse cx="90" cy="54" rx="19" ry="18" fill="${leftSkin.hex}" stroke="${ink}" stroke-width="2"/>
-    <path d="M70 55 C70 36 80 32 90 32 C100 32 110 36 110 55 C106 62 100 66 90 66 C80 66 74 62 70 55 Z" fill="${leftHair.hex}" stroke="${ink}" stroke-width="2"/>
-    ${leftBun}
-    <!-- Right head & hair -->
-    ${rightLongHair}
-    <rect x="154" y="68" width="12" height="14" rx="4" fill="${rightSkin.hex}" stroke="${ink}" stroke-width="1.8"/>
-    <ellipse cx="160" cy="54" rx="19" ry="18" fill="${rightSkin.hex}" stroke="${ink}" stroke-width="2"/>
-    <path d="M140 55 C140 36 150 32 160 32 C170 32 180 36 180 55 C176 62 170 66 160 66 C150 66 144 62 140 55 Z" fill="${rightHair.hex}" stroke="${ink}" stroke-width="2"/>
-    ${rightBun}
   </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
@@ -181,6 +108,18 @@ function loadHtmlImage(src: string): Promise<HTMLImageElement | null> {
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+type ActorActivity = 'walk' | 'stand' | 'sit';
+
+interface ActorState {
+  sprite: import('pixi.js').Sprite;
+  activity: ActorActivity;
+  targetX: number;
+  targetY: number;
+  timer: number;
+  hop: number;
+  sitSeatX: number;
 }
 
 export function OurhomeLoungeCanvas({
@@ -268,7 +207,6 @@ export function OurhomeLoungeCanvas({
       const updateCameraLayout = () => {
         const vw = app.screen.width;
         const vh = app.screen.height;
-        // 16:9 horizontal world (1400x760): landscape sees entire room, portrait pans smoothly
         scale = Math.max(vh / WORLD_H, vw / WORLD_W);
         world.scale.set(scale);
         const renderedW = WORLD_W * scale;
@@ -306,15 +244,12 @@ export function OurhomeLoungeCanvas({
       app.stage.on('pointerup', stopDrag);
       app.stage.on('pointerupoutside', stopDrag);
 
-      // ==================== 1. ADORABLE HOME 2.5D ROOM SHELL (Diagonal Floor + Ivory Wall) ====================
+      // ==================== 1. ADORABLE HOME 2.5D ROOM SHELL ====================
       const room = new PIXI.Graphics();
-      // Back wall
       room.rect(0, 0, WORLD_W, 330).fill(pal.wall);
-      // Diagonal wooden floor starting from sliding glass door (x=310,y=330 -> x=0,y=760)
       room.rect(0, 330, WORLD_W, WORLD_H - 330).fill(pal.floor);
       room.moveTo(310, 330).lineTo(WORLD_W, 330).stroke({ width: 2.2, color: OUTLINE });
 
-      // Horizontal floor planks + diagonal plank joints matching Adorable Home #1
       for (let py = 368; py < WORLD_H; py += 38) {
         room.moveTo(0, py).lineTo(WORLD_W, py).stroke({ width: 1.3, color: pal.floorLine, alpha: 0.75 });
       }
@@ -325,35 +260,25 @@ export function OurhomeLoungeCanvas({
 
       // ==================== 2. LEFT: ANGLED SLIDING GLASS GARDEN DOOR ====================
       const door = new PIXI.Graphics();
-      // Outside garden background (clipped behind angled door frame)
       door.poly([0, 0, 310, 0, 310, 330, 0, 690]).fill(pal.skyTint);
-      // Garden grass & walkway
       door.poly([0, 210, 310, 120, 310, 330, 0, 690]).fill(pal.gardenGrass);
-      // Wooden garden fence posts
       [35, 115, 195, 265].forEach((fx) => {
         const fy = 120 - fx * 0.16;
         door.roundRect(fx, fy - 42, 24, 58, 4).fill(0xf4efe6).stroke({ width: 1.8, color: OUTLINE });
       });
-      // Green garden bushes
       door.circle(55, 175, 36).circle(120, 155, 40).circle(205, 130, 38).circle(270, 115, 30).fill(pal.gardenBush);
-      // Patio wooden deck
       door.poly([0, 560, 270, 285, 310, 330, 0, 690]).fill(0xe4d5bd).stroke({ width: 1.8, color: OUTLINE });
-
-      // Glass door sliding frames
       door.poly([0, 0, 310, 0, 310, 330, 0, 690]).stroke({ width: 8, color: 0xffffff });
       door.poly([0, 0, 310, 0, 310, 330, 0, 690]).stroke({ width: 2.2, color: OUTLINE });
       door.moveTo(155, 0).lineTo(155, 510).stroke({ width: 6, color: 0xffffff });
       door.moveTo(152, 0).lineTo(152, 514).stroke({ width: 2, color: OUTLINE });
       door.moveTo(158, 0).lineTo(158, 506).stroke({ width: 2, color: OUTLINE });
-
-      // Diagonal welcome mat inside door
       door.poly([185, 500, 250, 500, 335, 395, 270, 395]).fill(0xf7f3e8).stroke({ width: 1.8, color: OUTLINE });
       door.moveTo(197, 486).lineTo(259, 486).stroke({ width: 2, color: 0xe79e85 });
       world.addChild(door);
 
-      // ==================== 3. CENTER BACK WALL: WOODEN CABINET + TODAY'S FRAME ====================
+      // ==================== 3. CENTER BACK WALL: CABINET + TODAY'S FRAME ====================
       const cabinet = new PIXI.Graphics();
-      // 3-drawer oak sideboard (like screenshot #1!)
       cabinet.roundRect(525, 264, 270, 74, 4).fill(0xd4b475).stroke({ width: 2.2, color: OUTLINE });
       cabinet.rect(535, 274, 80, 52).stroke({ width: 1.6, color: OUTLINE });
       cabinet.rect(620, 274, 80, 52).stroke({ width: 1.6, color: OUTLINE });
@@ -361,12 +286,10 @@ export function OurhomeLoungeCanvas({
       cabinet.circle(575, 300, 3.5).fill(0x9e7652).stroke({ width: 1.5, color: OUTLINE });
       cabinet.circle(660, 300, 3.5).fill(0x9e7652).stroke({ width: 1.5, color: OUTLINE });
       cabinet.circle(745, 300, 3.5).fill(0x9e7652).stroke({ width: 1.5, color: OUTLINE });
-      // Short legs
       cabinet.rect(538, 338, 10, 14).fill(0x9e7652).stroke({ width: 1.8, color: OUTLINE });
       cabinet.rect(772, 338, 10, 14).fill(0x9e7652).stroke({ width: 1.8, color: OUTLINE });
       world.addChild(cabinet);
 
-      // Today's Frame Wall Photo above cabinet
       const frameX = 598;
       const frameY = 74;
       const frameW = 124;
@@ -428,13 +351,11 @@ export function OurhomeLoungeCanvas({
 
       // ==================== 4. RIGHT: DIAGONAL WOODEN STAIRCASE ====================
       const stairs = new PIXI.Graphics();
-      // Stair steps
       for (let i = 0; i < 7; i++) {
         const sx = 1085 + i * 38;
         const sy = 40 + i * 44;
         stairs.rect(sx, sy, 145, 28).fill(0x9e7652).stroke({ width: 2, color: OUTLINE });
       }
-      // Diagonal outer handrail & posts
       stairs.poly([1045, 0, 1080, 0, 1345, 340, 1310, 340]).fill(0x8a6443).stroke({ width: 2.2, color: OUTLINE });
       [0, 1, 2, 3, 4].forEach((p) => {
         const px = 1095 + p * 52;
@@ -444,92 +365,141 @@ export function OurhomeLoungeCanvas({
       stairs.poly([1045, -75, 1075, -75, 1355, 255, 1325, 255]).fill(0x9e7652).stroke({ width: 2.2, color: OUTLINE });
       world.addChild(stairs);
 
-      // ==================== 5. FOREGROUND: COFFEE TABLE + COUPLE SEATED ON SOFA ====================
-      // Low ivory coffee table (in front of sofa like screenshot #1)
-      const table = new PIXI.Graphics();
-      table.roundRect(475, 480, 290, 62, 6).fill(0xf3efe6).stroke({ width: 2.2, color: OUTLINE });
-      table.roundRect(475, 470, 290, 42, 6).fill(0xfaf8f2).stroke({ width: 2.2, color: OUTLINE });
-      table.rect(492, 540, 20, 24).fill(0xe4dfd3).stroke({ width: 2, color: OUTLINE });
-      table.rect(728, 540, 20, 24).fill(0xe4dfd3).stroke({ width: 2, color: OUTLINE });
-      world.addChild(table);
-
-      // Couple seated on sofa (back-view cuddling, interactive!)
-      const sofaGroup = new PIXI.Container();
-      sofaGroup.eventMode = 'static';
-      sofaGroup.cursor = 'pointer';
-
-      // Sofa back seat behind couple
+      // ==================== 5. FOREGROUND: SOFA (FRONT-FACING COZY) + COFFEE TABLE ====================
+      // Back-to-front depth: Sofa Backrest -> Characters sitting on sofa -> Sofa Armrests & Cushion -> Coffee Table
       const sofaBack = new PIXI.Graphics();
-      sofaBack.roundRect(350, 565, 535, 155, 16).fill(0x7c8388).stroke({ width: 2.4, color: OUTLINE });
-      sofaGroup.addChild(sofaBack);
+      sofaBack.roundRect(415, 458, 390, 94, 20).fill(0x868f96).stroke({ width: 2.2, color: OUTLINE });
+      sofaBack.roundRect(435, 488, 52, 46, 10).fill(0xffb3c6).stroke({ width: 1.8, color: OUTLINE });
+      sofaBack.roundRect(732, 488, 52, 46, 10).fill(0xfef08a).stroke({ width: 1.8, color: OUTLINE });
+      world.addChild(sofaBack);
 
-      const coupleLayer = new PIXI.Container();
-      sofaGroup.addChild(coupleLayer);
+      // Layer for Characters + Mochi (with dynamic Y-sorting / sitting behind coffee table)
+      const actorsLayer = new PIXI.Container();
+      world.addChild(actorsLayer);
 
-      // Sofa armrests & lower backrest framing couple from behind (exactly like screenshot #1!)
-      const sofaFront = new PIXI.Graphics();
-      sofaFront.roundRect(338, 608, 72, 130, 12).fill(0x6c7378).stroke({ width: 2.4, color: OUTLINE });
-      sofaFront.roundRect(825, 608, 72, 130, 12).fill(0x6c7378).stroke({ width: 2.4, color: OUTLINE });
-      sofaFront.roundRect(398, 636, 438, 102, 12).fill(0x7c8388).stroke({ width: 2.4, color: OUTLINE });
-      sofaGroup.addChild(sofaFront);
-      world.addChild(sofaGroup);
+      // Sofa seat front & armrests + Coffee table in front of seated characters
+      const sofaSeatAndTable = new PIXI.Graphics();
+      sofaSeatAndTable.roundRect(398, 502, 36, 86, 12).fill(0x747d84).stroke({ width: 2.2, color: OUTLINE });
+      sofaSeatAndTable.roundRect(786, 502, 36, 86, 12).fill(0x747d84).stroke({ width: 2.2, color: OUTLINE });
+      sofaSeatAndTable.roundRect(430, 540, 360, 44, 10).fill(0x98a1a8).stroke({ width: 2.2, color: OUTLINE });
+      // Low ivory coffee table in front of sofa
+      sofaSeatAndTable.roundRect(475, 608, 270, 44, 6).fill(0xf3efe6).stroke({ width: 2.1, color: OUTLINE });
+      sofaSeatAndTable.roundRect(475, 598, 270, 28, 6).fill(0xfaf8f2).stroke({ width: 2.1, color: OUTLINE });
+      sofaSeatAndTable.rect(492, 652, 16, 20).fill(0xe4dfd3).stroke({ width: 1.8, color: OUTLINE });
+      sofaSeatAndTable.rect(712, 652, 16, 20).fill(0xe4dfd3).stroke({ width: 1.8, color: OUTLINE });
+      world.addChild(sofaSeatAndTable);
 
-      const coupleUri = buildSeatedCoupleDataUri(myChibi, partnerChibi);
-      let coupleSprite: import('pixi.js').Sprite | null = null;
-      let coupleHop = 0;
-
-      void loadHtmlImage(coupleUri).then((img) => {
-        if (!img || cancelled) return;
-        const sp = new PIXI.Sprite(PIXI.Texture.from(img));
-        sp.anchor.set(0.5, 1);
-        sp.scale.set(0.68);
-        sp.position.set(618, 658);
-        coupleLayer.addChild(sp);
-        coupleSprite = sp;
-      });
-
-      sofaGroup.on('pointertap', () => {
-        if (dragDistance > 10) return;
-        coupleHop = 1;
-        spawnHearts(618, 530, 6);
-        const msg =
-          myMood === 'missing_you' || partnerMood === 'missing_you'
-            ? `${myName} & ${partnerName}: Đang nhớ nhau quá trời 💗`
-            : `${myName} & ${partnerName}: Ngồi sofa chill cùng Mochi nè ✨`;
-        showBubble(msg);
-      });
-
-      // ==================== 6. MOCHI WALKING CAT ON WOODEN FLOOR ====================
+      // ==================== 6. LIVING CHARACTERS (Stand, Walk & Sit on Sofa!) ====================
+      const myUri = buildChibiDataUri(myChibi, myMood);
+      const partnerUri = buildChibiDataUri(partnerChibi, partnerMood);
       const catUri = buildAdorableCatDataUri();
+
+      let myActor: ActorState | null = null;
+      let partnerActor: ActorState | null = null;
       let catSprite: import('pixi.js').Sprite | null = null;
       let catHop = 0;
-      let catTargetX = 875;
-      let catTargetY = 445;
-      let catTimer = 2.5;
+      let catTargetX = 760;
+      let catTargetY = 435;
+      let catTimer = 2.4;
 
-      void loadHtmlImage(catUri).then((img) => {
-        if (!img || cancelled) return;
-        const sp = new PIXI.Sprite(PIXI.Texture.from(img));
-        sp.anchor.set(0.5, 1);
-        sp.scale.set(0.54);
-        sp.position.set(875, 445);
-        sp.eventMode = 'static';
-        sp.cursor = 'pointer';
-        sp.on('pointertap', () => {
-          if (dragDistance > 10) return;
-          catHop = 1;
-          spawnHearts(sp.x, sp.y - 60, 6);
-          showBubble(
-            locale === 'vi'
-              ? 'Meo~ Mochi đang chạy lon ton trong phòng khách nè 💗'
-              : 'Meow~ Mochi is strolling across the wooden floor 💗'
-          );
-        });
-        world.addChild(sp);
-        catSprite = sp;
+      const CHAR_SCALE = 0.72;
+
+      void Promise.all([
+        loadHtmlImage(myUri),
+        loadHtmlImage(partnerUri),
+        loadHtmlImage(catUri),
+      ]).then(([myImg, pImg, cImg]) => {
+        if (cancelled) return;
+
+        if (myImg) {
+          const sp = new PIXI.Sprite(PIXI.Texture.from(myImg));
+          sp.anchor.set(0.5, 1);
+          sp.scale.set(CHAR_SCALE);
+          sp.position.set(390, 455);
+          sp.eventMode = 'static';
+          sp.cursor = 'pointer';
+          myActor = {
+            sprite: sp,
+            activity: 'stand',
+            targetX: 390,
+            targetY: 455,
+            timer: 2.5,
+            hop: 0,
+            sitSeatX: 545,
+          };
+          sp.on('pointertap', () => {
+            if (dragDistance > 10 || !myActor) return;
+            myActor.hop = 1;
+            spawnHearts(sp.x, sp.y - 140, 5);
+            showBubble(
+              `${myName}: ${
+                myMood === 'missing_you'
+                  ? 'Đang nhớ bạn lắm đó 💗'
+                  : myMood === 'need_hug'
+                    ? 'Cho ôm một cái đi 🫂'
+                    : 'Nhà mình ấm áp quá ✨'
+              }`
+            );
+          });
+          actorsLayer.addChild(sp);
+        }
+
+        if (pImg) {
+          const sp = new PIXI.Sprite(PIXI.Texture.from(pImg));
+          sp.anchor.set(0.5, 1);
+          sp.scale.set(-CHAR_SCALE, CHAR_SCALE);
+          // Start partner sitting on the sofa nicely!
+          sp.position.set(675, 578);
+          sp.eventMode = 'static';
+          sp.cursor = 'pointer';
+          partnerActor = {
+            sprite: sp,
+            activity: 'sit',
+            targetX: 675,
+            targetY: 578,
+            timer: 4.5,
+            hop: 0,
+            sitSeatX: 675,
+          };
+          sp.on('pointertap', () => {
+            if (dragDistance > 10 || !partnerActor) return;
+            partnerActor.hop = 1;
+            spawnHearts(sp.x, sp.y - 140, 5);
+            showBubble(
+              `${partnerName}: ${
+                partnerMood === 'missing_you'
+                  ? 'Nhớ bạn quá chừng 💗'
+                  : partnerMood === 'need_hug'
+                    ? 'Đang chờ bạn ôm nè 🫂'
+                    : 'Mình đang ở Ourhome đợi bạn! 😊'
+              }`
+            );
+          });
+          actorsLayer.addChild(sp);
+        }
+
+        if (cImg) {
+          const sp = new PIXI.Sprite(PIXI.Texture.from(cImg));
+          sp.anchor.set(0.5, 1);
+          sp.scale.set(0.54);
+          sp.position.set(760, 435);
+          sp.eventMode = 'static';
+          sp.cursor = 'pointer';
+          sp.on('pointertap', () => {
+            if (dragDistance > 10) return;
+            catHop = 1;
+            spawnHearts(sp.x, sp.y - 55, 6);
+            showBubble(
+              locale === 'vi'
+                ? 'Meo~ Mochi đang chạy lon ton trong phòng khách nè 💗'
+                : 'Meow~ Mochi is strolling across the wooden floor 💗'
+            );
+          });
+          actorsLayer.addChild(sp);
+          catSprite = sp;
+        }
       });
 
-      // FX Hearts Layer
       const fxLayer = new PIXI.Container();
       world.addChild(fxLayer);
 
@@ -559,17 +529,64 @@ export function OurhomeLoungeCanvas({
         world.addChild(overlay);
       }
 
+      const updateActor = (actor: ActorState | null, dt: number, elapsed: number, phaseOffset: number) => {
+        if (!actor) return;
+        const { sprite } = actor;
+        const hop = actor.hop > 0 ? Math.sin(actor.hop * Math.PI) * 18 : 0;
+        if (actor.hop > 0) actor.hop = Math.max(0, actor.hop - dt * 2.5);
+
+        if (actor.activity === 'walk') {
+          const dx = actor.targetX - sprite.x;
+          const dy = actor.targetY - sprite.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 4) {
+            sprite.x += (dx / dist) * 42 * dt;
+            sprite.y += (dy / dist) * 28 * dt;
+            const facing = dx >= 0 ? 1 : -1;
+            sprite.scale.x = facing * CHAR_SCALE;
+            sprite.scale.y = CHAR_SCALE + Math.abs(Math.sin(elapsed * 8 + phaseOffset)) * 0.015;
+          } else {
+            // Reached destination: if it was a sofa seat, sit down; else stand
+            const isSeat = Math.abs(actor.targetX - actor.sitSeatX) < 6 && Math.abs(actor.targetY - 578) < 6;
+            actor.activity = isSeat ? 'sit' : 'stand';
+            actor.timer = isSeat ? 5 + Math.random() * 4 : 3 + Math.random() * 3.5;
+          }
+        } else {
+          actor.timer -= dt;
+          const baseY = actor.activity === 'sit' ? 578 : actor.targetY;
+          sprite.y = baseY - hop;
+          sprite.scale.y = CHAR_SCALE + Math.sin(elapsed * 2.2 + phaseOffset) * 0.007;
+
+          if (actor.timer <= 0) {
+            // Pick next activity: 35% sit on sofa, 65% walk to a room spot (window, cabinet, stairs)
+            const goSit = Math.random() < 0.38;
+            if (goSit) {
+              actor.targetX = actor.sitSeatX;
+              actor.targetY = 578;
+            } else {
+              const spots: [number, number][] = [
+                [310, 440],
+                [420, 420],
+                [610, 405],
+                [855, 425],
+                [995, 455],
+              ];
+              const next = spots[Math.floor(Math.random() * spots.length)];
+              actor.targetX = next[0];
+              actor.targetY = next[1];
+            }
+            actor.activity = 'walk';
+          }
+        }
+      };
+
       let elapsed = 0;
       app.ticker.add((ticker) => {
         const dt = Math.min(ticker.deltaMS / 1000, 0.05);
         elapsed += dt;
 
-        if (coupleSprite) {
-          const hop = coupleHop > 0 ? Math.sin(coupleHop * Math.PI) * 10 : 0;
-          if (coupleHop > 0) coupleHop = Math.max(0, coupleHop - dt * 2.5);
-          coupleSprite.y = 658 - hop;
-          coupleSprite.scale.y = 0.68 + Math.sin(elapsed * 2) * 0.006;
-        }
+        updateActor(myActor, dt, elapsed, 0);
+        updateActor(partnerActor, dt, elapsed, 1.8);
 
         if (catSprite) {
           const hop = catHop > 0 ? Math.sin(catHop * Math.PI) * 18 : 0;
@@ -587,11 +604,11 @@ export function OurhomeLoungeCanvas({
             catTimer -= dt;
             if (catTimer <= 0) {
               const spots: [number, number][] = [
-                [420, 430],
-                [860, 445],
-                [990, 520],
-                [760, 415],
-                [1080, 610],
+                [460, 425],
+                [760, 435],
+                [920, 495],
+                [650, 415],
+                [1020, 595],
               ];
               const next = spots[Math.floor(Math.random() * spots.length)];
               catTargetX = next[0];
@@ -660,7 +677,7 @@ export function OurhomeLoungeCanvas({
       )}
 
       {bubbleText && (
-        <div className="pointer-events-none absolute bottom-18 left-1/2 z-20 w-max max-w-[88%] -translate-x-1/2 rounded-full border border-[#2A2321]/25 bg-[#FFFDF8]/95 px-4 py-1.5 text-center text-xs font-extrabold text-[#2A2321] shadow-lg backdrop-blur-sm">
+        <div className="pointer-events-none absolute bottom-24 left-1/2 z-20 w-max max-w-[88%] -translate-x-1/2 rounded-full border border-[#2A2321]/25 bg-[#FFFDF8]/95 px-4 py-1.5 text-center text-xs font-extrabold text-[#2A2321] shadow-lg backdrop-blur-sm lg:bottom-20">
           {bubbleText}
         </div>
       )}

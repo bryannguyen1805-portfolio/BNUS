@@ -192,8 +192,8 @@ export default function OurhomePage() {
         </button>
       </div>
 
-      {/* BOTTOM FLOATING DOCK: Minimalist Adorable Home Game Menu */}
-      <div className="pointer-events-none absolute right-0 bottom-3 left-0 z-30 flex justify-center px-3">
+      {/* BOTTOM FLOATING DOCK: Minimalist Adorable Home Game Menu (always visible above mobile Bottom Nav) */}
+      <div className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] left-1/2 z-30 -translate-x-1/2 px-3 lg:absolute lg:bottom-4">
         <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border-2 border-[#2A2321]/25 bg-[#FFFDF8]/95 p-1.5 shadow-lg backdrop-blur-md">
           <button
             type="button"
