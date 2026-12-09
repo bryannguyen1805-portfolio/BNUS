@@ -11,6 +11,7 @@ import { NotificationsProvider } from '@/providers/NotificationsProvider';
 import { RitualsProvider } from '@/providers/RitualsProvider';
 import { Phase09Provider } from '@/providers/Phase09Provider';
 import { Phase10Provider } from '@/providers/Phase10Provider';
+import { OurhomeProvider } from '@/providers/OurhomeProvider';
 import { AppShell } from '@/components/layout/AppShell';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -82,9 +83,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <RitualsProvider>
                       <Phase09Provider>
                         <Phase10Provider>
-                          <NotificationsProvider>
-                            <AppShell>{children}</AppShell>
-                          </NotificationsProvider>
+                          <OurhomeProvider>
+                            <NotificationsProvider>
+                              <AppShell>{children}</AppShell>
+                            </NotificationsProvider>
+                          </OurhomeProvider>
                         </Phase10Provider>
                       </Phase09Provider>
                     </RitualsProvider>

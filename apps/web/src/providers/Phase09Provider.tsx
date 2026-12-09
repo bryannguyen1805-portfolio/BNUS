@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { getBrowserSupabaseClient } from '@bnus/api';
 import type { LetterMode, PetAccessoryId } from '@bnus/core';
 import { useAuth } from '@/providers/AuthProvider';
+import { emitOurhomeHearts } from './OurhomeProvider';
 
 export interface LoveLetterItem {
   id: string;
@@ -260,6 +261,7 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
 
         await hydrateLive();
         grantPetEnergy(10, 8);
+        emitOurhomeHearts('letter', 15, 30);
         return { ok: true };
       }
 
@@ -278,6 +280,7 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
       };
       setState((prev) => ({ ...prev, letters: [created, ...prev.letters] }));
       grantPetEnergy(10, 8);
+      emitOurhomeHearts('letter', 15, 30);
       return { ok: true };
     },
     [mode, activeSpaceId, userId, user?.displayName, partner?.id, partner?.displayName, hydrateLive, grantPetEnergy]

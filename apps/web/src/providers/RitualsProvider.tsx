@@ -119,6 +119,8 @@ interface RitualsContextValue {
   sendMicroBurst: (kind: MicroBurstKind) => void;
 }
 
+import { emitOurhomeHearts } from './OurhomeProvider';
+
 function emitCoupleEnergy(xp: number, hunger: number) {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent('bnus:couple-energy', { detail: { xp, hunger } }));
@@ -355,6 +357,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         completedDates: markTodayCompleted(prev),
       }));
       emitCoupleEnergy(bonusBothAnswered ? 35 : 15, bonusBothAnswered ? 22 : 12);
+      emitOurhomeHearts('daily_question', bonusBothAnswered ? 50 : 30, 80);
 
       if (mode === 'live' && activeSpaceId && userId) {
         const client = getBrowserSupabaseClient();
@@ -400,6 +403,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         completedDates: markTodayCompleted(prev),
       }));
       emitCoupleEnergy(15, 12);
+      emitOurhomeHearts('today_frame', 30, 60);
 
       if (mode === 'live' && activeSpaceId && userId) {
         let finalImageUrl = input.imageUrl;
@@ -512,6 +516,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
     };
     triggerVisualPulse(evt);
     emitCoupleEnergy(5, 4);
+    emitOurhomeHearts('pulse', 5, 25);
     setState((prev) => ({
       ...prev,
       meTouchedToday: true,
@@ -590,6 +595,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
       };
       triggerVisualPulse(evt);
       emitCoupleEnergy(5, 4);
+      emitOurhomeHearts('pulse', 5, 25);
       setState((prev) => ({
         ...prev,
         meTouchedToday: true,

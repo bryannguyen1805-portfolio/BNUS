@@ -11,6 +11,7 @@ import {
   CheckCheck,
   Globe,
   Heart,
+  Home,
   Images,
   MapPin,
   Moon,
@@ -54,6 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { href: '/', label: t.nav.together, icon: Heart },
+    { href: '/ourhome', label: 'Ourhome', icon: Home },
     { href: '/map', label: t.nav.map, icon: MapPin },
     { href: '/days', label: t.nav.days, icon: CalendarHeart },
     { href: '/memories', label: t.nav.memories, icon: Images },
@@ -232,6 +234,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Globe className="h-3.5 w-3.5" />
               <span>{locale.toUpperCase()}</span>
             </button>
+            <Link
+              href="/ourhome"
+              aria-label="Ourhome"
+              className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs font-extrabold transition-colors lg:hidden ${
+                pathname === '/ourhome'
+                  ? 'border-[#FF7FA3] bg-[#FF7FA3]/15 text-[#FF7FA3]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[#FF7FA3]/60'
+              }`}
+            >
+              <Home className="h-3.5 w-3.5 text-[#FF7FA3]" />
+              <span>Ourhome</span>
+            </Link>
             <button
               type="button"
               onClick={toggleTheme}
