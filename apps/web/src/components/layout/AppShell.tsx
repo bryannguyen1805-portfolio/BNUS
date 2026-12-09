@@ -343,8 +343,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Main Scrollable Content */}
         <main
-          className={`mx-auto w-full max-w-[1440px] flex-1 pb-28 lg:px-8 lg:py-7 ${
-            pathname === '/' ? 'px-0 pt-0' : 'px-4 pt-5'
+          className={`mx-auto w-full flex-1 ${
+            pathname === '/ourhome'
+              ? 'max-w-none px-0 pt-0 pb-20 lg:px-0 lg:py-0'
+              : pathname === '/'
+                ? 'max-w-[1440px] px-0 pt-0 pb-28 lg:px-8 lg:py-7'
+                : 'max-w-[1440px] px-4 pt-5 pb-28 lg:px-8 lg:py-7'
           }`}
         >
           {children}
