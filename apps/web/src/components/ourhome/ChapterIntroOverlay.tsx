@@ -50,8 +50,8 @@ export function ChapterIntroOverlay({
         locale === 'vi'
           ? 'Ngoài ban công có một chú mèo trắng nhỏ nhắn tên là Mochi đang ngó vào... Bé rất thích nằm sưởi nắng cùng hai bạn đó!'
           : 'A tiny white cat named Mochi is peeking in from the balcony... Mochi would love to curl up in the sunlight with you two!',
-      img: '/ourhome/assets/mochi.png',
-      imgClass: 'mx-auto h-36 w-36 object-contain drop-shadow-sm',
+      img: '/ourhome/assets/chapter1-adopt-mochi.png',
+      imgClass: 'mx-auto h-44 w-auto object-contain drop-shadow-sm',
       cta: locale === 'vi' ? 'Đón Mochi vào nhà 🐾' : 'Welcome Mochi Home 🐾',
       icon: PawPrint,
     },
