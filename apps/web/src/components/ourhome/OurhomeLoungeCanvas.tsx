@@ -356,11 +356,10 @@ export function OurhomeLoungeCanvas({
       }
 
       // TODAY'S FRAME WALL PHOTO (Always live on wall!)
-
-      const frameX = 598;
-      const frameY = 74;
-      const frameW = 124;
-      const frameH = 142;
+      const frameX = customBgImg ? 755 : 598;
+      const frameY = customBgImg ? 150 : 74;
+      const frameW = customBgImg ? 104 : 124;
+      const frameH = customBgImg ? 118 : 142;
 
       const wallFrameGroup = new PIXI.Container();
       wallFrameGroup.eventMode = 'static';
@@ -456,11 +455,12 @@ export function OurhomeLoungeCanvas({
       let partnerActor: ActorState | null = null;
       let catSprite: import('pixi.js').Sprite | null = null;
       let catHop = 0;
-      let catTargetX = 760;
-      let catTargetY = 435;
+      let catTargetX = customBgImg ? 860 : 760;
+      let catTargetY = customBgImg ? 560 : 435;
       let catTimer = 2.4;
 
-      const CHAR_SCALE = 0.84;
+      const CHAR_SCALE = manifest.charMe ? 0.56 : 0.84;
+      const CAT_SCALE = manifest.mochi ? 0.42 : 0.54;
 
       void Promise.all([
         loadHtmlImage(myUri),
@@ -473,14 +473,16 @@ export function OurhomeLoungeCanvas({
           const sp = new PIXI.Sprite(PIXI.Texture.from(myImg));
           sp.anchor.set(0.5, 1);
           sp.scale.set(CHAR_SCALE);
-          sp.position.set(420, 485);
+          const initX = customBgImg ? 850 : 420;
+          const initY = customBgImg ? 535 : 485;
+          sp.position.set(initX, initY);
           sp.eventMode = 'static';
           sp.cursor = 'pointer';
           myActor = {
             sprite: sp,
             activity: 'stand',
-            targetX: 420,
-            targetY: 485,
+            targetX: initX,
+            targetY: initY,
             timer: 2.5,
             hop: 0,
             sitSeatX: 545,
@@ -506,15 +508,16 @@ export function OurhomeLoungeCanvas({
           const sp = new PIXI.Sprite(PIXI.Texture.from(pImg));
           sp.anchor.set(0.5, 1);
           sp.scale.set(-CHAR_SCALE, CHAR_SCALE);
-          // Start partner sitting on the sofa nicely!
-          sp.position.set(675, 578);
+          const pInitX = customBgImg ? 985 : 675;
+          const pInitY = customBgImg ? 550 : 578;
+          sp.position.set(pInitX, pInitY);
           sp.eventMode = 'static';
           sp.cursor = 'pointer';
           partnerActor = {
             sprite: sp,
-            activity: 'sit',
-            targetX: 675,
-            targetY: 578,
+            activity: customBgImg ? 'stand' : 'sit',
+            targetX: pInitX,
+            targetY: pInitY,
             timer: 4.5,
             hop: 0,
             sitSeatX: 675,
@@ -539,8 +542,8 @@ export function OurhomeLoungeCanvas({
         if (cImg) {
           const sp = new PIXI.Sprite(PIXI.Texture.from(cImg));
           sp.anchor.set(0.5, 1);
-          sp.scale.set(0.54);
-          sp.position.set(760, 435);
+          sp.scale.set(CAT_SCALE);
+          sp.position.set(catTargetX, catTargetY);
           sp.eventMode = 'static';
           sp.cursor = 'pointer';
           sp.on('pointertap', () => {
@@ -616,19 +619,27 @@ export function OurhomeLoungeCanvas({
           sprite.scale.y = CHAR_SCALE + Math.sin(elapsed * 2.2 + phaseOffset) * 0.007;
 
           if (actor.timer <= 0) {
-            // Pick next activity: 35% sit on sofa, 65% walk to a room spot (window, cabinet, stairs)
-            const goSit = Math.random() < 0.38;
+            const goSit = !customBgImg && Math.random() < 0.38;
             if (goSit) {
               actor.targetX = actor.sitSeatX;
               actor.targetY = 578;
             } else {
-              const spots: [number, number][] = [
-                [350, 490],
-                [445, 475],
-                [610, 460],
-                [855, 475],
-                [995, 505],
-              ];
+              const spots: [number, number][] = customBgImg
+                ? [
+                    [820, 495],
+                    [920, 520],
+                    [1020, 545],
+                    [875, 615],
+                    [780, 645],
+                    [295, 565],
+                  ]
+                : [
+                    [350, 490],
+                    [445, 475],
+                    [610, 460],
+                    [855, 475],
+                    [995, 505],
+                  ];
               const next = spots[Math.floor(Math.random() * spots.length)];
               actor.targetX = next[0];
               actor.targetY = next[1];
@@ -655,19 +666,27 @@ export function OurhomeLoungeCanvas({
           if (dist > 3) {
             catSprite.x += (dx / dist) * 34 * dt;
             catSprite.y += (dy / dist) * 18 * dt - hop * 0.05;
-            catSprite.scale.x = dx < 0 ? 0.54 : -0.54;
+            catSprite.scale.x = dx < 0 ? CAT_SCALE : -CAT_SCALE;
             catSprite.y -= Math.abs(Math.sin(elapsed * 8)) * 0.35;
           } else {
             catSprite.y = catTargetY - hop;
             catTimer -= dt;
             if (catTimer <= 0) {
-              const spots: [number, number][] = [
-                [460, 425],
-                [760, 435],
-                [920, 495],
-                [650, 415],
-                [1020, 595],
-              ];
+              const spots: [number, number][] = customBgImg
+                ? [
+                    [820, 540],
+                    [940, 600],
+                    [780, 665],
+                    [580, 695],
+                    [340, 615],
+                  ]
+                : [
+                    [460, 425],
+                    [760, 435],
+                    [920, 495],
+                    [650, 415],
+                    [1020, 595],
+                  ];
               const next = spots[Math.floor(Math.random() * spots.length)];
               catTargetX = next[0];
               catTargetY = next[1];

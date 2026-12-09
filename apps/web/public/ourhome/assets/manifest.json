@@ -1,8 +1,8 @@
 {
-  "loungeBg": null,
+  "loungeBg": "/ourhome/assets/lounge-bg.webp",
   "sofa": null,
   "cabinet": null,
-  "mochi": null,
-  "charMe": null,
-  "charPartner": null
+  "mochi": "/ourhome/assets/mochi.png",
+  "charMe": "/ourhome/assets/char-me.png",
+  "charPartner": "/ourhome/assets/char-partner.png"
 }
