@@ -16,6 +16,22 @@ export interface ChibiAppearance {
   accessory: string;
 }
 
+export const DEFAULT_MY_CHIBI: ChibiAppearance = {
+  skinTone: 'warm',
+  hairStyle: 'short_soft',
+  hairColor: '#2B2220',
+  outfit: 'pastel_tee',
+  accessory: 'none',
+};
+
+export const DEFAULT_PARTNER_CHIBI: ChibiAppearance = {
+  skinTone: 'porcelain',
+  hairStyle: 'long_silky',
+  hairColor: '#5C4033',
+  outfit: 'pijama_cloud',
+  accessory: 'hairpin_star',
+};
+
 export interface OurhomeState {
   loveHearts: number;
   unlockedRooms: OurhomeRoomId[];
@@ -30,6 +46,7 @@ export interface OurhomeState {
 interface OurhomeContextValue extends OurhomeState {
   todayIso: string;
   grantHearts: (source: HeartSourceKind, amount: number, dailyCap?: number) => Promise<number>;
+  saveMyChibi: (appearance: ChibiAppearance) => Promise<boolean>;
   refreshOurhome: () => Promise<void>;
 }
 
@@ -258,12 +275,44 @@ export function OurhomeProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('bnus:ourhome-hearts', handleHearts);
   }, [grantHearts]);
 
+  const saveMyChibi = useCallback(
+    async (appearance: ChibiAppearance): Promise<boolean> => {
+      setState((prev) => ({
+        ...prev,
+        myChibi: appearance,
+      }));
+
+      if (mode === 'live' && activeSpaceId && userId) {
+        const client = getBrowserSupabaseClient();
+        if (!client) return false;
+        const { error } = await client.from('ourhome_chibis').upsert(
+          {
+            space_id: activeSpaceId,
+            user_id: userId,
+            skin_tone: appearance.skinTone,
+            hair_style: appearance.hairStyle,
+            hair_color: appearance.hairColor,
+            outfit: appearance.outfit,
+            accessory: appearance.accessory,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'space_id,user_id' }
+        );
+        return !error;
+      }
+
+      return true;
+    },
+    [mode, activeSpaceId, userId]
+  );
+
   return (
     <OurhomeContext.Provider
       value={{
         ...state,
         todayIso,
         grantHearts,
+        saveMyChibi,
         refreshOurhome: hydrateLive,
       }}
     >

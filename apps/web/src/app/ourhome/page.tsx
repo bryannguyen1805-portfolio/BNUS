@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { ChibiStudioCard } from '@/components/ourhome/ChibiStudioCard';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useOurhome, type OurhomeRoomId } from '@/providers/OurhomeProvider';
 import { useAuth } from '@/providers/AuthProvider';
@@ -84,7 +85,7 @@ export default function OurhomePage() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="rose">
                 <Home className="mr-1 h-3 w-3" />
-                Ourhome · Mốc 1.1
+                Ourhome · Mốc 1.2
               </Badge>
               <Badge tone="cyan">
                 {mode === 'live'
@@ -119,6 +120,9 @@ export default function OurhomePage() {
           </div>
         </div>
       </Card>
+
+      {/* Chibi Studio (Milestone 1.2) */}
+      <ChibiStudioCard />
 
       {/* Today's Heart Earnings */}
       <Card className="space-y-3.5">
@@ -199,8 +203,8 @@ export default function OurhomePage() {
           </h2>
           <span className="text-[11px] font-semibold text-[var(--text-muted)]">
             {locale === 'vi'
-              ? 'Mốc 1.2 (Chibi Studio) & Mốc 1.3 (Phòng 2D PixiJS) sắp lên sóng'
-              : 'Milestone 1.2 (Chibi Studio) & 1.3 (2D Room) coming next'}
+              ? 'Mốc 1.3 (Phòng 2D PixiJS & Mochi sống động) sắp lên sóng'
+              : 'Milestone 1.3 (2D PixiJS Room & Living Mochi) coming next'}
           </span>
         </div>
 
