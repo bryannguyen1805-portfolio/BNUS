@@ -157,6 +157,7 @@ export function OurhomeLoungeCanvas({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [bubbleText, setBubbleText] = useState<string | null>(null);
   const [hasDragged, setHasDragged] = useState(false);
+  const [canPan, setCanPan] = useState(false);
   const bubbleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activePeriod = useMemo<DayPeriod>(
@@ -249,6 +250,7 @@ export function OurhomeLoungeCanvas({
         world.y = 0;
         if (renderedW >= vw) {
           minCamX = vw - renderedW;
+          setCanPan(minCamX < -12);
           if (camX === 0) {
             camX = minCamX * 0.45;
           }
@@ -256,6 +258,7 @@ export function OurhomeLoungeCanvas({
           world.x = camX;
         } else {
           minCamX = 0;
+          setCanPan(false);
           world.x = (vw - renderedW) / 2;
         }
       };
@@ -356,10 +359,10 @@ export function OurhomeLoungeCanvas({
       }
 
       // TODAY'S FRAME WALL PHOTO (Always live on wall!)
-      const frameX = customBgImg ? 755 : 598;
-      const frameY = customBgImg ? 150 : 74;
-      const frameW = customBgImg ? 104 : 124;
-      const frameH = customBgImg ? 118 : 142;
+      const frameX = customBgImg ? 758 : 598;
+      const frameY = customBgImg ? 172 : 74;
+      const frameW = customBgImg ? 96 : 124;
+      const frameH = customBgImg ? 108 : 142;
 
       const wallFrameGroup = new PIXI.Container();
       wallFrameGroup.eventMode = 'static';
@@ -417,7 +420,7 @@ export function OurhomeLoungeCanvas({
 
       // ==================== 5. FOREGROUND: SOFA + COFFEE TABLE (Custom PNG or Fallback) ====================
       const sofaBack = new PIXI.Graphics();
-      if (!customSofaImg) {
+      if (!customBgImg && !customSofaImg) {
         sofaBack.roundRect(415, 458, 390, 94, 20).fill(0x868f96).stroke({ width: 2.2, color: OUTLINE });
         sofaBack.roundRect(435, 488, 52, 46, 10).fill(0xffb3c6).stroke({ width: 1.8, color: OUTLINE });
         sofaBack.roundRect(732, 488, 52, 46, 10).fill(0xfef08a).stroke({ width: 1.8, color: OUTLINE });
@@ -434,7 +437,7 @@ export function OurhomeLoungeCanvas({
         sofaSprite.scale.set(Math.min(440 / customSofaImg.width, 220 / customSofaImg.height));
         sofaSprite.position.set(610, 680);
         world.addChild(sofaSprite);
-      } else {
+      } else if (!customBgImg) {
         const sofaSeatAndTable = new PIXI.Graphics();
         sofaSeatAndTable.roundRect(398, 502, 36, 86, 12).fill(0x747d84).stroke({ width: 2.2, color: OUTLINE });
         sofaSeatAndTable.roundRect(786, 502, 36, 86, 12).fill(0x747d84).stroke({ width: 2.2, color: OUTLINE });
@@ -747,7 +750,7 @@ export function OurhomeLoungeCanvas({
     <div className="relative h-full w-full overflow-hidden bg-[#F7F5EE]">
       <div ref={hostRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
 
-      {!hasDragged && (
+      {canPan && !hasDragged && (
         <div className="pointer-events-none absolute top-14 left-1/2 z-10 -translate-x-1/2 rounded-full border border-[#2A2321]/15 bg-[#FFFDF8]/88 px-3 py-1 text-[11px] font-bold text-[#2A2321]/80 shadow-xs backdrop-blur-sm">
           {locale === 'vi' ? '← Kéo ngang để ngắm toàn bộ phòng →' : '← Drag horizontally to explore →'}
         </div>
