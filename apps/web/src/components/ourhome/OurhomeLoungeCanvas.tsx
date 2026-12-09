@@ -46,34 +46,34 @@ const PERIOD_PALETTES: Record<
   }
 > = {
   day: {
-    wall: 0xf7f5ee,
-    floor: 0xdfc5a4,
-    floorLine: 0xc5a682,
-    gardenGrass: 0xa4cc7f,
-    gardenBush: 0x5c9460,
-    skyTint: 0xd9f0ff,
+    wall: 0xf6f3e4,
+    floor: 0xd7b994,
+    floorLine: 0xba9a74,
+    gardenGrass: 0xa6cf7e,
+    gardenBush: 0x5b925e,
+    skyTint: 0xdcf2ff,
     ambientTint: 0xffffff,
     ambientAlpha: 0,
   },
   sunset: {
-    wall: 0xf5e5d8,
-    floor: 0xd4b290,
-    floorLine: 0xb9936f,
-    gardenGrass: 0x99b36b,
-    gardenBush: 0x4f7d53,
-    skyTint: 0xffc4a3,
-    ambientTint: 0xff9369,
-    ambientAlpha: 0.12,
+    wall: 0xf5e2cd,
+    floor: 0xcea982,
+    floorLine: 0xb18b64,
+    gardenGrass: 0x98b468,
+    gardenBush: 0x4d7b51,
+    skyTint: 0xffc6a5,
+    ambientTint: 0xff9d6e,
+    ambientAlpha: 0.1,
   },
   night: {
-    wall: 0xd3d4e0,
-    floor: 0xb09c88,
-    floorLine: 0x94806d,
-    gardenGrass: 0x4b6e52,
-    gardenBush: 0x2f4d3a,
-    skyTint: 0x222c4a,
-    ambientTint: 0x10172b,
-    ambientAlpha: 0.28,
+    wall: 0xdfdbe6,
+    floor: 0xbca792,
+    floorLine: 0x9c8671,
+    gardenGrass: 0x5c8062,
+    gardenBush: 0x395944,
+    skyTint: 0x263459,
+    ambientTint: 0x1b2547,
+    ambientAlpha: 0.14,
   },
 };
 
@@ -207,17 +207,23 @@ export function OurhomeLoungeCanvas({
       const updateCameraLayout = () => {
         const vw = app.screen.width;
         const vh = app.screen.height;
-        scale = Math.max(vh / WORLD_H, vw / WORLD_W);
+        // Landscape: fit full height so top wall frame & bottom table are never clipped!
+        // Portrait: fit height & allow horizontal panning.
+        scale = vh / WORLD_H;
         world.scale.set(scale);
         const renderedW = WORLD_W * scale;
-        const renderedH = WORLD_H * scale;
-        world.y = Math.min(0, (vh - renderedH) / 2);
-        minCamX = Math.min(0, vw - renderedW);
-        if (camX === 0 && minCamX < 0) {
-          camX = minCamX * 0.45;
+        world.y = 0;
+        if (renderedW >= vw) {
+          minCamX = vw - renderedW;
+          if (camX === 0) {
+            camX = minCamX * 0.45;
+          }
+          camX = Math.max(minCamX, Math.min(0, camX));
+          world.x = camX;
+        } else {
+          minCamX = 0;
+          world.x = (vw - renderedW) / 2;
         }
-        camX = Math.max(minCamX, Math.min(0, camX));
-        world.x = camX;
       };
       updateCameraLayout();
       app.renderer.on('resize', updateCameraLayout);
@@ -402,7 +408,7 @@ export function OurhomeLoungeCanvas({
       let catTargetY = 435;
       let catTimer = 2.4;
 
-      const CHAR_SCALE = 0.72;
+      const CHAR_SCALE = 0.84;
 
       void Promise.all([
         loadHtmlImage(myUri),
@@ -415,14 +421,14 @@ export function OurhomeLoungeCanvas({
           const sp = new PIXI.Sprite(PIXI.Texture.from(myImg));
           sp.anchor.set(0.5, 1);
           sp.scale.set(CHAR_SCALE);
-          sp.position.set(390, 455);
+          sp.position.set(420, 485);
           sp.eventMode = 'static';
           sp.cursor = 'pointer';
           myActor = {
             sprite: sp,
             activity: 'stand',
-            targetX: 390,
-            targetY: 455,
+            targetX: 420,
+            targetY: 485,
             timer: 2.5,
             hop: 0,
             sitSeatX: 545,
@@ -565,11 +571,11 @@ export function OurhomeLoungeCanvas({
               actor.targetY = 578;
             } else {
               const spots: [number, number][] = [
-                [310, 440],
-                [420, 420],
-                [610, 405],
-                [855, 425],
-                [995, 455],
+                [350, 490],
+                [445, 475],
+                [610, 460],
+                [855, 475],
+                [995, 505],
               ];
               const next = spots[Math.floor(Math.random() * spots.length)];
               actor.targetX = next[0];
