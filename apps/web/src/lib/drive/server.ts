@@ -412,3 +412,60 @@ export async function downloadFileFromDrive(accessToken: string, fileId: string)
   });
   return res;
 }
+
+const driveThumbLinkCache = new Map<string, { link: string; expiresAt: number }>();
+
+function resizeDriveThumbUrl(rawUrl: string, width: number): string {
+  if (/=[sw]\d+(-[a-zA-Z0-9-]+)?$/.test(rawUrl)) {
+    return rawUrl.replace(/=[sw]\d+(-[a-zA-Z0-9-]+)?$/, `=w${width}`);
+  }
+  if (rawUrl.includes('googleusercontent.com') && !rawUrl.includes('=w')) {
+    return `${rawUrl}=w${width}`;
+  }
+  return rawUrl;
+}
+
+/**
+ * Fetches a lightweight resized thumbnail from Google Drive (~20-60 KB) instead of
+ * pulling multi-megabyte original camera files. Falls back to original `?alt=media`
+ * if Drive has not generated a `thumbnailLink` yet.
+ */
+export async function downloadThumbnailFromDrive(
+  accessToken: string,
+  fileId: string,
+  width: number
+) {
+  const clampedW = Math.max(120, Math.min(2048, Math.round(width)));
+  let baseLink = driveThumbLinkCache.get(fileId);
+  if (!baseLink || baseLink.expiresAt <= Date.now()) {
+    const metaRes = await fetch(
+      `${GOOGLE_DRIVE_FILES_ENDPOINT}/${encodeURIComponent(fileId)}?fields=thumbnailLink`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    if (metaRes.ok) {
+      const meta = (await metaRes.json().catch(() => null)) as { thumbnailLink?: string } | null;
+      if (meta?.thumbnailLink) {
+        baseLink = {
+          link: meta.thumbnailLink,
+          expiresAt: Date.now() + 10 * 60 * 1000,
+        };
+        driveThumbLinkCache.set(fileId, baseLink);
+      }
+    }
+  }
+
+  if (baseLink?.link) {
+    const resizedUrl = resizeDriveThumbUrl(baseLink.link, clampedW);
+    let thumbRes = await fetch(resizedUrl);
+    if (!thumbRes.ok && (thumbRes.status === 401 || thumbRes.status === 403)) {
+      thumbRes = await fetch(resizedUrl, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+    }
+    if (thumbRes.ok && thumbRes.body) {
+      return thumbRes;
+    }
+  }
+
+  return downloadFileFromDrive(accessToken, fileId);
+}

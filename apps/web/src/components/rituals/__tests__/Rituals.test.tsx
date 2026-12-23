@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { getDailyPromptForDate, getTodayIsoInTimezone } from '@bnus/core';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { LocaleProvider } from '@/providers/LocaleProvider';
 import { AuthProvider } from '@/providers/AuthProvider';
@@ -36,8 +37,9 @@ describe('Phase 08 Rituals UI (Daily Question, Tactile Pulse & Curated Frames)',
     render(wrap(<DailyQuestionCard />));
     expect(screen.getByText(/Bạn nghiêng về bên nào/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Đi dạo công viên/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Ăn tối quán mới/i }));
+    const todayPrompt = getDailyPromptForDate(getTodayIsoInTimezone());
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(todayPrompt.optionAVi, 'i') }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(todayPrompt.optionBVi, 'i') }));
     fireEvent.click(screen.getByRole('button', { name: /Chốt & Giữ bí mật/i }));
 
     expect(screen.getByText(/Đã giữ bí mật/i)).toBeInTheDocument();

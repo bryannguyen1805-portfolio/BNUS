@@ -26,7 +26,13 @@ import { useMemories, type AlbumPhoto } from '@/providers/MemoriesProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { fetchDriveStatus, type DriveConnectionStatus } from '@/lib/drive/client';
 import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
+import { DriveAwareImage } from '@/components/ui/DriveAwareImage';
 import { MemoryLightbox } from '@/components/memories/MemoryLightbox';
+
+function withDriveWidth(url: string | undefined, width: number): string | undefined {
+  if (!url || !url.includes('/api/drive/image/')) return url;
+  return url.includes('?') ? `${url}&w=${width}` : `${url}?w=${width}`;
+}
 
 type AuthorFilter = 'all' | 'me' | 'partner' | 'private';
 
@@ -256,12 +262,21 @@ export default function MemoriesPage() {
                   <button
                     type="button"
                     onClick={() => setLightboxIndex(idx)}
-                    className="flex h-56 w-full cursor-pointer items-end bg-cover bg-center p-4 text-left text-white md:col-span-6 md:h-64"
+                    className="relative flex h-56 w-full cursor-pointer items-end overflow-hidden p-4 text-left text-white md:col-span-6 md:h-64"
                     style={{
-                      backgroundImage: photo.previewUrl ? `url(${photo.previewUrl})` : photo.fallbackGradient,
+                      background: photo.fallbackGradient,
                     }}
                   >
-                    <span className="rounded-xl bg-black/40 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
+                    {photo.previewUrl && (
+                      <DriveAwareImage
+                        src={withDriveWidth(photo.previewUrl, 1000) ?? photo.previewUrl}
+                        alt={photo.caption || photo.filename}
+                        loading="lazy"
+                        decoding="async"
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
+                    )}
+                    <span className="relative z-10 rounded-xl bg-black/40 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
                       {photo.filename} · {photo.sizeLabel}
                     </span>
                   </button>
@@ -553,12 +568,21 @@ export default function MemoriesPage() {
                     <button
                       type="button"
                       onClick={() => setOpenAlbumId(item.id)}
-                      className="relative flex h-56 w-full cursor-pointer items-end justify-between bg-cover bg-center p-4 text-left text-white md:col-span-5 md:h-auto md:min-h-[220px]"
+                      className="relative flex h-56 w-full cursor-pointer items-end justify-between overflow-hidden p-4 text-left text-white md:col-span-5 md:h-auto md:min-h-[220px]"
                       style={{
-                        backgroundImage: cover?.previewUrl ? `url(${cover.previewUrl})` : cover?.fallbackGradient,
+                        background: cover?.fallbackGradient,
                       }}
                     >
-                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-black/45 px-3 py-1.5 text-xs font-bold backdrop-blur-sm">
+                      {cover?.previewUrl && (
+                        <DriveAwareImage
+                          src={withDriveWidth(cover.previewUrl, 800) ?? cover.previewUrl}
+                          alt={item.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="absolute inset-0 h-full w-full object-cover"
+                        />
+                      )}
+                      <span className="relative z-10 inline-flex items-center gap-1.5 rounded-xl bg-black/45 px-3 py-1.5 text-xs font-bold backdrop-blur-sm">
                         <Images className="h-3.5 w-3.5" />
                         {item.photos.length} {locale === 'vi' ? 'ảnh trong Album' : 'photos in Album'}
                       </span>
@@ -587,12 +611,22 @@ export default function MemoriesPage() {
                               key={ph.id}
                               type="button"
                               onClick={() => setOpenAlbumId(item.id)}
-                              className="h-12 w-16 cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-cover bg-center transition-transform hover:scale-105"
+                              className="relative h-12 w-16 cursor-pointer overflow-hidden rounded-xl border border-[var(--border-subtle)] transition-transform hover:scale-105"
                               style={{
-                                backgroundImage: ph.previewUrl ? `url(${ph.previewUrl})` : ph.fallbackGradient,
+                                background: ph.fallbackGradient,
                               }}
                               title={ph.caption}
-                            />
+                            >
+                              {ph.previewUrl && (
+                                <DriveAwareImage
+                                  src={withDriveWidth(ph.previewUrl, 240) ?? ph.previewUrl}
+                                  alt={ph.caption || ph.filename}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="h-full w-full object-cover"
+                                />
+                              )}
+                            </button>
                           ))}
                           <Button variant="soft" size="sm" onClick={() => setOpenAlbumId(item.id)}>
                             {locale === 'vi' ? 'Mở Album →' : 'Open Album →'}
@@ -630,12 +664,21 @@ export default function MemoriesPage() {
                 <button
                   type="button"
                   onClick={() => setOpenAlbumId(item.id)}
-                  className="flex h-48 w-full cursor-pointer items-end justify-between bg-cover bg-center p-4 text-left text-white"
+                  className="relative flex h-48 w-full cursor-pointer items-end justify-between overflow-hidden p-4 text-left text-white"
                   style={{
-                    backgroundImage: cover?.previewUrl ? `url(${cover.previewUrl})` : cover?.fallbackGradient,
+                    background: cover?.fallbackGradient,
                   }}
                 >
-                  <div className="rounded-xl bg-black/40 px-3 py-1.5 backdrop-blur-sm">
+                  {cover?.previewUrl && (
+                    <DriveAwareImage
+                      src={withDriveWidth(cover.previewUrl, 800) ?? cover.previewUrl}
+                      alt={item.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                  )}
+                  <div className="relative z-10 rounded-xl bg-black/40 px-3 py-1.5 backdrop-blur-sm">
                     <h3 className="text-sm font-bold">{item.title}</h3>
                     <p className="text-[11px] opacity-90">
                       {formatDate(item.takenAt)} · {item.photos.length} {locale === 'vi' ? 'ảnh' : 'photos'}
