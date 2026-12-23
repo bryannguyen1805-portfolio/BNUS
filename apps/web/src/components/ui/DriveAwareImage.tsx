@@ -15,10 +15,12 @@ export interface DriveAwareImageProps extends React.ImgHTMLAttributes<HTMLImageE
 export function DriveAwareImage({ src, alt, onError, ...props }: DriveAwareImageProps) {
   const [retryCount, setRetryCount] = useState(0);
   const [resolvedSrc, setResolvedSrc] = useState(src);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setResolvedSrc(src);
     setRetryCount(0);
+    setFailed(false);
   }, [src]);
 
   async function handleImageError(e: React.SyntheticEvent<HTMLImageElement>) {
@@ -43,8 +45,11 @@ export function DriveAwareImage({ src, alt, onError, ...props }: DriveAwareImage
         // fall through to user onError
       }
     }
+    setFailed(true);
     onError?.(e);
   }
+
+  if (failed) return null;
 
   return <img {...props} src={resolvedSrc} alt={alt} onError={(e) => void handleImageError(e)} />;
 }
