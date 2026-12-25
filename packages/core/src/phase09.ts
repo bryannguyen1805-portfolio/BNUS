@@ -1,4 +1,51 @@
 export type LetterMode = 'instant' | 'time_capsule' | 'open_when';
+export type LetterKind = 'instant' | 'postcard' | 'time_capsule' | 'open_when';
+export type LetterPaperStyle = 'cream' | 'rose' | 'midnight' | 'kraft';
+export type LetterSealStyle = 'wax_rose' | 'wax_gold' | 'wax_navy' | 'wax_mint';
+export type LetterStampCode = 'heart_mail' | 'star_night' | 'cat_paw' | 'coffee_date';
+
+export interface LetterPaperPreset {
+  id: LetterPaperStyle;
+  labelVi: string;
+  labelEn: string;
+  swatch: string;
+}
+
+export interface LetterSealPreset {
+  id: LetterSealStyle;
+  labelVi: string;
+  labelEn: string;
+  color: string;
+  accent: string;
+}
+
+export interface LetterStampPreset {
+  id: LetterStampCode;
+  labelVi: string;
+  labelEn: string;
+  emoji: string;
+}
+
+export const LETTER_PAPER_PRESETS: LetterPaperPreset[] = [
+  { id: 'cream', labelVi: 'Kem cổ điển', labelEn: 'Warm Cream', swatch: '#FFF9F0' },
+  { id: 'rose', labelVi: 'Hồng phấn', labelEn: 'Soft Rose', swatch: '#FFF1F5' },
+  { id: 'midnight', labelVi: 'Đêm sao', labelEn: 'Midnight Ink', swatch: '#0F1B33' },
+  { id: 'kraft', labelVi: 'Giấy Kraft', labelEn: 'Vintage Kraft', swatch: '#F3E5D0' },
+];
+
+export const LETTER_SEAL_PRESETS: LetterSealPreset[] = [
+  { id: 'wax_rose', labelVi: 'Sáp Hồng', labelEn: 'Rose Wax', color: '#E11D48', accent: '#FDA4AF' },
+  { id: 'wax_gold', labelVi: 'Sáp Vàng', labelEn: 'Gold Wax', color: '#D97706', accent: '#FDE68A' },
+  { id: 'wax_navy', labelVi: 'Sáp Navy', labelEn: 'Navy Wax', color: '#1E3A8A', accent: '#93C5FD' },
+  { id: 'wax_mint', labelVi: 'Sáp Bạc Hà', labelEn: 'Mint Wax', color: '#059669', accent: '#A7F3D0' },
+];
+
+export const LETTER_STAMP_PRESETS: LetterStampPreset[] = [
+  { id: 'heart_mail', labelVi: 'Tem Tim', labelEn: 'Love Post', emoji: '💌' },
+  { id: 'star_night', labelVi: 'Tem Đêm Sao', labelEn: 'Starry Night', emoji: '🌙' },
+  { id: 'cat_paw', labelVi: 'Tem Mochi', labelEn: 'Mochi Paw', emoji: '🐾' },
+  { id: 'coffee_date', labelVi: 'Tem Cà phê', labelEn: 'Coffee Date', emoji: '☕' },
+];
 export type PetAccessoryId =
   | 'none'
   | 'scarf_cyan'

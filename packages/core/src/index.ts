@@ -49,11 +49,21 @@ export type {
 export {
   PET_ACCESSORIES,
   OPEN_WHEN_PRESETS,
+  LETTER_PAPER_PRESETS,
+  LETTER_SEAL_PRESETS,
+  LETTER_STAMP_PRESETS,
   computePetLevel,
   canUnlockLetter,
 } from './phase09';
 export type {
   LetterMode,
+  LetterKind,
+  LetterPaperStyle,
+  LetterSealStyle,
+  LetterStampCode,
+  LetterPaperPreset,
+  LetterSealPreset,
+  LetterStampPreset,
   PetAccessoryId,
   PetAccessoryOption,
   PetLevelInfo,

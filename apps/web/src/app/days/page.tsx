@@ -31,10 +31,6 @@ import { useI18n } from '@/providers/LocaleProvider';
 import { useCoupleData } from '@/providers/CoupleDataProvider';
 import { CoupleSpaceGate } from '@/components/auth/CoupleSpaceGate';
 
-const CompanionPetCard = dynamic(
-  () => import('@/components/phase09/CompanionPetCard').then((m) => m.CompanionPetCard),
-  { ssr: false }
-);
 const LoveLettersCard = dynamic(
   () => import('@/components/phase09/LoveLettersCard').then((m) => m.LoveLettersCard),
   { ssr: false }
@@ -67,7 +63,6 @@ export default function DaysPage() {
   useEffect(() => {
     const timer = setTimeout(() => {
       void import('@/components/phase10/TogetherBoothCard');
-      void import('@/components/phase09/CompanionPetCard');
       void import('@/components/phase09/LoveLettersCard');
       void import('@/components/phase10/UsTasteCards');
     }, 900);
@@ -184,7 +179,7 @@ export default function DaysPage() {
           [
             { id: 'days', icon: CalendarHeart, vi: 'Ngày & Cột mốc', en: 'Days & Milestones' },
             { id: 'booth', icon: Camera, vi: 'Chụp đôi Booth', en: 'Together Booth' },
-            { id: 'pet_letters', icon: Mail, vi: 'Mèo Mochi & Hộp thư', en: 'Pet & Letters' },
+            { id: 'pet_letters', icon: Mail, vi: 'Hộp thư', en: 'Mailbox' },
             { id: 'taste', icon: UserCheck, vi: 'Thẻ Gu & Sở thích', en: 'Taste Cards' },
           ] as const
         ).map((tab) => {
@@ -215,13 +210,8 @@ export default function DaysPage() {
       )}
 
       {activeSubTab === 'pet_letters' && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
-          <div className="lg:col-span-5">
-            <CompanionPetCard />
-          </div>
-          <div className="lg:col-span-7">
-            <LoveLettersCard />
-          </div>
+        <div className="mx-auto max-w-5xl">
+          <LoveLettersCard />
         </div>
       )}
 

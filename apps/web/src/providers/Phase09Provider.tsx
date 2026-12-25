@@ -3,7 +3,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { getBrowserSupabaseClient } from '@bnus/api';
-import type { LetterMode, PetAccessoryId } from '@bnus/core';
+import type {
+  LetterKind,
+  LetterMode,
+  LetterPaperStyle,
+  LetterSealStyle,
+  LetterStampCode,
+  PetAccessoryId,
+} from '@bnus/core';
 import { useAuth } from '@/providers/AuthProvider';
 import { emitOurhomeHearts } from './OurhomeProvider';
 
@@ -14,6 +21,11 @@ export interface LoveLetterItem {
   title: string;
   bodyText: string | null;
   mode: LetterMode;
+  letterKind?: LetterKind;
+  paperStyle?: LetterPaperStyle;
+  sealStyle?: LetterSealStyle;
+  stampCode?: LetterStampCode;
+  isPinned?: boolean;
   unlockAt: string | null;
   openWhenPrompt: string | null;
   openedAt: string | null;
@@ -62,10 +74,15 @@ interface Phase09ContextValue {
     title: string;
     bodyText: string;
     mode: LetterMode;
+    letterKind?: LetterKind;
+    paperStyle?: LetterPaperStyle;
+    sealStyle?: LetterSealStyle;
+    stampCode?: LetterStampCode;
     unlockAt?: string | null;
     openWhenPrompt?: string | null;
   }) => Promise<{ ok: boolean; error?: string }>;
   openLetter: (id: string) => Promise<{ ok: boolean; bodyText?: string; error?: string }>;
+  togglePinLetter: (id: string, pinned: boolean) => Promise<{ ok: boolean; error?: string }>;
   feedPet: () => void;
   renamePet: (name: string) => void;
   equipPetAccessory: (accessory: PetAccessoryId) => void;
@@ -117,6 +134,11 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
           title: row.title,
           bodyText: row.body_text ?? null,
           mode: row.mode as LetterMode,
+          letterKind: (row.letter_kind as LetterKind | undefined) ?? (row.mode as LetterKind),
+          paperStyle: (row.paper_style as LetterPaperStyle | undefined) ?? 'cream',
+          sealStyle: (row.seal_style as LetterSealStyle | undefined) ?? 'wax_rose',
+          stampCode: (row.stamp_code as LetterStampCode | undefined) ?? 'heart_mail',
+          isPinned: Boolean(row.is_pinned),
           unlockAt: row.unlock_at ?? null,
           openWhenPrompt: row.open_when_prompt ?? null,
           openedAt: row.opened_at ?? null,
@@ -217,6 +239,10 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
       title: string;
       bodyText: string;
       mode: LetterMode;
+      letterKind?: LetterKind;
+      paperStyle?: LetterPaperStyle;
+      sealStyle?: LetterSealStyle;
+      stampCode?: LetterStampCode;
       unlockAt?: string | null;
       openWhenPrompt?: string | null;
     }) => {
@@ -224,6 +250,11 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
       const cleanBody = input.bodyText.trim();
       if (!cleanTitle || !cleanBody) return { ok: false, error: 'empty_fields' };
       if (!activeSpaceId || !userId) return { ok: false, error: 'no_space' };
+
+      const resolvedKind: LetterKind = input.letterKind ?? input.mode;
+      const resolvedPaper: LetterPaperStyle = input.paperStyle ?? 'cream';
+      const resolvedSeal: LetterSealStyle = input.sealStyle ?? 'wax_rose';
+      const resolvedStamp: LetterStampCode = input.stampCode ?? 'heart_mail';
 
       if (mode === 'live') {
         const client = getBrowserSupabaseClient();
@@ -234,6 +265,10 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
           title: cleanTitle,
           body_text: cleanBody,
           mode: input.mode,
+          letter_kind: resolvedKind,
+          paper_style: resolvedPaper,
+          seal_style: resolvedSeal,
+          stamp_code: resolvedStamp,
           unlock_at: input.mode === 'time_capsule' ? input.unlockAt ?? null : null,
           open_when_prompt: input.mode === 'open_when' ? input.openWhenPrompt ?? null : null,
         });
@@ -272,6 +307,11 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
         title: cleanTitle,
         bodyText: cleanBody,
         mode: input.mode,
+        letterKind: resolvedKind,
+        paperStyle: resolvedPaper,
+        sealStyle: resolvedSeal,
+        stampCode: resolvedStamp,
+        isPinned: false,
         unlockAt: input.mode === 'time_capsule' ? input.unlockAt ?? null : null,
         openWhenPrompt: input.mode === 'open_when' ? input.openWhenPrompt ?? null : null,
         openedAt: null,
@@ -307,6 +347,29 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
       return { ok: true, bodyText: found.bodyText ?? '' };
     },
     [mode, state.letters, hydrateLive]
+  );
+
+  const togglePinLetter = useCallback(
+    async (id: string, pinned: boolean) => {
+      setState((prev) => ({
+        ...prev,
+        letters: prev.letters.map((l) => (l.id === id ? { ...l, isPinned: pinned } : l)),
+      }));
+      if (mode === 'live' && !id.startsWith('ltr-')) {
+        const client = getBrowserSupabaseClient();
+        if (!client) return { ok: false, error: 'no_client' };
+        const { error } = await client.rpc('toggle_pin_love_letter', {
+          target_letter_id: id,
+          p_pinned: pinned,
+        });
+        if (error) {
+          await hydrateLive();
+          return { ok: false, error: error.message };
+        }
+      }
+      return { ok: true };
+    },
+    [mode, hydrateLive]
   );
 
   useEffect(() => {
@@ -355,6 +418,7 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
         pet: state.pet,
         sendLetter,
         openLetter,
+        togglePinLetter,
         feedPet,
         renamePet,
         equipPetAccessory,
