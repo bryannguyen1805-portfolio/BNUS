@@ -8,6 +8,7 @@ import { BrandLogo } from '@/components/brand/BrandLogo';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useI18n } from '@/providers/LocaleProvider';
@@ -98,6 +99,14 @@ export default function LoginPage() {
             {t.auth.loginCta}
           </Button>
         </form>
+
+        <div className="relative flex items-center py-0.5">
+          <div className="flex-grow border-t border-[var(--border-subtle)]" />
+          <span className="mx-3 shrink-0 text-[11px] font-semibold uppercase text-[var(--text-muted)]">or</span>
+          <div className="flex-grow border-t border-[var(--border-subtle)]" />
+        </div>
+
+        <GoogleSignInButton onError={setError} />
 
         <p className="text-center text-xs text-[var(--text-muted)]">
           {t.auth.noAccount}{' '}

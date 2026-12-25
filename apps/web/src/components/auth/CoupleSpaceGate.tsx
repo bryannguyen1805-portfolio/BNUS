@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { HeartHandshake, LogIn, Sparkles } from 'lucide-react';
+import { Camera, HeartHandshake, LogIn, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button, getButtonClassName } from '@/components/ui/Button';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { useAuth } from '@/providers/AuthProvider';
 import { useI18n } from '@/providers/LocaleProvider';
 
@@ -12,31 +13,89 @@ export function CoupleSpaceGate({ children }: { children: React.ReactNode }) {
   const { user, coupleSpace, loading, startSoloSandbox } = useAuth();
   const { locale, t } = useI18n();
   const [startingSolo, setStartingSolo] = useState(false);
+  const [oauthError, setOauthError] = useState<string | null>(null);
 
   const loginPromptCard = (
-    <div className="mx-auto min-h-[480px] max-w-md py-8 sm:min-h-[560px]">
-      <Card elevated className="space-y-4 p-8 text-center">
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:py-10">
+      <Card elevated className="bnus-hero-surface space-y-5 p-6 text-center sm:p-10">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#08C9E8]/15 text-[#075BEE] dark:text-[#08C9E8]">
           <LogIn className="h-6 w-6" />
         </div>
-        <h2 className="text-lg font-extrabold text-[var(--text-primary)]">{t.auth.loginTitle}</h2>
-        <p className="text-xs text-[var(--text-muted)]">{t.auth.loginSubtitle}</p>
-        <div className="flex gap-2 pt-2">
-          <Link
-            href="/auth/login"
-            style={{ background: 'var(--brand-gradient)' }}
-            className={getButtonClassName({ variant: 'primary', className: 'flex-1 min-h-11' })}
-          >
-            {t.auth.loginCta}
-          </Link>
-          <Link
-            href="/auth/register"
-            className={getButtonClassName({ variant: 'soft', className: 'flex-1 min-h-11' })}
-          >
-            {t.auth.registerCta}
-          </Link>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+            BNUS — Just us, always.
+          </h1>
+          <p className="mx-auto max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
+            {locale === 'vi'
+              ? 'BNUS là không gian riêng tư dành riêng cho cặp đôi để chia sẻ khoảnh khắc mỗi ngày (Today’s Frame), lưu giữ album kỷ niệm trên Google Drive cá nhân, đánh dấu bản đồ hẹn hò và chăm sóc ngôi nhà chung Ourhome.'
+              : 'BNUS is a private digital space for couples to share daily moments (Today’s Frame), preserve photo memories in your own Google Drive, pin meaningful places on a shared map, and nurture a cozy virtual home together.'}
+          </p>
+        </div>
+
+        <div className="mx-auto max-w-sm space-y-2.5 pt-1">
+          <div className="flex gap-2">
+            <Link
+              href="/auth/login"
+              style={{ background: 'var(--brand-gradient)' }}
+              className={getButtonClassName({ variant: 'primary', className: 'flex-1 min-h-11' })}
+            >
+              {t.auth.loginCta}
+            </Link>
+            <Link
+              href="/auth/register"
+              className={getButtonClassName({ variant: 'soft', className: 'flex-1 min-h-11' })}
+            >
+              {t.auth.registerCta}
+            </Link>
+          </div>
+          <GoogleSignInButton onError={setOauthError} />
+          {oauthError && (
+            <p role="alert" className="rounded-xl bg-rose-500/12 px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              {oauthError}
+            </p>
+          )}
         </div>
       </Card>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="space-y-2 p-5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#08C9E8]/15 text-[#075BEE] dark:text-[#08C9E8]">
+            <Camera className="h-4 w-4" />
+          </div>
+          <h2 className="text-sm font-bold text-[var(--text-primary)]">Today’s Frame &amp; Memories</h2>
+          <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+            Capture live daily moments and organize shared photo albums stored privately in your own Google Drive folder.
+          </p>
+        </Card>
+        <Card className="space-y-2 p-5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FF7FA3]/15 text-[#E11D48]">
+            <MapPin className="h-4 w-4" />
+          </div>
+          <h2 className="text-sm font-bold text-[var(--text-primary)]">Couple Map &amp; Rituals</h2>
+          <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+            Save favorite date spots, answer daily couple questions, and keep track of anniversaries with mutual consent.
+          </p>
+        </Card>
+        <Card className="space-y-2 p-5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <ShieldCheck className="h-4 w-4" />
+          </div>
+          <h2 className="text-sm font-bold text-[var(--text-primary)]">Privacy &amp; Google Drive Compliance</h2>
+          <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+            BNUS uses minimal <code className="font-mono">drive.file</code> permission strictly for user-uploaded couple photos in a dedicated app folder. BNUS never accesses other Drive files and strictly prohibits AI-generated non-consensual intimate imagery (AI NCII) or unauthorized content.
+          </p>
+        </Card>
+      </div>
+
+      <footer className="flex flex-wrap items-center justify-center gap-4 text-xs text-[var(--text-muted)]">
+        <Link href="/privacy" className="font-semibold hover:text-[var(--text-primary)] hover:underline">
+          Privacy Policy
+        </Link>
+        <span>·</span>
+        <Link href="/terms" className="font-semibold hover:text-[var(--text-primary)] hover:underline">
+          Terms of Service
+        </Link>
+      </footer>
     </div>
   );
 

@@ -96,6 +96,7 @@ interface AuthContextValue {
   pendingInvitation: PendingInvitation | null;
   deletionRequestedAt: string | null;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  loginWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
   register: (input: {
     email: string;
     password: string;
@@ -224,7 +225,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               `bnus_${authUser.id.slice(0, 6)}`
           ) || `bnus_${authUser.id.slice(0, 6)}`;
         const fallbackDisplay =
-          (authUser.user_metadata?.display_name as string | undefined)?.trim() || fallbackUsername;
+          (authUser.user_metadata?.display_name as string | undefined)?.trim() ||
+          (authUser.user_metadata?.full_name as string | undefined)?.trim() ||
+          (authUser.user_metadata?.name as string | undefined)?.trim() ||
+          fallbackUsername;
 
         const { data: inserted } = await client
           .from('profiles')
@@ -458,6 +462,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     [mode, hydrateLiveSession, notifyAuthAudit]
   );
+
+  const loginWithGoogle = useCallback(async () => {
+    if (mode === 'live') {
+      const client = getBrowserSupabaseClient();
+      if (!client) return { ok: false, error: 'Supabase not configured' };
+      const redirectTo =
+        typeof window !== 'undefined' ? `${window.location.origin}/` : undefined;
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+        },
+      });
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    }
+
+    setState(INITIAL_SANDBOX);
+    return { ok: true };
+  }, [mode]);
 
   const register = useCallback(
     async (input: { email: string; password: string; displayName: string; username: string }) => {
@@ -779,6 +803,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         pendingInvitation: state.pendingInvitation,
         deletionRequestedAt: state.deletionRequestedAt,
         login,
+        loginWithGoogle,
         register,
         logout,
         updateProfile,
