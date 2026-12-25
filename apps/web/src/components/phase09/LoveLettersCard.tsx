@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Bookmark,
   Camera,
+  ChevronDown,
   Clock,
   Heart,
   Inbox,
@@ -67,7 +68,7 @@ function getPaperClasses(paper: LetterPaperStyle = 'cream'): {
       return {
         surface: 'bg-gradient-to-br from-[#0F1B33] via-[#162544] to-[#1E293B]',
         text: 'text-[#F8FAFC]',
-        muted: 'text-[#94A3B8]',
+        muted: 'text-[#CBD5E1]',
         border: 'border-[#334155]',
       };
     case 'kraft':
@@ -112,7 +113,7 @@ function WaxSealBadge({
       style={{
         background: `radial-gradient(circle at 30% 30%, ${preset.accent}, ${preset.color} 72%)`,
       }}
-      className={`inline-flex ${dim} shrink-0 items-center justify-center rounded-full shadow-md ring-2 ring-white/70`}
+      className={`inline-flex ${dim} shrink-0 items-center justify-center rounded-full shadow-md ring-2 ring-white/75`}
     >
       <Heart className={`${heartDim} fill-white/90 text-white/95`} />
     </span>
@@ -122,35 +123,22 @@ function WaxSealBadge({
 function getKindMeta(item: LoveLetterItem, locale: 'vi' | 'en') {
   const kind: LetterKind = item.letterKind ?? item.mode;
   if (kind === 'postcard') {
-    return {
-      label: locale === 'vi' ? 'Postcard' : 'Postcard',
-      tone: 'rose' as const,
-    };
+    return { label: locale === 'vi' ? 'Thiệp mỗi ngày' : 'Postcard', tone: 'rose' as const };
   }
   if (kind === 'time_capsule') {
-    return {
-      label: 'Time Capsule',
-      tone: 'amber' as const,
-    };
+    return { label: locale === 'vi' ? 'Hẹn ngày mở' : 'Time Capsule', tone: 'amber' as const };
   }
   if (kind === 'open_when') {
-    return {
-      label: item.openWhenPrompt || 'Open when...',
-      tone: 'emerald' as const,
-    };
+    return { label: item.openWhenPrompt || (locale === 'vi' ? 'Mở khi...' : 'Open when...'), tone: 'emerald' as const };
   }
-  return {
-    label: locale === 'vi' ? 'Thư gửi ngay' : 'Instant Letter',
-    tone: 'cyan' as const,
-  };
+  return { label: locale === 'vi' ? 'Gửi ngay' : 'Instant', tone: 'cyan' as const };
 }
 
 function daysLeftUntil(iso: string | null): number | null {
   if (!iso) return null;
   const target = Date.parse(iso);
   if (!Number.isFinite(target)) return null;
-  const diff = Math.ceil((target - Date.now()) / (24 * 3600_000));
-  return Math.max(0, diff);
+  return Math.max(0, Math.ceil((target - Date.now()) / (24 * 3600_000)));
 }
 
 export function LoveLettersCard() {
@@ -162,11 +150,15 @@ export function LoveLettersCard() {
   const [shelf, setShelf] = useState<MailboxShelf>('inbox');
   const [showCompose, setShowCompose] = useState(false);
 
-  // Composer state
+  // Composer state (Paper-First)
   const [letterKind, setLetterKind] = useState<LetterKind>('time_capsule');
   const [paperStyle, setPaperStyle] = useState<LetterPaperStyle>('cream');
   const [sealStyle, setSealStyle] = useState<LetterSealStyle>('wax_rose');
   const [stampCode, setStampCode] = useState<LetterStampCode>('heart_mail');
+  const [openTray, setOpenTray] = useState<'seal' | 'stamp' | null>(null);
+  const [showMusicPanel, setShowMusicPanel] = useState(false);
+  const [showSongTitle, setShowSongTitle] = useState(false);
+
   const [title, setTitle] = useState('');
   const [bodyText, setBodyText] = useState('');
   const [unlockDate, setUnlockDate] = useState(() => {
@@ -174,17 +166,17 @@ export function LoveLettersCard() {
     return dt.toISOString().slice(0, 10);
   });
   const [openWhenPrompt, setOpenWhenPrompt] = useState(OPEN_WHEN_PRESETS[0].labelVi);
+
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [photoCaption, setPhotoCaption] = useState('');
   const [voiceFile, setVoiceFile] = useState<File | null>(null);
   const [voiceDurationSec, setVoiceDurationSec] = useState(0);
-  const [voicePreviewUrl, setVoicePreviewUrl] = useState<string | null>(null);
   const [musicUrl, setMusicUrl] = useState('');
   const [musicTitle, setMusicTitle] = useState('');
   const [sending, setSending] = useState(false);
 
-  // Reader modal state (with envelope-opening step)
+  // Reader modal state
   const [readingLetter, setReadingLetter] = useState<{
     item: LoveLetterItem;
     text: string;
@@ -229,9 +221,7 @@ export function LoveLettersCard() {
         return item.isLocked || (!unlockable && !item.openedAt);
       });
     }
-    if (shelf === 'pinned') {
-      return letters.filter((item) => item.isPinned);
-    }
+    if (shelf === 'pinned') return letters.filter((item) => item.isPinned);
     return letters;
   }, [letters, shelf, user?.id]);
 
@@ -324,25 +314,12 @@ export function LoveLettersCard() {
       setPhotoCaption('');
       setVoiceFile(null);
       setVoiceDurationSec(0);
-      setVoicePreviewUrl(null);
       setMusicUrl('');
       setMusicTitle('');
+      setShowMusicPanel(false);
+      setShowSongTitle(false);
+      setOpenTray(null);
       setShowCompose(false);
-    }
-  }
-
-  async function handleAddReply(e: React.FormEvent) {
-    e.preventDefault();
-    if (!readingLetter || !replyText.trim()) return;
-    setSendingReply(true);
-    const res = await addLetterReply({
-      letterId: readingLetter.item.id,
-      bodyText: replyText,
-      reactionEmoji: replyEmoji,
-    });
-    setSendingReply(false);
-    if (res.ok) {
-      setReplyText('');
     }
   }
 
@@ -352,8 +329,8 @@ export function LoveLettersCard() {
     if (!canUnlockLetter({ mode: item.mode, unlockAt: item.unlockAt, openedAt: item.openedAt, isSender })) {
       setOpenError(
         locale === 'vi'
-          ? `Thư Time Capsule đang niêm phong đến ngày ${formatDate(item.unlockAt?.slice(0, 10) ?? '')}.`
-          : `This Time Capsule is sealed until ${formatDate(item.unlockAt?.slice(0, 10) ?? '')}.`
+          ? `Lá thư này hẹn mở vào ngày ${formatDate(item.unlockAt?.slice(0, 10) ?? '')}.`
+          : `This letter opens on ${formatDate(item.unlockAt?.slice(0, 10) ?? '')}.`
       );
       return;
     }
@@ -370,8 +347,23 @@ export function LoveLettersCard() {
     }
   }
 
+  async function handleAddReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!readingLetter || !replyText.trim()) return;
+    setSendingReply(true);
+    const res = await addLetterReply({
+      letterId: readingLetter.item.id,
+      bodyText: replyText,
+      reactionEmoji: replyEmoji,
+    });
+    setSendingReply(false);
+    if (res.ok) setReplyText('');
+  }
+
   const previewPaper = getPaperClasses(paperStyle);
   const resolvedModeForSubmit: LetterMode = letterKind === 'postcard' ? 'instant' : letterKind;
+  const activeSeal = getSealPreset(sealStyle);
+  const activeStamp = getStampPreset(stampCode);
 
   function renderLetterCard(item: LoveLetterItem) {
     const isSender = item.senderId === user?.id;
@@ -392,11 +384,10 @@ export function LoveLettersCard() {
         key={item.id}
         className={`group relative flex flex-col justify-between gap-3 rounded-2xl border p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${paper.surface} ${paper.border}`}
       >
-        {/* Top Row: Stamp + Kind Badge + Pin */}
         <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <span
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-dashed border-current/25 bg-white/60 text-base shadow-xs dark:bg-black/20"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-dashed border-black/15 bg-white/80 text-base shadow-xs dark:border-white/20 dark:bg-white/15"
               title={stamp.labelVi}
             >
               {stamp.emoji}
@@ -405,7 +396,7 @@ export function LoveLettersCard() {
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge tone={kindMeta.tone}>{kindMeta.label}</Badge>
                 {isUnreadForRecipient && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                  <span className="inline-flex items-center rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
                     {locale === 'vi' ? 'Mới' : 'New'}
                   </span>
                 )}
@@ -413,7 +404,7 @@ export function LoveLettersCard() {
               <p className={`mt-1 text-[11px] font-medium ${paper.muted}`}>
                 {isSender
                   ? locale === 'vi'
-                    ? `Bạn gửi ${partnerName}`
+                    ? `Gửi ${partnerName}`
                     : `To ${partnerName}`
                   : locale === 'vi'
                     ? `Từ ${partnerName}`
@@ -430,32 +421,31 @@ export function LoveLettersCard() {
             title={
               item.isPinned
                 ? locale === 'vi'
-                  ? 'Bỏ ghim khỏi Kệ lưu giữ'
-                  : 'Unpin from Keepsakes'
+                  ? 'Bỏ ghim'
+                  : 'Unpin'
                 : locale === 'vi'
-                  ? 'Ghim lên Kệ lưu giữ'
-                  : 'Pin to Keepsakes'
+                  ? 'Ghim thư'
+                  : 'Pin letter'
             }
             className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition ${
               item.isPinned
-                ? 'border-amber-400/60 bg-amber-400/20 text-amber-600 dark:text-amber-300'
-                : `border-transparent bg-white/40 ${paper.muted} hover:bg-white/70 dark:bg-black/20`
+                ? 'border-amber-400/70 bg-amber-400/20 text-amber-600 dark:text-amber-300'
+                : `border-transparent bg-white/50 ${paper.muted} hover:bg-white/80 dark:bg-white/10`
             }`}
           >
             <Pin className={`h-3.5 w-3.5 ${item.isPinned ? 'fill-current' : ''}`} />
           </button>
         </div>
 
-        {/* Title & Excerpt */}
         <div className="space-y-1">
           <h4 className={`text-sm font-extrabold leading-snug ${paper.text}`}>{item.title}</h4>
           {item.mode === 'time_capsule' && !unlockable && !isSender ? (
             <p className={`text-xs ${paper.muted}`}>
               {locale === 'vi'
-                ? `Niêm phong đến ${formatDate(item.unlockAt?.slice(0, 10) ?? '')}${
+                ? `Mở vào ${formatDate(item.unlockAt?.slice(0, 10) ?? '')}${
                     daysLeft !== null ? ` (còn ${daysLeft} ngày)` : ''
                   }`
-                : `Sealed until ${formatDate(item.unlockAt?.slice(0, 10) ?? '')}${
+                : `Opens ${formatDate(item.unlockAt?.slice(0, 10) ?? '')}${
                     daysLeft !== null ? ` (${daysLeft}d left)` : ''
                   }`}
             </p>
@@ -463,13 +453,12 @@ export function LoveLettersCard() {
             <p className={`line-clamp-2 text-xs leading-relaxed ${paper.muted}`}>{item.bodyText}</p>
           ) : (
             <p className={`text-xs italic ${paper.muted}`}>
-              {locale === 'vi' ? 'Chạm để bóc dấu sáp và đọc thư...' : 'Tap to break the wax seal & read...'}
+              {locale === 'vi' ? 'Chạm để mở phong bì...' : 'Tap to open envelope...'}
             </p>
           )}
         </div>
 
-        {/* Bottom Row: Wax Seal + Attachment Indicators + Open Action */}
-        <div className="flex items-center justify-between gap-2 border-t border-black/5 pt-2.5 dark:border-white/10">
+        <div className="flex items-center justify-between gap-2 border-t border-black/10 pt-2.5 dark:border-white/15">
           <div className="flex flex-wrap items-center gap-2">
             <WaxSealBadge seal={item.sealStyle} size="sm" />
             <span className={`text-[11px] font-semibold ${paper.muted}`}>
@@ -479,15 +468,15 @@ export function LoveLettersCard() {
                   : 'Opened'
                 : item.isLocked || !unlockable
                   ? locale === 'vi'
-                    ? 'Đang niêm phong'
+                    ? 'Chờ ngày mở'
                     : 'Sealed'
                   : locale === 'vi'
-                    ? 'Sẵn sàng mở'
-                    : 'Ready to open'}
+                    ? 'Chưa mở'
+                    : 'Ready'}
             </span>
-            {item.photoUrl && <span title="Polaroid" className="text-xs">📷</span>}
-            {item.voiceUrl && <span title="Voice Note" className="text-xs">🎙️</span>}
-            {item.musicUrl && <span title="Music" className="text-xs">🎵</span>}
+            {item.photoUrl && <span title="Ảnh" className="text-xs">📷</span>}
+            {item.voiceUrl && <span title="Lời nhắn thoại" className="text-xs">🎙️</span>}
+            {item.musicUrl && <span title="Nhạc nền" className="text-xs">🎵</span>}
             {(repliesByLetter[item.id]?.length ?? 0) > 0 && (
               <span className={`inline-flex items-center gap-0.5 text-[11px] font-bold ${paper.muted}`}>
                 <MessageCircleHeart className="h-3 w-3" />
@@ -505,7 +494,7 @@ export function LoveLettersCard() {
             {!unlockable && !isSender ? (
               <>
                 <Lock className="h-3.5 w-3.5" />
-                {locale === 'vi' ? 'Đang khóa' : 'Locked'}
+                {locale === 'vi' ? 'Chờ mở' : 'Locked'}
               </>
             ) : item.openedAt ? (
               <>
@@ -525,28 +514,28 @@ export function LoveLettersCard() {
   }
 
   return (
-    <Card className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#075BEE]/15 to-[#08C9E8]/20 text-[#075BEE] dark:text-[#08C9E8]">
-            <Mail className="h-5 w-5" />
+    <Card className="space-y-4 p-4 sm:p-5">
+      {/* Compact Header */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#075BEE]/15 to-[#08C9E8]/20 text-[#075BEE] dark:text-[#08C9E8]">
+            <Mail className="h-4.5 w-4.5" />
           </span>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-extrabold text-[var(--text-primary)]">
-                {locale === 'vi' ? 'Hộp thư Tình yêu' : 'Couple Mailbox'}
+              <h3 className="truncate text-base font-extrabold text-[var(--text-primary)]">
+                {locale === 'vi' ? 'Hộp thư của mình' : 'Couple Mailbox'}
               </h3>
               {counts.unread > 0 && (
                 <Badge tone="rose">
-                  {counts.unread} {locale === 'vi' ? 'chưa mở' : 'new'}
+                  {counts.unread} {locale === 'vi' ? 'mới' : 'new'}
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="truncate text-xs text-[var(--text-muted)]">
               {locale === 'vi'
-                ? 'Thư tay · Postcard · Time Capsule & Dòng thời gian kỷ vật của hai bạn'
-                : 'Handcrafted letters · Postcards · Time Capsules & Timeline keepsakes'}
+                ? 'Thư tay & kỷ niệm riêng của hai đứa'
+                : 'Handcrafted letters & shared keepsakes'}
             </p>
           </div>
         </div>
@@ -555,39 +544,36 @@ export function LoveLettersCard() {
           {showCompose ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
           {showCompose
             ? locale === 'vi'
-              ? 'Đóng khung viết'
+              ? 'Đóng'
               : 'Close'
             : locale === 'vi'
               ? 'Viết thư'
-              : 'Write Letter'}
+              : 'Write'}
         </Button>
       </div>
 
-      {/* 3-Step Stationery Composer */}
+      {/* Mobile-First Paper-First Composer */}
       {showCompose && (
         <form
           onSubmit={handleSend}
-          className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 sm:p-5"
+          className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 sm:p-4"
         >
-          {/* Step 1: Letter Kind */}
+          {/* 1. Compact Horizontal Mode Bar */}
           <div className="space-y-2">
-            <p className="text-[11px] font-extrabold tracking-wide text-[var(--text-muted)] uppercase">
-              1. {locale === 'vi' ? 'Chọn loại thư' : 'Letter Type'}
-            </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
               {(
                 [
-                  { id: 'time_capsule', vi: '⏳ Time Capsule', en: '⏳ Time Capsule' },
-                  { id: 'open_when', vi: '✨ Open when...', en: '✨ Open when...' },
-                  { id: 'postcard', vi: '📮 Postcard hằng ngày', en: '📮 Daily Postcard' },
-                  { id: 'instant', vi: '💌 Gửi ngay', en: '💌 Instant Letter' },
+                  { id: 'time_capsule', vi: '⏳ Hẹn ngày mở', en: '⏳ Time Capsule' },
+                  { id: 'open_when', vi: '✨ Mở khi...', en: '✨ Open when...' },
+                  { id: 'postcard', vi: '📮 Thiệp mỗi ngày', en: '📮 Postcard' },
+                  { id: 'instant', vi: '💌 Gửi ngay', en: '💌 Instant' },
                 ] as const
               ).map((k) => (
                 <button
                   key={k.id}
                   type="button"
                   onClick={() => setLetterKind(k.id)}
-                  className={`cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  className={`shrink-0 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                     letterKind === k.id
                       ? 'bg-[#075BEE] text-white shadow-xs dark:bg-[#08C9E8] dark:text-[#061526]'
                       : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[#08C9E8]'
@@ -599,25 +585,25 @@ export function LoveLettersCard() {
             </div>
 
             {letterKind === 'time_capsule' && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5">
                 <label
                   htmlFor="unlock-date"
                   className="text-xs font-semibold text-[var(--text-secondary)]"
                 >
-                  {locale === 'vi' ? 'Ngày mở niêm phong:' : 'Unlock date:'}
+                  {locale === 'vi' ? 'Ngày mở thư:' : 'Opens on:'}
                 </label>
                 <input
                   id="unlock-date"
                   type="date"
                   value={unlockDate}
                   onChange={(e) => setUnlockDate(e.target.value)}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
+                  className="bg-transparent text-xs font-bold text-[var(--text-primary)] focus:outline-none"
                 />
               </div>
             )}
 
             {letterKind === 'open_when' && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
+              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
                 {OPEN_WHEN_PRESETS.map((p) => {
                   const val = locale === 'vi' ? p.labelVi : p.labelEn;
                   return (
@@ -625,10 +611,10 @@ export function LoveLettersCard() {
                       key={p.id}
                       type="button"
                       onClick={() => setOpenWhenPrompt(val)}
-                      className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      className={`shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                         openWhenPrompt === val
                           ? 'bg-emerald-600 text-white'
-                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-emerald-500/10'
+                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                       }`}
                     >
                       {val}
@@ -639,75 +625,95 @@ export function LoveLettersCard() {
             )}
           </div>
 
-          {/* Step 2: Stationery (Paper + Wax Seal + Stamp) */}
-          <div className="grid gap-3 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-extrabold text-[var(--text-muted)] uppercase">
-                2a. {locale === 'vi' ? 'Giấy viết thư' : 'Paper'}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+          {/* 2. Paper Canvas Immediately (with inline compact swatches + Seal/Stamp triggers) */}
+          <div className={`space-y-2.5 rounded-2xl border p-3.5 shadow-inner ${previewPaper.surface} ${previewPaper.border}`}>
+            {/* Compact Stationery Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-current/10 pb-2">
+              <div className="flex items-center gap-1.5" role="group" aria-label="Chọn giấy">
                 {LETTER_PAPER_PRESETS.map((p) => (
                   <button
                     key={p.id}
                     type="button"
+                    aria-label={locale === 'vi' ? p.labelVi : p.labelEn}
+                    title={locale === 'vi' ? p.labelVi : p.labelEn}
                     onClick={() => setPaperStyle(p.id)}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition ${
+                    style={{ backgroundColor: p.swatch }}
+                    className={`h-6 w-6 cursor-pointer rounded-full transition ring-1 ring-black/20 dark:ring-white/45 ${
                       paperStyle === p.id
-                        ? 'border-[#075BEE] bg-[var(--bg-surface)] text-[var(--text-primary)] ring-1 ring-[#075BEE]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
+                        ? 'scale-110 ring-2 ring-[#075BEE] ring-offset-1 dark:ring-[#08C9E8]'
+                        : 'opacity-85 hover:opacity-100'
                     }`}
-                  >
-                    <span
-                      className="h-3 w-3 rounded-full border border-black/15"
-                      style={{ backgroundColor: p.swatch }}
-                    />
-                    {locale === 'vi' ? p.labelVi : p.labelEn}
-                  </button>
+                  />
                 ))}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setOpenTray((t) => (t === 'seal' ? null : 'seal'))}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/75 px-2 py-1 text-[11px] font-bold text-slate-700 shadow-2xs ring-1 ring-black/10 transition hover:bg-white dark:bg-white/15 dark:text-slate-100 dark:ring-white/25"
+                >
+                  <span
+                    className="h-3 w-3 rounded-full ring-1 ring-black/15 dark:ring-white/40"
+                    style={{ backgroundColor: activeSeal.color }}
+                  />
+                  <span>{locale === 'vi' ? 'Dấu sáp' : 'Seal'}</span>
+                  <ChevronDown className="h-3 w-3 opacity-70" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setOpenTray((t) => (t === 'stamp' ? null : 'stamp'))}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/75 px-2 py-1 text-[11px] font-bold text-slate-700 shadow-2xs ring-1 ring-black/10 transition hover:bg-white dark:bg-white/15 dark:text-slate-100 dark:ring-white/25"
+                >
+                  <span>{activeStamp.emoji}</span>
+                  <span>{locale === 'vi' ? 'Tem' : 'Stamp'}</span>
+                  <ChevronDown className="h-3 w-3 opacity-70" />
+                </button>
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-extrabold text-[var(--text-muted)] uppercase">
-                2b. {locale === 'vi' ? 'Con dấu sáp' : 'Wax Seal'}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+            {/* Collapsible Seal / Stamp Tray */}
+            {openTray === 'seal' && (
+              <div className="flex flex-wrap gap-1.5 rounded-xl bg-white/70 p-2 dark:bg-black/30">
                 {LETTER_SEAL_PRESETS.map((s) => (
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => setSealStyle(s.id)}
-                    title={locale === 'vi' ? s.labelVi : s.labelEn}
-                    className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2 py-1 text-[11px] font-bold transition ${
+                    onClick={() => {
+                      setSealStyle(s.id);
+                      setOpenTray(null);
+                    }}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
                       sealStyle === s.id
-                        ? 'border-[#075BEE] bg-[var(--bg-surface)] text-[var(--text-primary)] ring-1 ring-[#075BEE]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
+                        ? 'bg-[#075BEE] text-white dark:bg-[#08C9E8] dark:text-[#061526]'
+                        : 'bg-white/80 text-slate-700 dark:bg-white/15 dark:text-slate-100'
                     }`}
                   >
                     <span
-                      className="h-3 w-3 rounded-full"
+                      className="h-3 w-3 rounded-full ring-1 ring-black/15 dark:ring-white/40"
                       style={{ backgroundColor: s.color }}
                     />
                     {locale === 'vi' ? s.labelVi.replace('Sáp ', '') : s.labelEn.replace(' Wax', '')}
                   </button>
                 ))}
               </div>
-            </div>
+            )}
 
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-extrabold text-[var(--text-muted)] uppercase">
-                2c. {locale === 'vi' ? 'Tem thư' : 'Stamp'}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+            {openTray === 'stamp' && (
+              <div className="flex flex-wrap gap-1.5 rounded-xl bg-white/70 p-2 dark:bg-black/30">
                 {LETTER_STAMP_PRESETS.map((st) => (
                   <button
                     key={st.id}
                     type="button"
-                    onClick={() => setStampCode(st.id)}
-                    className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition ${
+                    onClick={() => {
+                      setStampCode(st.id);
+                      setOpenTray(null);
+                    }}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
                       stampCode === st.id
-                        ? 'border-[#075BEE] bg-[var(--bg-surface)] text-[var(--text-primary)] ring-1 ring-[#075BEE]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
+                        ? 'bg-[#075BEE] text-white dark:bg-[#08C9E8] dark:text-[#061526]'
+                        : 'bg-white/80 text-slate-700 dark:bg-white/15 dark:text-slate-100'
                     }`}
                   >
                     <span>{st.emoji}</span>
@@ -715,20 +721,11 @@ export function LoveLettersCard() {
                   </button>
                 ))}
               </div>
-            </div>
-          </div>
+            )}
 
-          {/* Step 3: Live Paper Preview Composer */}
-          <div className={`space-y-3 rounded-2xl border p-4 shadow-inner ${previewPaper.surface} ${previewPaper.border}`}>
-            <div className="flex items-center justify-between">
-              <span className={`text-[11px] font-bold ${previewPaper.muted}`}>
-                {locale === 'vi' ? `Gửi đến ${partnerName}` : `To ${partnerName}`}
-              </span>
-              <div className="flex items-center gap-2">
-                <span className="text-base">{getStampPreset(stampCode).emoji}</span>
-                <WaxSealBadge seal={sealStyle} size="sm" />
-              </div>
-            </div>
+            <p className={`text-[11px] font-semibold ${previewPaper.muted}`}>
+              {locale === 'vi' ? `Gửi ${partnerName}` : `To ${partnerName}`}
+            </p>
 
             <input
               aria-label="Letter title"
@@ -737,12 +734,8 @@ export function LoveLettersCard() {
               maxLength={100}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={
-                locale === 'vi'
-                  ? 'Tiêu đề lá thư (VD: Gửi em bé ngày tròn 5 năm...)'
-                  : 'Letter title...'
-              }
-              className={`w-full border-b border-current/15 bg-transparent pb-2 text-sm font-extrabold placeholder:opacity-55 focus:border-current/40 focus:outline-none ${previewPaper.text}`}
+              placeholder={locale === 'vi' ? 'Đặt tên lá thư...' : 'Letter title...'}
+              className={`w-full border-b border-current/15 bg-transparent pb-1.5 text-base font-extrabold placeholder:opacity-55 focus:border-current/40 focus:outline-none sm:text-sm ${previewPaper.text}`}
             />
 
             <textarea
@@ -752,44 +745,35 @@ export function LoveLettersCard() {
               maxLength={2000}
               value={bodyText}
               onChange={(e) => setBodyText(e.target.value)}
-              placeholder={
-                locale === 'vi'
-                  ? 'Viết những lời thật lòng nhất dành cho nhau...'
-                  : 'Write something heartfelt...'
-              }
-              className={`w-full resize-none bg-transparent text-sm leading-relaxed placeholder:opacity-55 focus:outline-none ${previewPaper.text}`}
+              placeholder={locale === 'vi' ? 'Viết điều muốn nhắn...' : 'Write your message...'}
+              className={`w-full resize-none bg-transparent text-base leading-relaxed placeholder:opacity-55 focus:outline-none sm:text-sm ${previewPaper.text}`}
             />
 
             {photoPreviewUrl && (
-              <div className="inline-block rounded-xl bg-white p-2 pb-3 shadow-md">
+              <div className="inline-block rounded-xl bg-white p-2 pb-2.5 shadow-md">
                 <img
                   src={photoPreviewUrl}
                   alt="Polaroid preview"
-                  className="h-32 w-32 rounded-lg object-cover"
+                  className="h-28 w-28 rounded-lg object-cover"
                 />
                 <input
                   type="text"
                   maxLength={60}
                   value={photoCaption}
                   onChange={(e) => setPhotoCaption(e.target.value)}
-                  placeholder={locale === 'vi' ? 'Chú thích Polaroid...' : 'Polaroid caption...'}
-                  className="mt-1.5 w-32 border-b border-slate-200 bg-transparent text-[11px] font-medium text-slate-700 focus:outline-none"
+                  placeholder={locale === 'vi' ? 'Ghi chú ảnh...' : 'Photo caption...'}
+                  className="mt-1.5 w-28 border-b border-slate-200 bg-transparent text-[11px] font-medium text-slate-700 focus:outline-none"
                 />
               </div>
             )}
           </div>
 
-          {/* Optional Media Attachments (Polaroid + Voice Note + Music) */}
-          <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
-            <p className="text-[11px] font-extrabold text-[var(--text-muted)] uppercase">
-              {locale === 'vi'
-                ? 'Đính kèm tùy chọn (lưu Google Drive cặp đôi)'
-                : 'Optional Attachments (Couple Drive)'}
-            </p>
+          {/* 3. Compact 1-Row Attachment Toolbar */}
+          <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[#08C9E8]">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[#08C9E8]">
                 <Camera className="h-3.5 w-3.5 text-[#075BEE] dark:text-[#08C9E8]" />
-                <span>{locale === 'vi' ? 'Ảnh Polaroid' : 'Polaroid Photo'}</span>
+                <span>{locale === 'vi' ? 'Thêm ảnh' : 'Photo'}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -803,6 +787,7 @@ export function LoveLettersCard() {
                   }}
                 />
               </label>
+
               {photoFile && (
                 <button
                   type="button"
@@ -812,10 +797,10 @@ export function LoveLettersCard() {
                     setPhotoPreviewUrl(null);
                     setPhotoCaption('');
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-500/10"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-500 hover:bg-rose-500/10"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  {locale === 'vi' ? 'Gỡ ảnh' : 'Remove photo'}
+                  {locale === 'vi' ? 'Gỡ' : 'Remove'}
                 </button>
               )}
 
@@ -823,70 +808,99 @@ export function LoveLettersCard() {
                 locale={locale}
                 recordedFile={voiceFile}
                 recordedDuration={voiceDurationSec}
-                onRecorded={(file, dur, url) => {
+                onRecorded={(file, dur) => {
                   setVoiceFile(file);
                   setVoiceDurationSec(dur);
-                  setVoicePreviewUrl(url);
                 }}
                 onClear={() => {
                   setVoiceFile(null);
                   setVoiceDurationSec(0);
-                  setVoicePreviewUrl(null);
                 }}
               />
+
+              <button
+                type="button"
+                onClick={() => setShowMusicPanel((v) => !v)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  musicUrl || showMusicPanel
+                    ? 'border-emerald-500/60 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[#08C9E8]'
+                }`}
+              >
+                <Music2 className="h-3.5 w-3.5" />
+                <span>{locale === 'vi' ? 'Nhạc nền' : 'Music'}</span>
+              </button>
             </div>
 
-            {voicePreviewUrl && !voiceFile && null}
-
-            <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--text-muted)]">
-                  <Music2 className="h-3.5 w-3.5 text-emerald-500" />
-                  {locale === 'vi' ? 'Nhạc tâm trạng:' : 'Mood Music:'}
-                </span>
-                {MUSIC_MOOD_PRESETS.map((m) => (
+            {showMusicPanel && (
+              <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  {MUSIC_MOOD_PRESETS.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setMusicUrl(m.url);
+                        setMusicTitle(m.title);
+                      }}
+                      className={`shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                        musicTitle === m.title
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {m.title}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="url"
+                    value={musicUrl}
+                    onChange={(e) => setMusicUrl(e.target.value)}
+                    placeholder="Dán link Spotify / YouTube..."
+                    className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                  />
                   <button
-                    key={m.id}
                     type="button"
-                    onClick={() => {
-                      setMusicUrl(m.url);
-                      setMusicTitle(m.title);
-                    }}
-                    className={`cursor-pointer rounded-lg px-2 py-0.5 text-[11px] font-semibold transition ${
-                      musicTitle === m.title
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:bg-emerald-500/10'
-                    }`}
+                    onClick={() => setShowSongTitle((v) => !v)}
+                    className="shrink-0 cursor-pointer text-[11px] font-bold text-[#075BEE] dark:text-[#08C9E8]"
                   >
-                    {m.title}
+                    {showSongTitle ? 'Ẩn tên' : '+ Tên bài'}
                   </button>
-                ))}
+                </div>
+                {showSongTitle && (
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={musicTitle}
+                    onChange={(e) => setMusicTitle(e.target.value)}
+                    placeholder={locale === 'vi' ? 'Tên bài hát...' : 'Song title...'}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                  />
+                )}
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <input
-                  type="text"
-                  maxLength={80}
-                  value={musicTitle}
-                  onChange={(e) => setMusicTitle(e.target.value)}
-                  placeholder={locale === 'vi' ? 'Tên bài hát (tùy chọn)...' : 'Song title...'}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
-                />
-                <input
-                  type="url"
-                  value={musicUrl}
-                  onChange={(e) => setMusicUrl(e.target.value)}
-                  placeholder="https://open.spotify.com/... hoặc YouTube"
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
-                />
-              </div>
-            </div>
+            )}
           </div>
 
-          <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="soft" size="sm" onClick={() => setShowCompose(false)}>
+          {/* 4. Mobile-Friendly Submit Row */}
+          <div className="flex items-center gap-2 pt-1">
+            <Button
+              type="button"
+              variant="soft"
+              size="sm"
+              className="min-h-11 px-4"
+              onClick={() => setShowCompose(false)}
+            >
               {locale === 'vi' ? 'Hủy' : 'Cancel'}
             </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={sending}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              className="min-h-11 flex-1"
+              disabled={sending}
+            >
               <Send className="h-3.5 w-3.5" />
               {resolvedModeForSubmit === 'instant'
                 ? locale === 'vi'
@@ -907,7 +921,7 @@ export function LoveLettersCard() {
       )}
 
       {/* 4-Shelf Switcher */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
+      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b border-[var(--border-subtle)] pb-2.5">
         {(
           [
             {
@@ -919,14 +933,14 @@ export function LoveLettersCard() {
             {
               id: 'sealed',
               icon: Lock,
-              vi: `Đang niêm phong (${counts.sealed})`,
+              vi: `Chờ ngày mở (${counts.sealed})`,
               en: `Sealed (${counts.sealed})`,
             },
             {
               id: 'pinned',
               icon: Bookmark,
-              vi: `Kệ lưu giữ (${counts.pinned})`,
-              en: `Keepsakes (${counts.pinned})`,
+              vi: `Thư đã ghim (${counts.pinned})`,
+              en: `Pinned (${counts.pinned})`,
             },
             {
               id: 'timeline',
@@ -943,10 +957,10 @@ export function LoveLettersCard() {
               key={tab.id}
               type="button"
               onClick={() => setShelf(tab.id)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                 active
                   ? 'bg-[#075BEE]/12 text-[#075BEE] dark:bg-[#08C9E8]/18 dark:text-[#08C9E8]'
-                  : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -965,8 +979,8 @@ export function LoveLettersCard() {
           </p>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
             {locale === 'vi'
-              ? 'Hãy thử gửi một tấm Postcard ngắn hoặc niêm phong một bức thư Time Capsule cho kỷ niệm sắp tới.'
-              : 'Send a quick postcard or seal a Time Capsule letter for a future milestone.'}
+              ? 'Gửi cho nhau một tấm thiệp nhỏ hoặc hẹn ngày mở cho dịp đặc biệt nhé.'
+              : 'Send a small postcard or schedule a letter for a special day.'}
           </p>
         </div>
       ) : shelf === 'timeline' ? (
@@ -991,11 +1005,11 @@ export function LoveLettersCard() {
         <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] px-4 py-8 text-center text-xs text-[var(--text-muted)]">
           {shelf === 'sealed'
             ? locale === 'vi'
-              ? 'Hiện chưa có lá thư nào đang bị niêm phong.'
+              ? 'Chưa có lá thư nào đang chờ ngày mở.'
               : 'No sealed letters right now.'
             : locale === 'vi'
-              ? 'Chưa có lá thư nào được ghim lên Kệ lưu giữ. Chạm biểu tượng ghim trên lá thư yêu thích để lưu tại đây.'
-              : 'No pinned keepsakes yet. Tap the pin icon on any favorite letter.'}
+              ? 'Chưa có lá thư nào được ghim. Chạm biểu tượng ghim trên lá thư yêu thích để lưu tại đây.'
+              : 'No pinned letters yet.'}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
@@ -1041,7 +1055,7 @@ export function LoveLettersCard() {
                   }
                 >
                   <MailOpen className="h-4 w-4" />
-                  {locale === 'vi' ? 'Bóc dấu sáp & Mở thư' : 'Break Seal & Open'}
+                  {locale === 'vi' ? 'Mở thư' : 'Open Letter'}
                 </Button>
               </div>
             </div>
@@ -1051,11 +1065,11 @@ export function LoveLettersCard() {
               const stamp = getStampPreset(readingLetter.item.stampCode);
               return (
                 <div
-                  className={`w-full max-w-lg space-y-4 rounded-3xl border p-6 shadow-2xl ${paper.surface} ${paper.border}`}
+                  className={`w-full max-w-lg space-y-4 rounded-3xl border p-5 shadow-2xl sm:p-6 ${paper.surface} ${paper.border}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-dashed border-current/25 bg-white/60 text-lg dark:bg-black/20">
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-dashed border-black/15 bg-white/80 text-lg dark:border-white/20 dark:bg-white/15">
                         {stamp.emoji}
                       </span>
                       <div>
@@ -1111,10 +1125,9 @@ export function LoveLettersCard() {
                       />
                     )}
 
-                    {/* 2-Way Replies & Reactions */}
                     <div className="space-y-2.5 border-t border-current/10 pt-3">
                       <p className={`text-[11px] font-extrabold uppercase ${paper.muted}`}>
-                        {locale === 'vi' ? 'Hồi âm & Cảm xúc 2 chiều' : 'Replies & Reactions'}
+                        {locale === 'vi' ? 'Nhắn lại cho nhau' : 'Replies'}
                       </p>
 
                       {(repliesByLetter[readingLetter.item.id] ?? []).map((rep) => {
@@ -1122,7 +1135,7 @@ export function LoveLettersCard() {
                         return (
                           <div
                             key={rep.id}
-                            className="rounded-xl bg-white/55 px-3 py-2 text-xs shadow-2xs dark:bg-black/25"
+                            className="rounded-xl bg-white/60 px-3 py-2 text-xs shadow-2xs dark:bg-black/25"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-bold">
@@ -1148,7 +1161,7 @@ export function LoveLettersCard() {
                               className={`cursor-pointer rounded-lg px-2 py-1 text-xs transition ${
                                 replyEmoji === em
                                   ? 'bg-rose-500/20 ring-1 ring-rose-500'
-                                  : 'bg-white/40 hover:bg-white/70 dark:bg-black/20'
+                                  : 'bg-white/50 hover:bg-white/80 dark:bg-black/25'
                               }`}
                             >
                               {em}
@@ -1163,11 +1176,9 @@ export function LoveLettersCard() {
                             value={replyText}
                             onChange={(e) => setReplyText(e.target.value)}
                             placeholder={
-                              locale === 'vi'
-                                ? 'Viết 1 dòng hồi âm cho lá thư này...'
-                                : 'Write a reply...'
+                              locale === 'vi' ? 'Nhắn lại vài chữ...' : 'Write a reply...'
                             }
-                            className="flex-1 rounded-xl border border-current/20 bg-white/60 px-3 py-1.5 text-xs placeholder:opacity-60 focus:outline-none dark:bg-black/25"
+                            className="flex-1 rounded-xl border border-current/20 bg-white/65 px-3 py-1.5 text-xs placeholder:opacity-60 focus:outline-none dark:bg-black/25"
                           />
                           <Button type="submit" variant="primary" size="sm" disabled={sendingReply}>
                             <Send className="h-3.5 w-3.5" />
@@ -1201,11 +1212,11 @@ export function LoveLettersCard() {
                         <Pin className={`h-3.5 w-3.5 ${readingLetter.item.isPinned ? 'fill-current text-amber-500' : ''}`} />
                         {readingLetter.item.isPinned
                           ? locale === 'vi'
-                            ? 'Đã ghim Kệ lưu giữ'
+                            ? 'Đã ghim'
                             : 'Pinned'
                           : locale === 'vi'
-                            ? 'Ghim lên Kệ'
-                            : 'Pin Keepsake'}
+                            ? 'Ghim thư'
+                            : 'Pin'}
                       </Button>
                       <Button variant="primary" size="sm" onClick={() => setReadingLetter(null)}>
                         {locale === 'vi' ? 'Đóng' : 'Close'}

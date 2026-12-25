@@ -57,8 +57,8 @@ describe('Phase 09 UI (BNUS Companion Pet & Time Capsule Letters)', () => {
     expect(screen.getByText('Kỷ niệm 5 năm của hai đứa')).toBeInTheDocument();
 
     // Pin the letter and verify it appears in Keepsakes shelf
-    fireEvent.click(screen.getByRole('button', { name: /Ghim lên Kệ lưu giữ/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Kệ lưu giữ \(1\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Ghim thư/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Thư đã ghim \(1\)/i }));
     expect(screen.getByText('Kỷ niệm 5 năm của hai đứa')).toBeInTheDocument();
 
     // Open the letter and post a 2-way reply

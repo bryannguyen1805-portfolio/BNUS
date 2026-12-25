@@ -7,17 +7,17 @@ import { getBrowserSupabaseClient } from '@bnus/api';
 export const MUSIC_MOOD_PRESETS = [
   {
     id: 'lofi_rain',
-    title: 'Lo-Fi Rainy Night',
+    title: 'Lo-fi ngày mưa',
     url: 'https://open.spotify.com/search/lofi%20rainy%20night',
   },
   {
     id: 'acoustic_love',
-    title: 'Acoustic Sunset',
+    title: 'Acoustic hoàng hôn',
     url: 'https://open.spotify.com/search/acoustic%20love%20songs',
   },
   {
     id: 'piano_warm',
-    title: 'Warm Piano Ballad',
+    title: 'Piano dịu êm',
     url: 'https://open.spotify.com/search/warm%20piano%20ballad',
   },
 ] as const;
@@ -80,16 +80,16 @@ export function DriveAudioPlayer({
       <div className="flex items-center justify-between text-xs font-bold">
         <span className="inline-flex items-center gap-1.5">
           <Volume2 className="h-3.5 w-3.5" />
-          Voice Note
+          Lời nhắn thoại
         </span>
         {typeof durationSec === 'number' && durationSec > 0 && (
           <span className="opacity-70">{durationSec}s</span>
         )}
       </div>
       {loading ? (
-        <p className="text-[11px] opacity-70">Đang tải bản ghi âm...</p>
+        <p className="text-[11px] opacity-70">Đang tải lời nhắn...</p>
       ) : failed || !resolvedUrl ? (
-        <p className="text-[11px] text-rose-500">Không thể tải bản ghi âm từ Drive.</p>
+        <p className="text-[11px] text-rose-500">Chưa mở được đoạn ghi âm này.</p>
       ) : (
         <audio controls preload="metadata" src={resolvedUrl} className="h-9 w-full" />
       )}
@@ -175,7 +175,7 @@ export function VoiceRecorderControl({
     } catch {
       setError(
         locale === 'vi'
-          ? 'Vui lòng cấp quyền Micro để ghi âm Voice Note.'
+          ? 'Cho phép micro để ghi âm nhé.'
           : 'Please allow microphone access to record a Voice Note.'
       );
     }
@@ -223,7 +223,7 @@ export function VoiceRecorderControl({
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[#08C9E8]"
           >
             <Mic className="h-3.5 w-3.5 text-rose-500" />
-            {locale === 'vi' ? 'Ghi âm Voice (≤60s)' : 'Record Voice (≤60s)'}
+            {locale === 'vi' ? 'Ghi âm (≤60s)' : 'Record (≤60s)'}
           </button>
         ) : (
           <button
