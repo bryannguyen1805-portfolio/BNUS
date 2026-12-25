@@ -60,5 +60,14 @@ describe('Phase 09 UI (BNUS Companion Pet & Time Capsule Letters)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ghim lên Kệ lưu giữ/i }));
     fireEvent.click(screen.getByRole('button', { name: /Kệ lưu giữ \(1\)/i }));
     expect(screen.getByText('Kỷ niệm 5 năm của hai đứa')).toBeInTheDocument();
+
+    // Open the letter and post a 2-way reply
+    fireEvent.click(screen.getByRole('button', { name: /Mở thư/i }));
+    const replyInput = await screen.findByLabelText('Reply text');
+    fireEvent.change(replyInput, {
+      target: { value: 'Thương anh nhiều lắm!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Gửi$/i }));
+    expect(await screen.findByText('Thương anh nhiều lắm!')).toBeInTheDocument();
   });
 });

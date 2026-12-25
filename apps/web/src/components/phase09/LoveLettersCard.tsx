@@ -3,17 +3,21 @@
 import React, { useMemo, useState } from 'react';
 import {
   Bookmark,
+  Camera,
   Clock,
   Heart,
   Inbox,
   Lock,
   Mail,
   MailOpen,
+  MessageCircleHeart,
+  Music2,
   Pin,
   Plus,
   Send,
   Sparkles,
   Stamp,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -31,9 +35,17 @@ import {
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { DriveAwareImage } from '@/components/ui/DriveAwareImage';
+import { uploadImageToDriveOrFallback } from '@/lib/drive/client';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { usePhase09, type LoveLetterItem } from '@/providers/Phase09Provider';
+import {
+  DriveAudioPlayer,
+  MUSIC_MOOD_PRESETS,
+  MusicAttachmentCard,
+  VoiceRecorderControl,
+} from './LetterMediaAttachments';
 
 type MailboxShelf = 'inbox' | 'sealed' | 'pinned' | 'timeline';
 
@@ -143,8 +155,9 @@ function daysLeftUntil(iso: string | null): number | null {
 
 export function LoveLettersCard() {
   const { locale, formatDate } = useI18n();
-  const { user, partner } = useAuth();
-  const { letters, sendLetter, openLetter, togglePinLetter } = usePhase09();
+  const { user, partner, coupleSpace } = useAuth();
+  const { letters, repliesByLetter, sendLetter, openLetter, togglePinLetter, addLetterReply } =
+    usePhase09();
 
   const [shelf, setShelf] = useState<MailboxShelf>('inbox');
   const [showCompose, setShowCompose] = useState(false);
@@ -161,6 +174,14 @@ export function LoveLettersCard() {
     return dt.toISOString().slice(0, 10);
   });
   const [openWhenPrompt, setOpenWhenPrompt] = useState(OPEN_WHEN_PRESETS[0].labelVi);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const [photoCaption, setPhotoCaption] = useState('');
+  const [voiceFile, setVoiceFile] = useState<File | null>(null);
+  const [voiceDurationSec, setVoiceDurationSec] = useState(0);
+  const [voicePreviewUrl, setVoicePreviewUrl] = useState<string | null>(null);
+  const [musicUrl, setMusicUrl] = useState('');
+  const [musicTitle, setMusicTitle] = useState('');
   const [sending, setSending] = useState(false);
 
   // Reader modal state (with envelope-opening step)
@@ -169,6 +190,9 @@ export function LoveLettersCard() {
     text: string;
     unsealed: boolean;
   } | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [replyEmoji, setReplyEmoji] = useState<string>('❤️');
+  const [sendingReply, setSendingReply] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
 
   const partnerName = partner?.displayName ?? (locale === 'vi' ? 'người ấy' : 'your partner');
@@ -230,10 +254,48 @@ export function LoveLettersCard() {
     return Array.from(groups.entries());
   }, [letters, locale]);
 
+  async function fileToDataUrl(file: File): Promise<string> {
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ''));
+      reader.onerror = () => reject(new Error('File read error'));
+      reader.readAsDataURL(file);
+    });
+  }
+
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim() || !bodyText.trim()) return;
     setSending(true);
+
+    let uploadedPhotoUrl: string | null = null;
+    if (photoFile) {
+      const fallbackDataUrl = await fileToDataUrl(photoFile).catch(() => undefined);
+      const uploaded = await uploadImageToDriveOrFallback({
+        spaceId: coupleSpace?.id ?? null,
+        filename: photoFile.name || `bnus-letter-${Date.now()}.jpg`,
+        file: photoFile,
+        dataUrl: fallbackDataUrl,
+        category: 'memory',
+        albumTitle: 'BNUS Letters',
+      });
+      uploadedPhotoUrl = uploaded.url ?? null;
+    }
+
+    let uploadedVoiceUrl: string | null = null;
+    if (voiceFile) {
+      const fallbackAudioUrl = await fileToDataUrl(voiceFile).catch(() => undefined);
+      const uploaded = await uploadImageToDriveOrFallback({
+        spaceId: coupleSpace?.id ?? null,
+        filename: voiceFile.name || `bnus-voice-${Date.now()}.webm`,
+        file: voiceFile,
+        dataUrl: fallbackAudioUrl,
+        category: 'memory',
+        albumTitle: 'BNUS Letters',
+      });
+      uploadedVoiceUrl = uploaded.url ?? null;
+    }
+
     const resolvedMode: LetterMode = letterKind === 'postcard' ? 'instant' : letterKind;
     const res = await sendLetter({
       title,
@@ -243,6 +305,12 @@ export function LoveLettersCard() {
       paperStyle,
       sealStyle,
       stampCode,
+      photoUrl: uploadedPhotoUrl,
+      photoCaption: photoCaption.trim() || null,
+      voiceUrl: uploadedVoiceUrl,
+      voiceDurationSec: uploadedVoiceUrl ? voiceDurationSec : null,
+      musicUrl: musicUrl.trim() || null,
+      musicTitle: musicTitle.trim() || null,
       unlockAt: resolvedMode === 'time_capsule' ? `${unlockDate}T00:00:00+07:00` : null,
       openWhenPrompt: resolvedMode === 'open_when' ? openWhenPrompt : null,
     });
@@ -250,7 +318,31 @@ export function LoveLettersCard() {
     if (res.ok) {
       setTitle('');
       setBodyText('');
+      setPhotoFile(null);
+      if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+      setPhotoPreviewUrl(null);
+      setPhotoCaption('');
+      setVoiceFile(null);
+      setVoiceDurationSec(0);
+      setVoicePreviewUrl(null);
+      setMusicUrl('');
+      setMusicTitle('');
       setShowCompose(false);
+    }
+  }
+
+  async function handleAddReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!readingLetter || !replyText.trim()) return;
+    setSendingReply(true);
+    const res = await addLetterReply({
+      letterId: readingLetter.item.id,
+      bodyText: replyText,
+      reactionEmoji: replyEmoji,
+    });
+    setSendingReply(false);
+    if (res.ok) {
+      setReplyText('');
     }
   }
 
@@ -376,9 +468,9 @@ export function LoveLettersCard() {
           )}
         </div>
 
-        {/* Bottom Row: Wax Seal + Open Action */}
+        {/* Bottom Row: Wax Seal + Attachment Indicators + Open Action */}
         <div className="flex items-center justify-between gap-2 border-t border-black/5 pt-2.5 dark:border-white/10">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <WaxSealBadge seal={item.sealStyle} size="sm" />
             <span className={`text-[11px] font-semibold ${paper.muted}`}>
               {item.openedAt
@@ -393,6 +485,15 @@ export function LoveLettersCard() {
                     ? 'Sẵn sàng mở'
                     : 'Ready to open'}
             </span>
+            {item.photoUrl && <span title="Polaroid" className="text-xs">📷</span>}
+            {item.voiceUrl && <span title="Voice Note" className="text-xs">🎙️</span>}
+            {item.musicUrl && <span title="Music" className="text-xs">🎵</span>}
+            {(repliesByLetter[item.id]?.length ?? 0) > 0 && (
+              <span className={`inline-flex items-center gap-0.5 text-[11px] font-bold ${paper.muted}`}>
+                <MessageCircleHeart className="h-3 w-3" />
+                {repliesByLetter[item.id].length}
+              </span>
+            )}
           </div>
 
           <Button
@@ -658,6 +759,127 @@ export function LoveLettersCard() {
               }
               className={`w-full resize-none bg-transparent text-sm leading-relaxed placeholder:opacity-55 focus:outline-none ${previewPaper.text}`}
             />
+
+            {photoPreviewUrl && (
+              <div className="inline-block rounded-xl bg-white p-2 pb-3 shadow-md">
+                <img
+                  src={photoPreviewUrl}
+                  alt="Polaroid preview"
+                  className="h-32 w-32 rounded-lg object-cover"
+                />
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={photoCaption}
+                  onChange={(e) => setPhotoCaption(e.target.value)}
+                  placeholder={locale === 'vi' ? 'Chú thích Polaroid...' : 'Polaroid caption...'}
+                  className="mt-1.5 w-32 border-b border-slate-200 bg-transparent text-[11px] font-medium text-slate-700 focus:outline-none"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Optional Media Attachments (Polaroid + Voice Note + Music) */}
+          <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+            <p className="text-[11px] font-extrabold text-[var(--text-muted)] uppercase">
+              {locale === 'vi'
+                ? 'Đính kèm tùy chọn (lưu Google Drive cặp đôi)'
+                : 'Optional Attachments (Couple Drive)'}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[#08C9E8]">
+                <Camera className="h-3.5 w-3.5 text-[#075BEE] dark:text-[#08C9E8]" />
+                <span>{locale === 'vi' ? 'Ảnh Polaroid' : 'Polaroid Photo'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+                    setPhotoFile(file);
+                    setPhotoPreviewUrl(URL.createObjectURL(file));
+                  }}
+                />
+              </label>
+              {photoFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+                    setPhotoFile(null);
+                    setPhotoPreviewUrl(null);
+                    setPhotoCaption('');
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-500/10"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {locale === 'vi' ? 'Gỡ ảnh' : 'Remove photo'}
+                </button>
+              )}
+
+              <VoiceRecorderControl
+                locale={locale}
+                recordedFile={voiceFile}
+                recordedDuration={voiceDurationSec}
+                onRecorded={(file, dur, url) => {
+                  setVoiceFile(file);
+                  setVoiceDurationSec(dur);
+                  setVoicePreviewUrl(url);
+                }}
+                onClear={() => {
+                  setVoiceFile(null);
+                  setVoiceDurationSec(0);
+                  setVoicePreviewUrl(null);
+                }}
+              />
+            </div>
+
+            {voicePreviewUrl && !voiceFile && null}
+
+            <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--text-muted)]">
+                  <Music2 className="h-3.5 w-3.5 text-emerald-500" />
+                  {locale === 'vi' ? 'Nhạc tâm trạng:' : 'Mood Music:'}
+                </span>
+                {MUSIC_MOOD_PRESETS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setMusicUrl(m.url);
+                      setMusicTitle(m.title);
+                    }}
+                    className={`cursor-pointer rounded-lg px-2 py-0.5 text-[11px] font-semibold transition ${
+                      musicTitle === m.title
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:bg-emerald-500/10'
+                    }`}
+                  >
+                    {m.title}
+                  </button>
+                ))}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={musicTitle}
+                  onChange={(e) => setMusicTitle(e.target.value)}
+                  placeholder={locale === 'vi' ? 'Tên bài hát (tùy chọn)...' : 'Song title...'}
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                />
+                <input
+                  type="url"
+                  value={musicUrl}
+                  onChange={(e) => setMusicUrl(e.target.value)}
+                  placeholder="https://open.spotify.com/... hoặc YouTube"
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2">
@@ -855,8 +1077,105 @@ export function LoveLettersCard() {
                     </button>
                   </div>
 
-                  <div className={`max-h-[55dvh] overflow-y-auto whitespace-pre-wrap border-y border-current/10 py-4 text-sm leading-relaxed ${paper.text}`}>
-                    {readingLetter.text}
+                  <div className={`max-h-[55dvh] space-y-4 overflow-y-auto border-y border-current/10 py-4 ${paper.text}`}>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed">{readingLetter.text}</p>
+
+                    {readingLetter.item.photoUrl && (
+                      <div className="inline-block rounded-2xl bg-white p-2.5 pb-4 text-slate-800 shadow-lg">
+                        <div className="relative h-56 w-56 overflow-hidden rounded-xl bg-slate-100">
+                          <DriveAwareImage
+                            src={readingLetter.item.photoUrl}
+                            alt={readingLetter.item.photoCaption || readingLetter.item.title}
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                        {readingLetter.item.photoCaption && (
+                          <p className="mt-2 text-center text-xs font-bold text-slate-700">
+                            {readingLetter.item.photoCaption}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {readingLetter.item.voiceUrl && (
+                      <DriveAudioPlayer
+                        src={readingLetter.item.voiceUrl}
+                        durationSec={readingLetter.item.voiceDurationSec}
+                      />
+                    )}
+
+                    {readingLetter.item.musicUrl && (
+                      <MusicAttachmentCard
+                        url={readingLetter.item.musicUrl}
+                        title={readingLetter.item.musicTitle}
+                      />
+                    )}
+
+                    {/* 2-Way Replies & Reactions */}
+                    <div className="space-y-2.5 border-t border-current/10 pt-3">
+                      <p className={`text-[11px] font-extrabold uppercase ${paper.muted}`}>
+                        {locale === 'vi' ? 'Hồi âm & Cảm xúc 2 chiều' : 'Replies & Reactions'}
+                      </p>
+
+                      {(repliesByLetter[readingLetter.item.id] ?? []).map((rep) => {
+                        const isMine = rep.senderId === user?.id;
+                        return (
+                          <div
+                            key={rep.id}
+                            className="rounded-xl bg-white/55 px-3 py-2 text-xs shadow-2xs dark:bg-black/25"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold">
+                                {rep.reactionEmoji ? `${rep.reactionEmoji} ` : ''}
+                                {isMine ? (locale === 'vi' ? 'Bạn' : 'You') : partnerName}
+                              </span>
+                              <span className={`text-[10px] ${paper.muted}`}>
+                                {formatDate(rep.createdAt.slice(0, 10))}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 leading-relaxed">{rep.bodyText}</p>
+                          </div>
+                        );
+                      })}
+
+                      <form onSubmit={handleAddReply} className="space-y-2 pt-1">
+                        <div className="flex items-center gap-1.5">
+                          {(['❤️', '🥹', '🥰', '✨'] as const).map((em) => (
+                            <button
+                              key={em}
+                              type="button"
+                              onClick={() => setReplyEmoji(em)}
+                              className={`cursor-pointer rounded-lg px-2 py-1 text-xs transition ${
+                                replyEmoji === em
+                                  ? 'bg-rose-500/20 ring-1 ring-rose-500'
+                                  : 'bg-white/40 hover:bg-white/70 dark:bg-black/20'
+                              }`}
+                            >
+                              {em}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            aria-label="Reply text"
+                            type="text"
+                            maxLength={500}
+                            value={replyText}
+                            onChange={(e) => setReplyText(e.target.value)}
+                            placeholder={
+                              locale === 'vi'
+                                ? 'Viết 1 dòng hồi âm cho lá thư này...'
+                                : 'Write a reply...'
+                            }
+                            className="flex-1 rounded-xl border border-current/20 bg-white/60 px-3 py-1.5 text-xs placeholder:opacity-60 focus:outline-none dark:bg-black/25"
+                          />
+                          <Button type="submit" variant="primary" size="sm" disabled={sendingReply}>
+                            <Send className="h-3.5 w-3.5" />
+                            {locale === 'vi' ? 'Gửi' : 'Reply'}
+                          </Button>
+                        </div>
+                      </form>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2">

@@ -26,10 +26,26 @@ export interface LoveLetterItem {
   sealStyle?: LetterSealStyle;
   stampCode?: LetterStampCode;
   isPinned?: boolean;
+  photoUrl?: string | null;
+  photoCaption?: string | null;
+  voiceUrl?: string | null;
+  voiceDurationSec?: number | null;
+  musicUrl?: string | null;
+  musicTitle?: string | null;
   unlockAt: string | null;
   openWhenPrompt: string | null;
   openedAt: string | null;
   isLocked: boolean;
+  createdAt: string;
+}
+
+export interface LoveLetterReply {
+  id: string;
+  letterId: string;
+  spaceId: string;
+  senderId: string;
+  bodyText: string;
+  reactionEmoji: string | null;
   createdAt: string;
 }
 
@@ -43,6 +59,7 @@ export interface CompanionPetState {
 
 interface Phase09Persisted {
   letters: LoveLetterItem[];
+  replies?: Record<string, LoveLetterReply[]>;
   pet: CompanionPetState;
 }
 
@@ -55,20 +72,24 @@ const DEFAULT_PET: CompanionPetState = {
 };
 
 function loadLocalPhase09(spaceId: string | null): Phase09Persisted {
-  if (!spaceId) return { letters: [], pet: DEFAULT_PET };
+  if (!spaceId) return { letters: [], replies: {}, pet: DEFAULT_PET };
   if (typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function') {
     try {
       const raw = window.localStorage.getItem(`bnus-phase09-${spaceId}`);
-      if (raw) return JSON.parse(raw) as Phase09Persisted;
+      if (raw) {
+        const parsed = JSON.parse(raw) as Phase09Persisted;
+        return { letters: parsed.letters ?? [], replies: parsed.replies ?? {}, pet: parsed.pet ?? DEFAULT_PET };
+      }
     } catch {
       // ignore invalid cache
     }
   }
-  return { letters: [], pet: DEFAULT_PET };
+  return { letters: [], replies: {}, pet: DEFAULT_PET };
 }
 
 interface Phase09ContextValue {
   letters: LoveLetterItem[];
+  repliesByLetter: Record<string, LoveLetterReply[]>;
   pet: CompanionPetState;
   sendLetter: (input: {
     title: string;
@@ -78,11 +99,22 @@ interface Phase09ContextValue {
     paperStyle?: LetterPaperStyle;
     sealStyle?: LetterSealStyle;
     stampCode?: LetterStampCode;
+    photoUrl?: string | null;
+    photoCaption?: string | null;
+    voiceUrl?: string | null;
+    voiceDurationSec?: number | null;
+    musicUrl?: string | null;
+    musicTitle?: string | null;
     unlockAt?: string | null;
     openWhenPrompt?: string | null;
   }) => Promise<{ ok: boolean; error?: string }>;
   openLetter: (id: string) => Promise<{ ok: boolean; bodyText?: string; error?: string }>;
   togglePinLetter: (id: string, pinned: boolean) => Promise<{ ok: boolean; error?: string }>;
+  addLetterReply: (input: {
+    letterId: string;
+    bodyText: string;
+    reactionEmoji?: string | null;
+  }) => Promise<{ ok: boolean; error?: string }>;
   feedPet: () => void;
   renamePet: (name: string) => void;
   equipPetAccessory: (accessory: PetAccessoryId) => void;
@@ -117,13 +149,18 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
     const client = getBrowserSupabaseClient();
     if (!client) return;
 
-    const [lettersRes, petRes] = await Promise.all([
+    const [lettersRes, petRes, repliesRes] = await Promise.all([
       client.rpc('list_love_letters', { target_space_id: activeSpaceId }),
       client
         .from('companion_pets')
         .select('name, xp, hunger, accessory, last_fed_at')
         .eq('space_id', activeSpaceId)
         .maybeSingle(),
+      client
+        .from('love_letter_replies')
+        .select('id, letter_id, space_id, sender_id, body_text, reaction_emoji, created_at')
+        .eq('space_id', activeSpaceId)
+        .order('created_at', { ascending: true }),
     ]);
 
     const mappedLetters: LoveLetterItem[] = Array.isArray(lettersRes.data)
@@ -139,6 +176,12 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
           sealStyle: (row.seal_style as LetterSealStyle | undefined) ?? 'wax_rose',
           stampCode: (row.stamp_code as LetterStampCode | undefined) ?? 'heart_mail',
           isPinned: Boolean(row.is_pinned),
+          photoUrl: row.photo_url ?? null,
+          photoCaption: row.photo_caption ?? null,
+          voiceUrl: row.voice_url ?? null,
+          voiceDurationSec: row.voice_duration_sec ?? null,
+          musicUrl: row.music_url ?? null,
+          musicTitle: row.music_title ?? null,
           unlockAt: row.unlock_at ?? null,
           openWhenPrompt: row.open_when_prompt ?? null,
           openedAt: row.opened_at ?? null,
@@ -147,8 +190,27 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
         }))
       : [];
 
+    const mappedReplies: Record<string, LoveLetterReply[]> = {};
+    if (Array.isArray(repliesRes.data)) {
+      for (const r of repliesRes.data) {
+        const lid = String(r.letter_id);
+        const list = mappedReplies[lid] ?? [];
+        list.push({
+          id: r.id,
+          letterId: lid,
+          spaceId: r.space_id,
+          senderId: r.sender_id,
+          bodyText: r.body_text,
+          reactionEmoji: r.reaction_emoji ?? null,
+          createdAt: r.created_at,
+        });
+        mappedReplies[lid] = list;
+      }
+    }
+
     setState((prev) => ({
       letters: mappedLetters,
+      replies: mappedReplies,
       pet: petRes.data
         ? {
             name: petRes.data.name,
@@ -183,6 +245,13 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'love_letters', filter: `space_id=eq.${activeSpaceId}` },
+        () => {
+          void hydrateLive();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'love_letter_replies', filter: `space_id=eq.${activeSpaceId}` },
         () => {
           void hydrateLive();
         }
@@ -243,6 +312,12 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
       paperStyle?: LetterPaperStyle;
       sealStyle?: LetterSealStyle;
       stampCode?: LetterStampCode;
+      photoUrl?: string | null;
+      photoCaption?: string | null;
+      voiceUrl?: string | null;
+      voiceDurationSec?: number | null;
+      musicUrl?: string | null;
+      musicTitle?: string | null;
       unlockAt?: string | null;
       openWhenPrompt?: string | null;
     }) => {
@@ -269,6 +344,12 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
           paper_style: resolvedPaper,
           seal_style: resolvedSeal,
           stamp_code: resolvedStamp,
+          photo_url: input.photoUrl ?? null,
+          photo_caption: input.photoCaption?.trim() || null,
+          voice_url: input.voiceUrl ?? null,
+          voice_duration_sec: input.voiceDurationSec ?? null,
+          music_url: input.musicUrl?.trim() || null,
+          music_title: input.musicTitle?.trim() || null,
           unlock_at: input.mode === 'time_capsule' ? input.unlockAt ?? null : null,
           open_when_prompt: input.mode === 'open_when' ? input.openWhenPrompt ?? null : null,
         });
@@ -312,6 +393,12 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
         sealStyle: resolvedSeal,
         stampCode: resolvedStamp,
         isPinned: false,
+        photoUrl: input.photoUrl ?? null,
+        photoCaption: input.photoCaption?.trim() || null,
+        voiceUrl: input.voiceUrl ?? null,
+        voiceDurationSec: input.voiceDurationSec ?? null,
+        musicUrl: input.musicUrl?.trim() || null,
+        musicTitle: input.musicTitle?.trim() || null,
         unlockAt: input.mode === 'time_capsule' ? input.unlockAt ?? null : null,
         openWhenPrompt: input.mode === 'open_when' ? input.openWhenPrompt ?? null : null,
         openedAt: null,
@@ -372,6 +459,49 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
     [mode, hydrateLive]
   );
 
+  const addLetterReply = useCallback(
+    async (input: { letterId: string; bodyText: string; reactionEmoji?: string | null }) => {
+      const cleanBody = input.bodyText.trim();
+      if (!cleanBody || !activeSpaceId || !userId) {
+        return { ok: false, error: 'empty_fields' };
+      }
+
+      if (mode === 'live' && !input.letterId.startsWith('ltr-')) {
+        const client = getBrowserSupabaseClient();
+        if (!client) return { ok: false, error: 'no_client' };
+        const { error } = await client.from('love_letter_replies').insert({
+          letter_id: input.letterId,
+          space_id: activeSpaceId,
+          sender_id: userId,
+          body_text: cleanBody,
+          reaction_emoji: input.reactionEmoji ?? null,
+        });
+        if (error) return { ok: false, error: error.message };
+        await hydrateLive();
+        return { ok: true };
+      }
+
+      const created: LoveLetterReply = {
+        id: `rep-${Date.now()}`,
+        letterId: input.letterId,
+        spaceId: activeSpaceId,
+        senderId: userId,
+        bodyText: cleanBody,
+        reactionEmoji: input.reactionEmoji ?? null,
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        replies: {
+          ...(prev.replies ?? {}),
+          [input.letterId]: [...(prev.replies?.[input.letterId] ?? []), created],
+        },
+      }));
+      return { ok: true };
+    },
+    [mode, activeSpaceId, userId, hydrateLive]
+  );
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handleCoupleEnergy = (event: Event) => {
@@ -415,10 +545,12 @@ export function Phase09Provider({ children }: { children: React.ReactNode }) {
     <Phase09Context.Provider
       value={{
         letters: state.letters,
+        repliesByLetter: state.replies ?? {},
         pet: state.pet,
         sendLetter,
         openLetter,
         togglePinLetter,
+        addLetterReply,
         feedPet,
         renamePet,
         equipPetAccessory,
