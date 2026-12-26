@@ -12,6 +12,7 @@ import {
   Lock,
   Mail,
   MailOpen,
+  MessageCircle,
   MessageCircleHeart,
   Music2,
   Pin,
@@ -217,12 +218,14 @@ export function LoveLettersCard() {
   const [musicTitle, setMusicTitle] = useState('');
   const [sending, setSending] = useState(false);
 
-  // Reader modal state
+  // Reader modal state (envelope -> animated unseal -> editorial letter)
   const [readingLetter, setReadingLetter] = useState<{
     item: LoveLetterItem;
     text: string;
     unsealed: boolean;
+    openingAnim: boolean;
   } | null>(null);
+  const [showRepliesDrawer, setShowRepliesDrawer] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [replyEmoji, setReplyEmoji] = useState<string>('❤️');
   const [sendingReply, setSendingReply] = useState(false);
@@ -378,14 +381,23 @@ export function LoveLettersCard() {
     const res = await openLetter(item.id);
     if (res.ok) {
       const alreadyOpened = Boolean(item.openedAt) || isSender;
+      setShowRepliesDrawer(false);
       setReadingLetter({
         item,
         text: res.bodyText ?? item.bodyText ?? '',
         unsealed: alreadyOpened,
+        openingAnim: false,
       });
     } else if (res.error) {
       setOpenError(res.error);
     }
+  }
+
+  function triggerEnvelopeUnseal() {
+    setReadingLetter((prev) => (prev ? { ...prev, openingAnim: true } : null));
+    setTimeout(() => {
+      setReadingLetter((prev) => (prev ? { ...prev, unsealed: true, openingAnim: false } : null));
+    }, 460);
   }
 
   async function handleAddReply(e: React.FormEvent) {
@@ -423,26 +435,28 @@ export function LoveLettersCard() {
     return (
       <div
         key={item.id}
-        className={`group relative flex flex-col justify-between gap-3 rounded-2xl border p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${paper.surface} ${paper.border}`}
+        className={`group relative flex flex-col justify-between gap-3 rounded-2xl border p-4.5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${paper.surface} ${paper.border}`}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border border-dashed text-base shadow-xs ${paper.stampBox}`}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border border-dashed text-base shadow-2xs ${paper.stampBox}`}
               title={stamp.labelVi}
             >
               {stamp.emoji}
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge tone={kindMeta.tone}>{kindMeta.label}</Badge>
+                <span className="text-[11px] font-bold tracking-wider text-[#9A7B3E] uppercase">
+                  ✦ {kindMeta.label}
+                </span>
                 {isUnreadForRecipient && (
                   <span className="inline-flex items-center rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
                     {locale === 'vi' ? 'Mới' : 'New'}
                   </span>
                 )}
               </div>
-              <p className={`mt-1 text-[11px] font-medium ${paper.muted}`}>
+              <p className={`mt-0.5 text-[11px] font-medium ${paper.muted}`}>
                 {isSender
                   ? locale === 'vi'
                     ? `Gửi ${partnerName}`
@@ -471,7 +485,7 @@ export function LoveLettersCard() {
             className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition ${
               item.isPinned
                 ? 'border-amber-400/70 bg-amber-400/20 text-amber-600 dark:text-amber-300'
-                : `border-transparent bg-white/50 ${paper.muted} hover:bg-white/80 dark:bg-white/10`
+                : `border-transparent bg-white/50 ${paper.muted} hover:bg-white/80`
             }`}
           >
             <Pin className={`h-3.5 w-3.5 ${item.isPinned ? 'fill-current' : ''}`} />
@@ -479,7 +493,7 @@ export function LoveLettersCard() {
         </div>
 
         <div className="space-y-1">
-          <h4 className={`text-sm font-extrabold leading-snug ${paper.text}`}>{item.title}</h4>
+          <h4 className={`font-serif text-base font-bold leading-snug ${paper.text}`}>{item.title}</h4>
           {item.mode === 'time_capsule' && !unlockable && !isSender ? (
             <p className={`text-xs ${paper.muted}`}>
               {locale === 'vi'
@@ -499,7 +513,7 @@ export function LoveLettersCard() {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-black/10 pt-2.5 dark:border-white/15">
+        <div className="flex items-center justify-between gap-2 border-t border-[#D4B475]/25 pt-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <WaxSealBadge seal={item.sealStyle} size="sm" />
             <span className={`text-[11px] font-semibold ${paper.muted}`}>
@@ -526,29 +540,33 @@ export function LoveLettersCard() {
             )}
           </div>
 
-          <Button
-            variant={unlockable ? 'primary' : 'soft'}
-            size="sm"
+          <button
+            type="button"
             onClick={() => handleOpen(item)}
             disabled={!unlockable && !isSender}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              !unlockable && !isSender
+                ? 'bg-black/10 text-current'
+                : 'bg-[#1E293B] text-[#FCF9F2] shadow-xs hover:bg-[#0F172A]'
+            }`}
           >
             {!unlockable && !isSender ? (
               <>
-                <Lock className="h-3.5 w-3.5" />
+                <Lock className="h-3 w-3" />
                 {locale === 'vi' ? 'Chờ mở' : 'Locked'}
               </>
             ) : item.openedAt ? (
               <>
-                <MailOpen className="h-3.5 w-3.5" />
+                <MailOpen className="h-3 w-3" />
                 {locale === 'vi' ? 'Đọc lại' : 'Read'}
               </>
             ) : (
               <>
-                <Sparkles className="h-3.5 w-3.5" />
+                <Sparkles className="h-3 w-3" />
                 {locale === 'vi' ? 'Mở thư' : 'Open'}
               </>
             )}
-          </Button>
+          </button>
         </div>
       </div>
     );
@@ -1056,85 +1074,158 @@ export function LoveLettersCard() {
         </div>
       )}
 
-      {/* Envelope Unseal + Stationery Reader Modal */}
+      {/* Tactile Animated Envelope + Luxury Editorial Letter Reader Modal */}
       {readingLetter && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#09111E]/70 p-4 backdrop-blur-sm"
         >
           {!readingLetter.unsealed ? (
-            <div className="w-full max-w-md space-y-5 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center shadow-2xl">
-              <div className="mx-auto flex flex-col items-center gap-3">
-                <span className="text-3xl">{getStampPreset(readingLetter.item.stampCode).emoji}</span>
-                <WaxSealBadge seal={readingLetter.item.sealStyle} size="lg" />
-              </div>
-              <div className="space-y-1">
-                <Badge tone={getKindMeta(readingLetter.item, locale).tone}>
-                  {getKindMeta(readingLetter.item, locale).label}
-                </Badge>
-                <h4 className="pt-1 text-lg font-extrabold text-[var(--text-primary)]">
-                  {readingLetter.item.title}
-                </h4>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {locale === 'vi'
-                    ? `Phong thư từ ${partnerName} · ${formatDate(readingLetter.item.createdAt.slice(0, 10))}`
-                    : `Envelope from ${partnerName} · ${formatDate(readingLetter.item.createdAt.slice(0, 10))}`}
-                </p>
-              </div>
-              <div className="flex justify-center gap-2 pt-2">
-                <Button variant="soft" size="sm" onClick={() => setReadingLetter(null)}>
-                  {locale === 'vi' ? 'Để sau' : 'Later'}
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() =>
-                    setReadingLetter((prev) => (prev ? { ...prev, unsealed: true } : null))
-                  }
+            <div className="flex w-full max-w-md flex-col items-center gap-5">
+              {/* Tactile CSS Envelope */}
+              <div
+                onClick={triggerEnvelopeUnseal}
+                className="relative aspect-[16/11] w-full cursor-pointer overflow-hidden rounded-2xl border border-[#D4B475]/55 bg-[#FAF6EE] shadow-2xl [perspective:1000px]"
+              >
+                {/* Inner rising letter preview */}
+                <div
+                  className={`absolute inset-x-6 top-6 bottom-4 rounded-xl border border-[#D4B475]/45 bg-[#FCF9F2] p-4 text-center shadow-sm transition-all duration-[450ms] ${
+                    readingLetter.openingAnim
+                      ? '-translate-y-4 opacity-100'
+                      : 'translate-y-4 opacity-0'
+                  }`}
                 >
-                  <MailOpen className="h-4 w-4" />
-                  {locale === 'vi' ? 'Mở thư' : 'Open Letter'}
-                </Button>
+                  <p className="text-xs text-[#C59B48]">✦</p>
+                  <p className="mt-1 font-serif text-sm font-bold text-[#1E293B]">
+                    {readingLetter.item.title}
+                  </p>
+                </div>
+
+                {/* Postage Stamp */}
+                <div className="absolute top-3.5 right-3.5 z-20 flex h-12 w-10 flex-col items-center justify-center border border-dashed border-[#B89552]/65 bg-[#F3ECE0]/85 text-lg shadow-2xs">
+                  <span>{getStampPreset(readingLetter.item.stampCode).emoji}</span>
+                </div>
+
+                {/* Bottom Pocket Fold */}
+                <div className="absolute inset-0 z-10 border-t border-[#D4B475]/40 bg-[#F3ECE0] [clip-path:polygon(0_100%,50%_46%,100%_100%)]" />
+                <div className="absolute inset-0 z-[5] bg-[#EFE6D5]/60 [clip-path:polygon(0_0,50%_50%,0_100%)]" />
+                <div className="absolute inset-0 z-[5] bg-[#EFE6D5]/60 [clip-path:polygon(100%_0,50%_50%,100%_100%)]" />
+
+                {/* Top Triangular Flap */}
+                <div
+                  className={`absolute inset-x-0 top-0 z-20 h-[56%] origin-top bg-[#EBE1CE] shadow-sm transition-transform duration-[450ms] ease-out [clip-path:polygon(0_0,100%_0,50%_100%)] ${
+                    readingLetter.openingAnim ? '[transform:rotateX(-180deg)]' : ''
+                  }`}
+                />
+
+                {/* Centered Wax Seal on Flap Tip */}
+                <div
+                  className={`absolute top-[54%] left-1/2 z-30 -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ${
+                    readingLetter.openingAnim ? 'scale-75 opacity-0' : 'scale-100 opacity-100'
+                  }`}
+                >
+                  <WaxSealBadge seal={readingLetter.item.sealStyle} size="lg" />
+                </div>
+
+                {/* Envelope Address Label */}
+                <div className="absolute inset-x-0 bottom-3.5 z-20 px-6 text-center">
+                  <p className="font-serif text-sm font-bold text-[#1E293B]">
+                    {readingLetter.item.title}
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-medium text-[#7A6B57]">
+                    {locale === 'vi'
+                      ? `Từ ${partnerName} · ${formatDate(readingLetter.item.createdAt.slice(0, 10))}`
+                      : `From ${partnerName} · ${formatDate(readingLetter.item.createdAt.slice(0, 10))}`}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setReadingLetter(null)}
+                  className="cursor-pointer rounded-full bg-white/15 px-5 py-2.5 text-xs font-semibold text-white/90 backdrop-blur-xs transition hover:bg-white/25"
+                >
+                  {locale === 'vi' ? 'Để sau' : 'Later'}
+                </button>
+                <button
+                  type="button"
+                  onClick={triggerEnvelopeUnseal}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#1E293B] px-6 py-2.5 text-xs font-bold tracking-wider text-[#FCF9F2] uppercase shadow-xl ring-1 ring-[#D4B475]/50 transition hover:bg-[#0F172A]"
+                >
+                  <MailOpen className="h-3.5 w-3.5 text-[#D4B475]" />
+                  {locale === 'vi' ? 'Bóc dấu sáp & Mở thư' : 'Open Letter'}
+                </button>
               </div>
             </div>
           ) : (
             (() => {
               const paper = getPaperClasses(readingLetter.item.paperStyle);
-              const stamp = getStampPreset(readingLetter.item.stampCode);
+              const replies = repliesByLetter[readingLetter.item.id] ?? [];
+              const senderName =
+                readingLetter.item.senderId === user?.id
+                  ? user?.displayName ?? (locale === 'vi' ? 'Bạn' : 'You')
+                  : partnerName;
               return (
                 <div
-                  className={`w-full max-w-lg space-y-4 rounded-3xl border p-5 shadow-2xl sm:p-6 ${paper.surface} ${paper.border}`}
+                  className={`relative w-full max-w-lg rounded-2xl border border-[#D4B475]/60 p-7 shadow-2xl sm:p-9 ${paper.surface} ${paper.text}`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-dashed text-lg ${paper.stampBox}`}>
-                        {stamp.emoji}
-                      </span>
-                      <div>
-                        <Badge tone={getKindMeta(readingLetter.item, locale).tone}>
-                          {getKindMeta(readingLetter.item, locale).label}
-                        </Badge>
-                        <h4 className={`mt-1 text-lg font-extrabold ${paper.text}`}>
-                          {readingLetter.item.title}
-                        </h4>
-                      </div>
-                    </div>
+                  {/* Double Hairline Champagne Gold Inner Frame */}
+                  <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-[#D4B475]/45" />
 
+                  {/* Subtle Top-Right Pin & Close Controls */}
+                  <div className="absolute top-5 right-5 z-10 flex items-center gap-1">
                     <button
                       type="button"
+                      title={readingLetter.item.isPinned ? 'Bỏ ghim' : 'Ghim thư'}
+                      onClick={() => {
+                        const nextPinned = !readingLetter.item.isPinned;
+                        void togglePinLetter(readingLetter.item.id, nextPinned);
+                        setReadingLetter((prev) =>
+                          prev ? { ...prev, item: { ...prev.item, isPinned: nextPinned } } : null
+                        );
+                      }}
+                      className={`cursor-pointer rounded-full p-1.5 transition ${
+                        readingLetter.item.isPinned
+                          ? 'text-amber-500'
+                          : `${paper.muted} hover:bg-black/5`
+                      }`}
+                    >
+                      <Pin className={`h-4 w-4 ${readingLetter.item.isPinned ? 'fill-current' : ''}`} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Close letter"
                       onClick={() => setReadingLetter(null)}
-                      className={`cursor-pointer rounded-full p-1.5 ${paper.muted} hover:bg-black/10`}
+                      className={`cursor-pointer rounded-full p-1.5 transition ${paper.muted} hover:bg-black/5`}
                     >
                       <X className="h-4 w-4" />
                     </button>
                   </div>
 
-                  <div className={`max-h-[55dvh] space-y-4 overflow-y-auto border-y border-current/10 py-4 ${paper.text}`}>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed">{readingLetter.text}</p>
+                  {/* Editorial Header */}
+                  <div className="relative text-center">
+                    <span className="text-sm text-[#C59B48]">✦</span>
+                    <h4 className="mt-1.5 font-serif text-xl font-bold tracking-wide sm:text-2xl">
+                      {readingLetter.item.title}
+                    </h4>
+                    <div className="mx-auto my-3 h-px w-12 bg-[#D4B475]/70" />
+                    <p className="text-xs font-medium italic text-rose-500">
+                      {locale === 'vi'
+                        ? `Từ ${senderName} · ${formatDate(readingLetter.item.createdAt.slice(0, 10))}`
+                        : `From ${senderName} · ${formatDate(readingLetter.item.createdAt.slice(0, 10))}`}
+                    </p>
+                  </div>
+
+                  {/* Serene Body & Media */}
+                  <div className="relative mt-5 max-h-[52dvh] space-y-5 overflow-y-auto px-1">
+                    <p className="whitespace-pre-line text-[15px] leading-[1.8]">
+                      {readingLetter.text}
+                    </p>
 
                     {readingLetter.item.photoUrl && (
-                      <div className="inline-block rounded-2xl bg-white p-2.5 pb-4 text-slate-800 shadow-lg">
+                      <div className="mx-auto w-fit rounded-2xl bg-white p-2.5 pb-4 text-slate-800 shadow-lg">
                         <div className="relative h-56 w-56 overflow-hidden rounded-xl bg-slate-100">
                           <DriveAwareImage
                             src={readingLetter.item.photoUrl}
@@ -1158,109 +1249,91 @@ export function LoveLettersCard() {
                     )}
 
                     {readingLetter.item.musicUrl && (
-                      <MusicAttachmentCard
-                        url={readingLetter.item.musicUrl}
-                        title={readingLetter.item.musicTitle}
-                      />
+                      <div className="flex justify-center">
+                        <MusicAttachmentCard
+                          url={readingLetter.item.musicUrl}
+                          title={readingLetter.item.musicTitle}
+                        />
+                      </div>
                     )}
 
-                    <div className="space-y-2.5 border-t border-current/10 pt-3">
-                      <p className={`text-[11px] font-extrabold uppercase ${paper.muted}`}>
-                        {locale === 'vi' ? 'Nhắn lại cho nhau' : 'Replies'}
-                      </p>
-
-                      {(repliesByLetter[readingLetter.item.id] ?? []).map((rep) => {
-                        const isMine = rep.senderId === user?.id;
-                        return (
-                          <div
-                            key={rep.id}
-                            className={`rounded-xl px-3 py-2 text-xs shadow-2xs ${paper.replyBg}`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold">
-                                {rep.reactionEmoji ? `${rep.reactionEmoji} ` : ''}
-                                {isMine ? (locale === 'vi' ? 'Bạn' : 'You') : partnerName}
-                              </span>
-                              <span className={`text-[10px] ${paper.muted}`}>
-                                {formatDate(rep.createdAt.slice(0, 10))}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 leading-relaxed">{rep.bodyText}</p>
-                          </div>
-                        );
-                      })}
-
-                      <form onSubmit={handleAddReply} className="space-y-2 pt-1">
-                        <div className="flex items-center gap-1.5">
-                          {(['❤️', '🥹', '🥰', '✨'] as const).map((em) => (
-                            <button
-                              key={em}
-                              type="button"
-                              onClick={() => setReplyEmoji(em)}
-                              className={`cursor-pointer rounded-lg px-2 py-1 text-xs transition ${
-                                replyEmoji === em
-                                  ? 'bg-rose-500/20 ring-1 ring-rose-500'
-                                  : paper.trayIdle
-                              }`}
+                    {/* Collapsible 2-Way Replies Drawer */}
+                    {showRepliesDrawer && (
+                      <div className="space-y-3 border-t border-[#D4B475]/35 pt-4">
+                        {replies.map((rep) => {
+                          const isMine = rep.senderId === user?.id;
+                          return (
+                            <div
+                              key={rep.id}
+                              className={`rounded-xl px-3.5 py-2.5 text-xs shadow-2xs ${paper.replyBg}`}
                             >
-                              {em}
-                            </button>
-                          ))}
-                        </div>
-                        <div className="flex gap-2">
-                          <input
-                            aria-label="Reply text"
-                            type="text"
-                            maxLength={500}
-                            value={replyText}
-                            onChange={(e) => setReplyText(e.target.value)}
-                            placeholder={
-                              locale === 'vi' ? 'Nhắn lại vài chữ...' : 'Write a reply...'
-                            }
-                            className={`flex-1 rounded-xl border px-3 py-1.5 text-xs focus:outline-none ${paper.replyInput}`}
-                          />
-                          <Button type="submit" variant="primary" size="sm" disabled={sendingReply}>
-                            <Send className="h-3.5 w-3.5" />
-                            {locale === 'vi' ? 'Gửi' : 'Reply'}
-                          </Button>
-                        </div>
-                      </form>
-                    </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold">
+                                  {rep.reactionEmoji ? `${rep.reactionEmoji} ` : ''}
+                                  {isMine ? (locale === 'vi' ? 'Bạn' : 'You') : partnerName}
+                                </span>
+                                <span className={`text-[10px] ${paper.muted}`}>
+                                  {formatDate(rep.createdAt.slice(0, 10))}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 leading-relaxed">{rep.bodyText}</p>
+                            </div>
+                          );
+                        })}
+
+                        <form onSubmit={handleAddReply} className="space-y-2 pt-1">
+                          <div className="flex items-center gap-1.5">
+                            {(['❤️', '🥹', '🥰', '✨'] as const).map((em) => (
+                              <button
+                                key={em}
+                                type="button"
+                                onClick={() => setReplyEmoji(em)}
+                                className={`cursor-pointer rounded-lg px-2 py-1 text-xs transition ${
+                                  replyEmoji === em
+                                    ? 'bg-rose-500/20 ring-1 ring-rose-500'
+                                    : paper.trayIdle
+                                }`}
+                              >
+                                {em}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex gap-2">
+                            <input
+                              aria-label="Reply text"
+                              type="text"
+                              maxLength={500}
+                              value={replyText}
+                              onChange={(e) => setReplyText(e.target.value)}
+                              placeholder={
+                                locale === 'vi' ? 'Nhắn lại vài chữ...' : 'Write a reply...'
+                              }
+                              className={`flex-1 rounded-xl border px-3 py-2 text-base focus:outline-none sm:text-xs ${paper.replyInput}`}
+                            />
+                            <Button type="submit" variant="primary" size="sm" disabled={sendingReply}>
+                              <Send className="h-3.5 w-3.5" />
+                              {locale === 'vi' ? 'Gửi' : 'Reply'}
+                            </Button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <WaxSealBadge seal={readingLetter.item.sealStyle} size="sm" />
-                      <span className={`text-xs font-medium ${paper.muted}`}>
-                        {formatDate(readingLetter.item.createdAt.slice(0, 10))}
+                  {/* Clean Editorial Footer CTA */}
+                  <div className="relative mt-6 flex items-center justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowRepliesDrawer((v) => !v)}
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#1E293B] px-5 py-2.5 text-xs font-semibold tracking-wider text-[#FCF9F2] shadow-md transition hover:bg-[#0F172A]"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5 text-[#D4B475]" />
+                      <span>
+                        {locale === 'vi'
+                          ? `Nhắn lại (${replies.length})`
+                          : `Replies (${replies.length})`}
                       </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="soft"
-                        size="sm"
-                        onClick={() => {
-                          const nextPinned = !readingLetter.item.isPinned;
-                          void togglePinLetter(readingLetter.item.id, nextPinned);
-                          setReadingLetter((prev) =>
-                            prev ? { ...prev, item: { ...prev.item, isPinned: nextPinned } } : null
-                          );
-                        }}
-                      >
-                        <Pin className={`h-3.5 w-3.5 ${readingLetter.item.isPinned ? 'fill-current text-amber-500' : ''}`} />
-                        {readingLetter.item.isPinned
-                          ? locale === 'vi'
-                            ? 'Đã ghim'
-                            : 'Pinned'
-                          : locale === 'vi'
-                            ? 'Ghim thư'
-                            : 'Pin'}
-                      </Button>
-                      <Button variant="primary" size="sm" onClick={() => setReadingLetter(null)}>
-                        {locale === 'vi' ? 'Đóng' : 'Close'}
-                      </Button>
-                    </div>
+                    </button>
                   </div>
                 </div>
               );

@@ -241,6 +241,21 @@ export function VoiceRecorderControl({
   );
 }
 
+function formatMusicLabel(url: string, title?: string | null): string {
+  const cleanTitle = title?.trim();
+  if (cleanTitle) return cleanTitle;
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '');
+    if (host.includes('youtube.com') || host.includes('youtu.be')) return 'Nghe nhạc · YouTube';
+    if (host.includes('spotify.com')) return 'Nghe nhạc · Spotify';
+    if (host.includes('apple.com')) return 'Nghe nhạc · Apple Music';
+    if (host.includes('soundcloud.com')) return 'Nghe nhạc · SoundCloud';
+  } catch {
+    // ignore invalid URL
+  }
+  return 'Nghe nhạc đính kèm';
+}
+
 export function MusicAttachmentCard({
   url,
   title,
@@ -253,15 +268,11 @@ export function MusicAttachmentCard({
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex items-center justify-between gap-3 rounded-2xl border border-current/15 bg-white/60 px-3.5 py-2.5 text-xs font-bold transition hover:bg-white/85 dark:bg-black/25 dark:hover:bg-black/40"
+      className="inline-flex items-center gap-2 rounded-full border border-[#D4B475]/50 bg-[#F3ECE0]/85 px-4 py-2 text-xs font-semibold text-[#1E293B] shadow-2xs transition hover:bg-[#EFE6D5]"
     >
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-          <Music2 className="h-3.5 w-3.5" />
-        </span>
-        <span className="truncate">{title || url}</span>
-      </span>
-      <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
+      <Music2 className="h-3.5 w-3.5 shrink-0 text-[#9A7B3E]" />
+      <span className="truncate">{formatMusicLabel(url, title)}</span>
+      <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
     </a>
   );
 }
