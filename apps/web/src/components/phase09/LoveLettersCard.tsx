@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Bookmark,
+  CalendarDays,
   Camera,
   ChevronDown,
   Clock,
@@ -625,19 +626,24 @@ export function LoveLettersCard() {
             </div>
 
             {letterKind === 'time_capsule' && (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5">
+              <div className="relative flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
                 <label
                   htmlFor="unlock-date"
-                  className="text-xs font-semibold text-[var(--text-secondary)]"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]"
                 >
-                  {locale === 'vi' ? 'Ngày mở thư:' : 'Opens on:'}
+                  <CalendarDays className="h-3.5 w-3.5 text-[#075BEE] dark:text-[#08C9E8]" />
+                  <span>{locale === 'vi' ? 'Ngày mở thư' : 'Opens on'}</span>
                 </label>
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#075BEE]/10 px-2.5 py-1 text-xs font-bold text-[#075BEE] dark:bg-[#08C9E8]/15 dark:text-[#08C9E8]">
+                  {formatDate(unlockDate)}
+                </span>
                 <input
                   id="unlock-date"
                   type="date"
                   value={unlockDate}
                   onChange={(e) => setUnlockDate(e.target.value)}
-                  className="bg-transparent text-xs font-bold text-[var(--text-primary)] focus:outline-none"
+                  aria-label={locale === 'vi' ? 'Ngày mở thư' : 'Unlock date'}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 />
               </div>
             )}
@@ -667,9 +673,9 @@ export function LoveLettersCard() {
 
           {/* 2. Paper Canvas Immediately (with inline compact swatches + Seal/Stamp triggers) */}
           <div className={`space-y-2.5 rounded-2xl border p-3.5 shadow-inner ${previewPaper.surface} ${previewPaper.border}`}>
-            {/* Compact Stationery Strip (uses paper-aware contrast, never app dark theme!) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-current/10 pb-2">
-              <div className="flex items-center gap-2" role="group" aria-label="Chọn giấy">
+            {/* Compact Stationery Strip (1 clean row on mobile, paper-aware contrast) */}
+            <div className="flex items-center justify-between gap-2 border-b border-current/10 pb-2">
+              <div className="flex items-center gap-1.5" role="group" aria-label="Chọn giấy">
                 {LETTER_PAPER_PRESETS.map((p) => (
                   <button
                     key={p.id}
@@ -678,7 +684,7 @@ export function LoveLettersCard() {
                     title={locale === 'vi' ? p.labelVi : p.labelEn}
                     onClick={() => setPaperStyle(p.id)}
                     style={{ backgroundColor: p.swatch }}
-                    className={`h-6 w-6 cursor-pointer rounded-full transition ${previewPaper.swatchRing} ${
+                    className={`h-5 w-5 cursor-pointer rounded-full transition ${previewPaper.swatchRing} ${
                       paperStyle === p.id
                         ? 'scale-110 ring-2 ring-[#075BEE] ring-offset-1'
                         : 'opacity-90 hover:opacity-100'
