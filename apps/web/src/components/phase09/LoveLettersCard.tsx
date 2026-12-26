@@ -48,7 +48,7 @@ import {
   VoiceRecorderControl,
 } from './LetterMediaAttachments';
 
-type MailboxShelf = 'inbox' | 'sealed' | 'pinned' | 'timeline';
+type TimelineFilter = 'all' | 'sealed' | 'pinned';
 
 function getPaperClasses(paper: LetterPaperStyle = 'cream'): {
   surface: string;
@@ -147,7 +147,7 @@ export function LoveLettersCard() {
   const { letters, repliesByLetter, sendLetter, openLetter, togglePinLetter, addLetterReply } =
     usePhase09();
 
-  const [shelf, setShelf] = useState<MailboxShelf>('inbox');
+  const [filter, setFilter] = useState<TimelineFilter>('all');
   const [showCompose, setShowCompose] = useState(false);
 
   // Composer state (Paper-First)
@@ -209,7 +209,7 @@ export function LoveLettersCard() {
   }, [letters, user?.id]);
 
   const filteredLetters = useMemo(() => {
-    if (shelf === 'sealed') {
+    if (filter === 'sealed') {
       return letters.filter((item) => {
         const isSender = item.senderId === user?.id;
         const unlockable = canUnlockLetter({
@@ -221,13 +221,13 @@ export function LoveLettersCard() {
         return item.isLocked || (!unlockable && !item.openedAt);
       });
     }
-    if (shelf === 'pinned') return letters.filter((item) => item.isPinned);
+    if (filter === 'pinned') return letters.filter((item) => item.isPinned);
     return letters;
-  }, [letters, shelf, user?.id]);
+  }, [letters, filter, user?.id]);
 
   const timelineGroups = useMemo(() => {
     const groups = new Map<string, LoveLetterItem[]>();
-    for (const item of letters) {
+    for (const item of filteredLetters) {
       const dt = new Date(item.createdAt);
       const label = Number.isNaN(dt.getTime())
         ? locale === 'vi'
@@ -242,7 +242,7 @@ export function LoveLettersCard() {
       groups.set(label, existing);
     }
     return Array.from(groups.entries());
-  }, [letters, locale]);
+  }, [filteredLetters, locale]);
 
   async function fileToDataUrl(file: File): Promise<string> {
     return await new Promise((resolve, reject) => {
@@ -920,57 +920,58 @@ export function LoveLettersCard() {
         </p>
       )}
 
-      {/* 4-Shelf Switcher */}
-      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b border-[var(--border-subtle)] pb-2.5">
-        {(
-          [
-            {
-              id: 'inbox',
-              icon: Inbox,
-              vi: `Hộp thư (${counts.total})`,
-              en: `Inbox (${counts.total})`,
-            },
-            {
-              id: 'sealed',
-              icon: Lock,
-              vi: `Chờ ngày mở (${counts.sealed})`,
-              en: `Sealed (${counts.sealed})`,
-            },
-            {
-              id: 'pinned',
-              icon: Bookmark,
-              vi: `Thư đã ghim (${counts.pinned})`,
-              en: `Pinned (${counts.pinned})`,
-            },
-            {
-              id: 'timeline',
-              icon: Clock,
-              vi: 'Dòng thời gian',
-              en: 'Timeline',
-            },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = shelf === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setShelf(tab.id)}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                active
-                  ? 'bg-[#075BEE]/12 text-[#075BEE] dark:bg-[#08C9E8]/18 dark:text-[#08C9E8]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{locale === 'vi' ? tab.vi : tab.en}</span>
-            </button>
-          );
-        })}
+      {/* Unified Timeline Header + Compact 3-Category Filter Pills */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+        <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#075BEE] dark:text-[#08C9E8]">
+          <Clock className="h-3.5 w-3.5" />
+          <span>{locale === 'vi' ? 'Dòng thời gian' : 'Timeline'}</span>
+        </div>
+
+        <div className="inline-flex items-center gap-1 rounded-xl bg-[var(--bg-subtle)] p-1">
+          {(
+            [
+              {
+                id: 'all',
+                icon: Inbox,
+                vi: `Tất cả (${counts.total})`,
+                en: `All (${counts.total})`,
+              },
+              {
+                id: 'sealed',
+                icon: Lock,
+                vi: `Chờ mở (${counts.sealed})`,
+                en: `Sealed (${counts.sealed})`,
+              },
+              {
+                id: 'pinned',
+                icon: Bookmark,
+                vi: `Đã ghim (${counts.pinned})`,
+                en: `Pinned (${counts.pinned})`,
+              },
+            ] as const
+          ).map((pill) => {
+            const Icon = pill.icon;
+            const active = filter === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setFilter(pill.id)}
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  active
+                    ? 'bg-[var(--bg-surface)] text-[#075BEE] shadow-2xs dark:text-[#08C9E8]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="h-3 w-3" />
+                <span>{locale === 'vi' ? pill.vi : pill.en}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Content Area */}
+      {/* Unified Timeline Content Area */}
       {letters.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 px-4 py-10 text-center">
           <Stamp className="mx-auto h-8 w-8 text-[var(--text-muted)] opacity-60" />
@@ -983,7 +984,17 @@ export function LoveLettersCard() {
               : 'Send a small postcard or schedule a letter for a special day.'}
           </p>
         </div>
-      ) : shelf === 'timeline' ? (
+      ) : filteredLetters.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] px-4 py-8 text-center text-xs text-[var(--text-muted)]">
+          {filter === 'sealed'
+            ? locale === 'vi'
+              ? 'Chưa có lá thư nào đang chờ ngày mở.'
+              : 'No sealed letters right now.'
+            : locale === 'vi'
+              ? 'Chưa có lá thư nào được ghim. Chạm biểu tượng ghim trên lá thư yêu thích để lưu tại đây.'
+              : 'No pinned letters yet.'}
+        </div>
+      ) : (
         <div className="space-y-6">
           {timelineGroups.map(([monthLabel, items]) => (
             <div key={monthLabel} className="space-y-3">
@@ -1000,20 +1011,6 @@ export function LoveLettersCard() {
               </div>
             </div>
           ))}
-        </div>
-      ) : filteredLetters.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] px-4 py-8 text-center text-xs text-[var(--text-muted)]">
-          {shelf === 'sealed'
-            ? locale === 'vi'
-              ? 'Chưa có lá thư nào đang chờ ngày mở.'
-              : 'No sealed letters right now.'
-            : locale === 'vi'
-              ? 'Chưa có lá thư nào được ghim. Chạm biểu tượng ghim trên lá thư yêu thích để lưu tại đây.'
-              : 'No pinned letters yet.'}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-          {filteredLetters.map((item) => renderLetterCard(item))}
         </div>
       )}
 
