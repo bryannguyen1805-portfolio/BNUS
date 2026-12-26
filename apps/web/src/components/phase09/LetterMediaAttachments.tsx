@@ -220,19 +220,19 @@ export function VoiceRecorderControl({
           <button
             type="button"
             onClick={startRecording}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[#08C9E8]"
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[#08C9E8]"
           >
-            <Mic className="h-3.5 w-3.5 text-rose-500" />
-            {locale === 'vi' ? 'Ghi âm (≤60s)' : 'Record (≤60s)'}
+            <Mic className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+            <span className="truncate">{locale === 'vi' ? 'Ghi âm' : 'Voice'}</span>
           </button>
         ) : (
           <button
             type="button"
             onClick={stopRecording}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-1.5 text-xs font-bold text-white shadow-xs"
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-500 px-2.5 py-2 text-xs font-bold text-white shadow-xs"
           >
-            <Square className="h-3 w-3 fill-current" />
-            {locale === 'vi' ? `Dừng ghi (${elapsed}s/60s)` : `Stop (${elapsed}s/60s)`}
+            <Square className="h-3 w-3 shrink-0 fill-current" />
+            <span className="truncate">{locale === 'vi' ? `Dừng (${elapsed}s)` : `Stop (${elapsed}s)`}</span>
           </button>
         )}
       </div>

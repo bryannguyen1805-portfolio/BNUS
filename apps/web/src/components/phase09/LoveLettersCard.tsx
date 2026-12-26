@@ -51,40 +51,80 @@ import {
 type TimelineFilter = 'all' | 'sealed' | 'pinned';
 
 function getPaperClasses(paper: LetterPaperStyle = 'cream'): {
+  isDarkPaper: boolean;
   surface: string;
   text: string;
   muted: string;
   border: string;
+  pill: string;
+  swatchRing: string;
+  trayBg: string;
+  trayIdle: string;
+  stampBox: string;
+  replyBg: string;
+  replyInput: string;
 } {
   switch (paper) {
     case 'rose':
       return {
+        isDarkPaper: false,
         surface: 'bg-gradient-to-br from-[#FFF5F7] via-[#FFF0F4] to-[#FFE4EC]',
         text: 'text-[#4C1D2E]',
         muted: 'text-[#9D4E68]',
         border: 'border-[#FBCFE8]',
+        pill: 'bg-white/90 text-[#4C1D2E] ring-1 ring-[#9D4E68]/25 hover:bg-white',
+        swatchRing: 'ring-1 ring-black/20',
+        trayBg: 'bg-white/85 ring-1 ring-[#9D4E68]/15',
+        trayIdle: 'bg-white text-[#4C1D2E] ring-1 ring-black/10',
+        stampBox: 'border-[#9D4E68]/30 bg-white/90',
+        replyBg: 'bg-white/85 text-[#4C1D2E]',
+        replyInput: 'border-[#9D4E68]/30 bg-white/90 text-[#4C1D2E] placeholder:text-[#9D4E68]/70',
       };
     case 'midnight':
       return {
+        isDarkPaper: true,
         surface: 'bg-gradient-to-br from-[#0F1B33] via-[#162544] to-[#1E293B]',
         text: 'text-[#F8FAFC]',
         muted: 'text-[#CBD5E1]',
         border: 'border-[#334155]',
+        pill: 'bg-white/15 text-[#F8FAFC] ring-1 ring-white/30 hover:bg-white/25',
+        swatchRing: 'ring-1 ring-white/45',
+        trayBg: 'bg-black/35 ring-1 ring-white/15',
+        trayIdle: 'bg-white/15 text-[#F8FAFC] ring-1 ring-white/20',
+        stampBox: 'border-white/25 bg-white/15',
+        replyBg: 'bg-white/10 text-[#F8FAFC]',
+        replyInput: 'border-white/25 bg-white/10 text-[#F8FAFC] placeholder:text-[#CBD5E1]/70',
       };
     case 'kraft':
       return {
+        isDarkPaper: false,
         surface: 'bg-gradient-to-br from-[#F6EAD7] via-[#EFE0C7] to-[#E6D1B1]',
         text: 'text-[#432818]',
         muted: 'text-[#7F5539]',
         border: 'border-[#D4B483]',
+        pill: 'bg-white/85 text-[#432818] ring-1 ring-[#7F5539]/25 hover:bg-white',
+        swatchRing: 'ring-1 ring-black/20',
+        trayBg: 'bg-white/80 ring-1 ring-[#7F5539]/15',
+        trayIdle: 'bg-white text-[#432818] ring-1 ring-black/10',
+        stampBox: 'border-[#7F5539]/30 bg-white/85',
+        replyBg: 'bg-white/80 text-[#432818]',
+        replyInput: 'border-[#7F5539]/30 bg-white/85 text-[#432818] placeholder:text-[#7F5539]/70',
       };
     case 'cream':
     default:
       return {
+        isDarkPaper: false,
         surface: 'bg-gradient-to-br from-[#FFFCF5] via-[#FFF9EC] to-[#FDF2D8]',
         text: 'text-[#2E261B]',
         muted: 'text-[#7A6B57]',
         border: 'border-[#EADBC0]',
+        pill: 'bg-white/90 text-[#2E261B] ring-1 ring-[#7A6B57]/25 hover:bg-white',
+        swatchRing: 'ring-1 ring-black/20',
+        trayBg: 'bg-white/85 ring-1 ring-[#7A6B57]/15',
+        trayIdle: 'bg-white text-[#2E261B] ring-1 ring-black/10',
+        stampBox: 'border-[#7A6B57]/30 bg-white/90',
+        replyBg: 'bg-white/85 text-[#2E261B]',
+        replyInput: 'border-[#7A6B57]/30 bg-white/90 text-[#2E261B] placeholder:text-[#7A6B57]/70',
       };
   }
 }
@@ -387,7 +427,7 @@ export function LoveLettersCard() {
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-dashed border-black/15 bg-white/80 text-base shadow-xs dark:border-white/20 dark:bg-white/15"
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border border-dashed text-base shadow-xs ${paper.stampBox}`}
               title={stamp.labelVi}
             >
               {stamp.emoji}
@@ -558,14 +598,14 @@ export function LoveLettersCard() {
           onSubmit={handleSend}
           className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 sm:p-4"
         >
-          {/* 1. Compact Horizontal Mode Bar */}
+          {/* 1. Responsive 2x2 Mode Selector on Mobile (no clipped text!) */}
           <div className="space-y-2">
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
               {(
                 [
                   { id: 'time_capsule', vi: '⏳ Hẹn ngày mở', en: '⏳ Time Capsule' },
                   { id: 'open_when', vi: '✨ Mở khi...', en: '✨ Open when...' },
-                  { id: 'postcard', vi: '📮 Thiệp mỗi ngày', en: '📮 Postcard' },
+                  { id: 'postcard', vi: '📮 Thiệp ngày', en: '📮 Postcard' },
                   { id: 'instant', vi: '💌 Gửi ngay', en: '💌 Instant' },
                 ] as const
               ).map((k) => (
@@ -573,7 +613,7 @@ export function LoveLettersCard() {
                   key={k.id}
                   type="button"
                   onClick={() => setLetterKind(k.id)}
-                  className={`shrink-0 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  className={`cursor-pointer truncate rounded-xl px-3 py-2 text-center text-xs font-bold transition ${
                     letterKind === k.id
                       ? 'bg-[#075BEE] text-white shadow-xs dark:bg-[#08C9E8] dark:text-[#061526]'
                       : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[#08C9E8]'
@@ -627,9 +667,9 @@ export function LoveLettersCard() {
 
           {/* 2. Paper Canvas Immediately (with inline compact swatches + Seal/Stamp triggers) */}
           <div className={`space-y-2.5 rounded-2xl border p-3.5 shadow-inner ${previewPaper.surface} ${previewPaper.border}`}>
-            {/* Compact Stationery Strip */}
+            {/* Compact Stationery Strip (uses paper-aware contrast, never app dark theme!) */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-current/10 pb-2">
-              <div className="flex items-center gap-1.5" role="group" aria-label="Chọn giấy">
+              <div className="flex items-center gap-2" role="group" aria-label="Chọn giấy">
                 {LETTER_PAPER_PRESETS.map((p) => (
                   <button
                     key={p.id}
@@ -638,10 +678,10 @@ export function LoveLettersCard() {
                     title={locale === 'vi' ? p.labelVi : p.labelEn}
                     onClick={() => setPaperStyle(p.id)}
                     style={{ backgroundColor: p.swatch }}
-                    className={`h-6 w-6 cursor-pointer rounded-full transition ring-1 ring-black/20 dark:ring-white/45 ${
+                    className={`h-6 w-6 cursor-pointer rounded-full transition ${previewPaper.swatchRing} ${
                       paperStyle === p.id
-                        ? 'scale-110 ring-2 ring-[#075BEE] ring-offset-1 dark:ring-[#08C9E8]'
-                        : 'opacity-85 hover:opacity-100'
+                        ? 'scale-110 ring-2 ring-[#075BEE] ring-offset-1'
+                        : 'opacity-90 hover:opacity-100'
                     }`}
                   />
                 ))}
@@ -651,10 +691,10 @@ export function LoveLettersCard() {
                 <button
                   type="button"
                   onClick={() => setOpenTray((t) => (t === 'seal' ? null : 'seal'))}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/75 px-2 py-1 text-[11px] font-bold text-slate-700 shadow-2xs ring-1 ring-black/10 transition hover:bg-white dark:bg-white/15 dark:text-slate-100 dark:ring-white/25"
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-2xs transition ${previewPaper.pill}`}
                 >
                   <span
-                    className="h-3 w-3 rounded-full ring-1 ring-black/15 dark:ring-white/40"
+                    className="h-3 w-3 rounded-full ring-1 ring-black/20"
                     style={{ backgroundColor: activeSeal.color }}
                   />
                   <span>{locale === 'vi' ? 'Dấu sáp' : 'Seal'}</span>
@@ -664,7 +704,7 @@ export function LoveLettersCard() {
                 <button
                   type="button"
                   onClick={() => setOpenTray((t) => (t === 'stamp' ? null : 'stamp'))}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/75 px-2 py-1 text-[11px] font-bold text-slate-700 shadow-2xs ring-1 ring-black/10 transition hover:bg-white dark:bg-white/15 dark:text-slate-100 dark:ring-white/25"
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-2xs transition ${previewPaper.pill}`}
                 >
                   <span>{activeStamp.emoji}</span>
                   <span>{locale === 'vi' ? 'Tem' : 'Stamp'}</span>
@@ -675,7 +715,7 @@ export function LoveLettersCard() {
 
             {/* Collapsible Seal / Stamp Tray */}
             {openTray === 'seal' && (
-              <div className="flex flex-wrap gap-1.5 rounded-xl bg-white/70 p-2 dark:bg-black/30">
+              <div className={`flex flex-wrap gap-1.5 rounded-xl p-2 ${previewPaper.trayBg}`}>
                 {LETTER_SEAL_PRESETS.map((s) => (
                   <button
                     key={s.id}
@@ -685,13 +725,11 @@ export function LoveLettersCard() {
                       setOpenTray(null);
                     }}
                     className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                      sealStyle === s.id
-                        ? 'bg-[#075BEE] text-white dark:bg-[#08C9E8] dark:text-[#061526]'
-                        : 'bg-white/80 text-slate-700 dark:bg-white/15 dark:text-slate-100'
+                      sealStyle === s.id ? 'bg-[#075BEE] text-white' : previewPaper.trayIdle
                     }`}
                   >
                     <span
-                      className="h-3 w-3 rounded-full ring-1 ring-black/15 dark:ring-white/40"
+                      className="h-3 w-3 rounded-full ring-1 ring-black/20"
                       style={{ backgroundColor: s.color }}
                     />
                     {locale === 'vi' ? s.labelVi.replace('Sáp ', '') : s.labelEn.replace(' Wax', '')}
@@ -701,7 +739,7 @@ export function LoveLettersCard() {
             )}
 
             {openTray === 'stamp' && (
-              <div className="flex flex-wrap gap-1.5 rounded-xl bg-white/70 p-2 dark:bg-black/30">
+              <div className={`flex flex-wrap gap-1.5 rounded-xl p-2 ${previewPaper.trayBg}`}>
                 {LETTER_STAMP_PRESETS.map((st) => (
                   <button
                     key={st.id}
@@ -711,9 +749,7 @@ export function LoveLettersCard() {
                       setOpenTray(null);
                     }}
                     className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                      stampCode === st.id
-                        ? 'bg-[#075BEE] text-white dark:bg-[#08C9E8] dark:text-[#061526]'
-                        : 'bg-white/80 text-slate-700 dark:bg-white/15 dark:text-slate-100'
+                      stampCode === st.id ? 'bg-[#075BEE] text-white' : previewPaper.trayIdle
                     }`}
                   >
                     <span>{st.emoji}</span>
@@ -768,12 +804,12 @@ export function LoveLettersCard() {
             )}
           </div>
 
-          {/* 3. Compact 1-Row Attachment Toolbar */}
+          {/* 3. Compact 1-Row 3-Col Attachment Toolbar on Mobile */}
           <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[#08C9E8]">
-                <Camera className="h-3.5 w-3.5 text-[#075BEE] dark:text-[#08C9E8]" />
-                <span>{locale === 'vi' ? 'Thêm ảnh' : 'Photo'}</span>
+            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+              <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[#08C9E8] sm:w-auto">
+                <Camera className="h-3.5 w-3.5 shrink-0 text-[#075BEE] dark:text-[#08C9E8]" />
+                <span className="truncate">{locale === 'vi' ? 'Ảnh' : 'Photo'}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -787,22 +823,6 @@ export function LoveLettersCard() {
                   }}
                 />
               </label>
-
-              {photoFile && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
-                    setPhotoFile(null);
-                    setPhotoPreviewUrl(null);
-                    setPhotoCaption('');
-                  }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-500 hover:bg-rose-500/10"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  {locale === 'vi' ? 'Gỡ' : 'Remove'}
-                </button>
-              )}
 
               <VoiceRecorderControl
                 locale={locale}
@@ -821,16 +841,32 @@ export function LoveLettersCard() {
               <button
                 type="button"
                 onClick={() => setShowMusicPanel((v) => !v)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition sm:w-auto ${
                   musicUrl || showMusicPanel
                     ? 'border-emerald-500/60 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[#08C9E8]'
                 }`}
               >
-                <Music2 className="h-3.5 w-3.5" />
-                <span>{locale === 'vi' ? 'Nhạc nền' : 'Music'}</span>
+                <Music2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{locale === 'vi' ? 'Nhạc' : 'Music'}</span>
               </button>
             </div>
+
+            {photoFile && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+                  setPhotoFile(null);
+                  setPhotoPreviewUrl(null);
+                  setPhotoCaption('');
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-500 hover:bg-rose-500/10"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {locale === 'vi' ? 'Gỡ ảnh đã chọn' : 'Remove photo'}
+              </button>
+            )}
 
             {showMusicPanel && (
               <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
@@ -1066,7 +1102,7 @@ export function LoveLettersCard() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-dashed border-black/15 bg-white/80 text-lg dark:border-white/20 dark:bg-white/15">
+                      <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-dashed text-lg ${paper.stampBox}`}>
                         {stamp.emoji}
                       </span>
                       <div>
@@ -1132,7 +1168,7 @@ export function LoveLettersCard() {
                         return (
                           <div
                             key={rep.id}
-                            className="rounded-xl bg-white/60 px-3 py-2 text-xs shadow-2xs dark:bg-black/25"
+                            className={`rounded-xl px-3 py-2 text-xs shadow-2xs ${paper.replyBg}`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-bold">
@@ -1158,7 +1194,7 @@ export function LoveLettersCard() {
                               className={`cursor-pointer rounded-lg px-2 py-1 text-xs transition ${
                                 replyEmoji === em
                                   ? 'bg-rose-500/20 ring-1 ring-rose-500'
-                                  : 'bg-white/50 hover:bg-white/80 dark:bg-black/25'
+                                  : paper.trayIdle
                               }`}
                             >
                               {em}
@@ -1175,7 +1211,7 @@ export function LoveLettersCard() {
                             placeholder={
                               locale === 'vi' ? 'Nhắn lại vài chữ...' : 'Write a reply...'
                             }
-                            className="flex-1 rounded-xl border border-current/20 bg-white/65 px-3 py-1.5 text-xs placeholder:opacity-60 focus:outline-none dark:bg-black/25"
+                            className={`flex-1 rounded-xl border px-3 py-1.5 text-xs focus:outline-none ${paper.replyInput}`}
                           />
                           <Button type="submit" variant="primary" size="sm" disabled={sendingReply}>
                             <Send className="h-3.5 w-3.5" />
