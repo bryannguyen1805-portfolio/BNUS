@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   CalendarDays,
@@ -183,6 +183,53 @@ function daysLeftUntil(iso: string | null): number | null {
   return Math.max(0, Math.ceil((target - Date.now()) / (24 * 3600_000)));
 }
 
+function TypewriterLetterBody({
+  text,
+  animate,
+}: {
+  text: string;
+  animate: boolean;
+}) {
+  const [visibleCount, setVisibleCount] = useState(() => (animate ? 0 : text.length));
+
+  useEffect(() => {
+    if (!animate) {
+      setVisibleCount(text.length);
+      return;
+    }
+    setVisibleCount(0);
+    if (!text.length) return;
+    const stepMs = Math.max(10, Math.min(26, Math.floor(1700 / text.length)));
+    const chunk = text.length > 220 ? Math.ceil(text.length / 110) : 1;
+    const timer = setInterval(() => {
+      setVisibleCount((prev) => {
+        const next = prev + chunk;
+        if (next >= text.length) {
+          clearInterval(timer);
+          return text.length;
+        }
+        return next;
+      });
+    }, stepMs);
+    return () => clearInterval(timer);
+  }, [text, animate]);
+
+  const isTyping = visibleCount < text.length;
+
+  return (
+    <p
+      onClick={() => setVisibleCount(text.length)}
+      title={isTyping ? 'Chạm để hiện toàn bộ chữ' : undefined}
+      className="cursor-pointer whitespace-pre-line text-[15px] leading-[1.85]"
+    >
+      {text.slice(0, visibleCount)}
+      {isTyping && (
+        <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-[#C59B48] align-middle" />
+      )}
+    </p>
+  );
+}
+
 export function LoveLettersCard() {
   const { locale, formatDate } = useI18n();
   const { user, partner, coupleSpace } = useAuth();
@@ -224,6 +271,7 @@ export function LoveLettersCard() {
     text: string;
     unsealed: boolean;
     openingAnim: boolean;
+    animateText: boolean;
   } | null>(null);
   const [showRepliesDrawer, setShowRepliesDrawer] = useState(false);
   const [replyText, setReplyText] = useState('');
@@ -387,6 +435,7 @@ export function LoveLettersCard() {
         text: res.bodyText ?? item.bodyText ?? '',
         unsealed: alreadyOpened,
         openingAnim: false,
+        animateText: !alreadyOpened,
       });
     } else if (res.error) {
       setOpenError(res.error);
@@ -396,8 +445,10 @@ export function LoveLettersCard() {
   function triggerEnvelopeUnseal() {
     setReadingLetter((prev) => (prev ? { ...prev, openingAnim: true } : null));
     setTimeout(() => {
-      setReadingLetter((prev) => (prev ? { ...prev, unsealed: true, openingAnim: false } : null));
-    }, 460);
+      setReadingLetter((prev) =>
+        prev ? { ...prev, unsealed: true, openingAnim: false, animateText: true } : null
+      );
+    }, 620);
   }
 
   async function handleAddReply(e: React.FormEvent) {
@@ -1102,8 +1153,12 @@ export function LoveLettersCard() {
                   </p>
                 </div>
 
-                {/* Postage Stamp */}
-                <div className="absolute top-3.5 right-3.5 z-20 flex h-12 w-10 flex-col items-center justify-center border border-dashed border-[#B89552]/65 bg-[#F3ECE0]/85 text-lg shadow-2xs">
+                {/* Postage Stamp with Peel Animation */}
+                <div
+                  className={`absolute top-3.5 right-3.5 z-20 flex h-12 w-10 flex-col items-center justify-center border border-dashed border-[#B89552]/65 bg-[#F3ECE0]/90 text-lg shadow-2xs ${
+                    readingLetter.openingAnim ? 'animate-bnus-stamp-peel' : ''
+                  }`}
+                >
                   <span>{getStampPreset(readingLetter.item.stampCode).emoji}</span>
                 </div>
 
@@ -1114,15 +1169,22 @@ export function LoveLettersCard() {
 
                 {/* Top Triangular Flap */}
                 <div
-                  className={`absolute inset-x-0 top-0 z-20 h-[56%] origin-top bg-[#EBE1CE] shadow-sm transition-transform duration-[450ms] ease-out [clip-path:polygon(0_0,100%_0,50%_100%)] ${
+                  className={`absolute inset-x-0 top-0 z-20 h-[56%] origin-top bg-[#EBE1CE] shadow-sm transition-transform duration-[520ms] ease-out [clip-path:polygon(0_0,100%_0,50%_100%)] ${
                     readingLetter.openingAnim ? '[transform:rotateX(-180deg)]' : ''
                   }`}
                 />
 
-                {/* Centered Wax Seal on Flap Tip */}
+                {/* Golden Sparkle Burst on Seal Break */}
+                {readingLetter.openingAnim && (
+                  <div className="animate-bnus-sparkle-burst pointer-events-none absolute top-[54%] left-1/2 z-30 -translate-x-1/2 -translate-y-1/2 text-2xl text-[#D4B475]">
+                    ✦ ✧ ✦
+                  </div>
+                )}
+
+                {/* Centered Wax Seal on Flap Tip with Crack Animation */}
                 <div
-                  className={`absolute top-[54%] left-1/2 z-30 -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ${
-                    readingLetter.openingAnim ? 'scale-75 opacity-0' : 'scale-100 opacity-100'
+                  className={`absolute top-[54%] left-1/2 z-30 -translate-x-1/2 -translate-y-1/2 ${
+                    readingLetter.openingAnim ? 'animate-bnus-seal-crack' : ''
                   }`}
                 >
                   <WaxSealBadge seal={readingLetter.item.sealStyle} size="lg" />
@@ -1168,61 +1230,85 @@ export function LoveLettersCard() {
                   ? user?.displayName ?? (locale === 'vi' ? 'Bạn' : 'You')
                   : partnerName;
               return (
-                <div
-                  className={`relative w-full max-w-lg rounded-2xl border border-[#D4B475]/60 p-7 shadow-2xl sm:p-9 ${paper.surface} ${paper.text}`}
-                >
-                  {/* Double Hairline Champagne Gold Inner Frame */}
-                  <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-[#D4B475]/45" />
+                <div className="animate-bnus-letter-unfold relative w-full max-w-lg pt-6">
+                  {/* Open Envelope Flap Peeking Behind the Letter Sheet */}
+                  <div
+                    className="pointer-events-none absolute inset-x-4 top-0 h-10 bg-[#E8DEC8] shadow-sm [clip-path:polygon(0_100%,50%_0,100%_100%)]"
+                    aria-hidden="true"
+                  />
 
-                  {/* Subtle Top-Right Pin & Close Controls */}
-                  <div className="absolute top-5 right-5 z-10 flex items-center gap-1">
-                    <button
-                      type="button"
-                      title={readingLetter.item.isPinned ? 'Bỏ ghim' : 'Ghim thư'}
-                      onClick={() => {
-                        const nextPinned = !readingLetter.item.isPinned;
-                        void togglePinLetter(readingLetter.item.id, nextPinned);
-                        setReadingLetter((prev) =>
-                          prev ? { ...prev, item: { ...prev.item, isPinned: nextPinned } } : null
-                        );
-                      }}
-                      className={`cursor-pointer rounded-full p-1.5 transition ${
-                        readingLetter.item.isPinned
-                          ? 'text-amber-500'
-                          : `${paper.muted} hover:bg-black/5`
-                      }`}
-                    >
-                      <Pin className={`h-4 w-4 ${readingLetter.item.isPinned ? 'fill-current' : ''}`} />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Close letter"
-                      onClick={() => setReadingLetter(null)}
-                      className={`cursor-pointer rounded-full p-1.5 transition ${paper.muted} hover:bg-black/5`}
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
+                  {/* Folded Letter Sheet Silhouette (Notched Top-Right Dog-Ear + Envelope Shadow) */}
+                  <div
+                    style={{
+                      clipPath: 'polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%)',
+                    }}
+                    className={`relative w-full rounded-b-2xl rounded-tl-2xl border border-[#D4B475]/60 p-7 shadow-2xl sm:p-9 ${paper.surface} ${paper.text}`}
+                  >
+                    {/* Folded Dog-Ear Triangle */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-0 right-0 h-7 w-7 bg-gradient-to-bl from-[#D4B475]/45 via-[#E8DEC8]/80 to-[#FCF9F2] shadow-xs [clip-path:polygon(0_0,0_100%,100%_100%)]"
+                    />
 
-                  {/* Editorial Header */}
-                  <div className="relative text-center">
-                    <span className="text-sm text-[#C59B48]">✦</span>
-                    <h4 className="mt-1.5 font-serif text-xl font-bold tracking-wide sm:text-2xl">
-                      {readingLetter.item.title}
-                    </h4>
-                    <div className="mx-auto my-3 h-px w-12 bg-[#D4B475]/70" />
-                    <p className="text-xs font-medium italic text-rose-500">
-                      {locale === 'vi'
-                        ? `Từ ${senderName} · ${formatDate(readingLetter.item.createdAt.slice(0, 10))}`
-                        : `From ${senderName} · ${formatDate(readingLetter.item.createdAt.slice(0, 10))}`}
-                    </p>
-                  </div>
+                    {/* Subtle Horizontal Paper-Fold Crease */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-gradient-to-r from-transparent via-[#D4B475]/25 to-transparent"
+                    />
 
-                  {/* Serene Body & Media */}
-                  <div className="relative mt-5 max-h-[52dvh] space-y-5 overflow-y-auto px-1">
-                    <p className="whitespace-pre-line text-[15px] leading-[1.8]">
-                      {readingLetter.text}
-                    </p>
+                    {/* Double Hairline Champagne Gold Inner Frame */}
+                    <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-[#D4B475]/40" />
+
+                    {/* Subtle Top-Right Pin & Close Controls */}
+                    <div className="absolute top-6 right-8 z-10 flex items-center gap-1">
+                      <button
+                        type="button"
+                        title={readingLetter.item.isPinned ? 'Bỏ ghim' : 'Ghim thư'}
+                        onClick={() => {
+                          const nextPinned = !readingLetter.item.isPinned;
+                          void togglePinLetter(readingLetter.item.id, nextPinned);
+                          setReadingLetter((prev) =>
+                            prev ? { ...prev, item: { ...prev.item, isPinned: nextPinned } } : null
+                          );
+                        }}
+                        className={`cursor-pointer rounded-full p-1.5 transition ${
+                          readingLetter.item.isPinned
+                            ? 'text-amber-500'
+                            : `${paper.muted} hover:bg-black/5`
+                        }`}
+                      >
+                        <Pin className={`h-4 w-4 ${readingLetter.item.isPinned ? 'fill-current' : ''}`} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Close letter"
+                        onClick={() => setReadingLetter(null)}
+                        className={`cursor-pointer rounded-full p-1.5 transition ${paper.muted} hover:bg-black/5`}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    {/* Editorial Header */}
+                    <div className="relative text-center">
+                      <span className="text-sm text-[#C59B48]">✦</span>
+                      <h4 className="mt-1.5 font-serif text-xl font-bold tracking-wide sm:text-2xl">
+                        {readingLetter.item.title}
+                      </h4>
+                      <div className="mx-auto my-3 h-px w-12 bg-[#D4B475]/70" />
+                      <p className="text-xs font-medium italic text-rose-500">
+                        {locale === 'vi'
+                          ? `Từ ${senderName} · ${formatDate(readingLetter.item.createdAt.slice(0, 10))}`
+                          : `From ${senderName} · ${formatDate(readingLetter.item.createdAt.slice(0, 10))}`}
+                      </p>
+                    </div>
+
+                    {/* Serene Body with Typewriter Reveal & Media */}
+                    <div className="relative mt-5 max-h-[50dvh] space-y-5 overflow-y-auto px-1">
+                      <TypewriterLetterBody
+                        text={readingLetter.text}
+                        animate={readingLetter.animateText}
+                      />
 
                     {readingLetter.item.photoUrl && (
                       <div className="mx-auto w-fit rounded-2xl bg-white p-2.5 pb-4 text-slate-800 shadow-lg">
@@ -1334,6 +1420,7 @@ export function LoveLettersCard() {
                           : `Replies (${replies.length})`}
                       </span>
                     </button>
+                  </div>
                   </div>
                 </div>
               );
