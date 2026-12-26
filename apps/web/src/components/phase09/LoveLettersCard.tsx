@@ -277,6 +277,7 @@ export function LoveLettersCard() {
   const [replyText, setReplyText] = useState('');
   const [replyEmoji, setReplyEmoji] = useState<string>('❤️');
   const [sendingReply, setSendingReply] = useState(false);
+  const [replyError, setReplyError] = useState<string | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
 
   const partnerName = partner?.displayName ?? (locale === 'vi' ? 'người ấy' : 'your partner');
@@ -454,6 +455,7 @@ export function LoveLettersCard() {
   async function handleAddReply(e: React.FormEvent) {
     e.preventDefault();
     if (!readingLetter || !replyText.trim()) return;
+    setReplyError(null);
     setSendingReply(true);
     const res = await addLetterReply({
       letterId: readingLetter.item.id,
@@ -461,7 +463,11 @@ export function LoveLettersCard() {
       reactionEmoji: replyEmoji,
     });
     setSendingReply(false);
-    if (res.ok) setReplyText('');
+    if (res.ok) {
+      setReplyText('');
+    } else {
+      setReplyError(res.error ?? 'Không thể gửi hồi âm lúc này.');
+    }
   }
 
   const previewPaper = getPaperClasses(paperStyle);
@@ -1237,7 +1243,7 @@ export function LoveLettersCard() {
                     backgroundSize: 'cover',
                     backgroundPosition: 'center',
                   }}
-                  className="animate-bnus-letter-unfold relative w-full max-w-lg overflow-hidden rounded-2xl shadow-2xl"
+                  className="animate-bnus-letter-unfold relative max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl shadow-2xl"
                 >
                   {/* Subtle paper-tone tint when Midnight / Rose chosen, keeping airmail frame visible */}
                   {readingLetter.item.paperStyle === 'rose' && (
@@ -1346,80 +1352,17 @@ export function LoveLettersCard() {
                           />
                         </div>
                       )}
-
-                      {/* Collapsible 2-Way Replies Drawer */}
-                      {showRepliesDrawer && (
-                        <div className="space-y-3 border-t border-dashed border-[#D9C7A7] pt-3.5">
-                          {replies.map((rep) => {
-                            const isMine = rep.senderId === user?.id;
-                            return (
-                              <div
-                                key={rep.id}
-                                className={`rounded-xl px-3.5 py-2.5 text-xs shadow-2xs ${
-                                  isMidnight
-                                    ? 'bg-white/10 text-[#F8FAFC]'
-                                    : 'bg-[#FAF3E3]/90 text-[#3F2D1E] ring-1 ring-[#DFD0B4]'
-                                }`}
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="font-bold">
-                                    {rep.reactionEmoji ? `${rep.reactionEmoji} ` : ''}
-                                    {isMine ? (locale === 'vi' ? 'Bạn' : 'You') : partnerName}
-                                  </span>
-                                  <span className="text-[10px] opacity-70">
-                                    {formatDate(rep.createdAt.slice(0, 10))}
-                                  </span>
-                                </div>
-                                <p className="mt-0.5 leading-relaxed">{rep.bodyText}</p>
-                              </div>
-                            );
-                          })}
-
-                          <form onSubmit={handleAddReply} className="space-y-2 pt-1">
-                            <div className="flex items-center gap-1.5">
-                              {(['❤️', '🥹', '🥰', '✨'] as const).map((em) => (
-                                <button
-                                  key={em}
-                                  type="button"
-                                  onClick={() => setReplyEmoji(em)}
-                                  className={`cursor-pointer rounded-lg px-2 py-1 text-xs transition ${
-                                    replyEmoji === em
-                                      ? 'bg-rose-500/20 ring-1 ring-rose-500'
-                                      : 'bg-[#EFE2C8]/80 text-[#3B2818]'
-                                  }`}
-                                >
-                                  {em}
-                                </button>
-                              ))}
-                            </div>
-                            <div className="flex gap-2">
-                              <input
-                                aria-label="Reply text"
-                                type="text"
-                                maxLength={500}
-                                value={replyText}
-                                onChange={(e) => setReplyText(e.target.value)}
-                                placeholder={
-                                  locale === 'vi' ? 'Nhắn lại vài chữ...' : 'Write a reply...'
-                                }
-                                className="flex-1 rounded-xl border border-[#D9C7A7] bg-[#FAF3E3] px-3 py-2 text-base text-[#3B2818] placeholder:text-[#8A6D53]/70 focus:outline-none sm:text-xs"
-                              />
-                              <Button type="submit" variant="primary" size="sm" disabled={sendingReply}>
-                                <Send className="h-3.5 w-3.5" />
-                                {locale === 'vi' ? 'Gửi' : 'Reply'}
-                              </Button>
-                            </div>
-                          </form>
-                        </div>
-                      )}
                     </div>
 
                     {/* 3. Chữ ký (Bottom-Right) & Nhắn lại (Bottom-Left) */}
                     <div className="mt-5 flex items-end justify-between gap-3 border-t border-dashed border-[#D9C7A7] pt-3.5">
                       <button
                         type="button"
-                        onClick={() => setShowRepliesDrawer((v) => !v)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#EFE2C8]/95 px-3.5 py-2 text-xs font-semibold text-[#5C4430] shadow-xs ring-1 ring-[#D4B475]/45 transition hover:bg-[#E7D5B3]"
+                        onClick={() => {
+                          setReplyError(null);
+                          setShowRepliesDrawer((v) => !v);
+                        }}
+                        className="relative z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#EFE2C8]/95 px-3.5 py-2 text-xs font-semibold text-[#5C4430] shadow-xs ring-1 ring-[#D4B475]/45 transition hover:bg-[#E7D5B3]"
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
                         <span>
@@ -1443,6 +1386,76 @@ export function LoveLettersCard() {
                         <WaxSealBadge seal={readingLetter.item.sealStyle} size="sm" />
                       </div>
                     </div>
+
+                    {/* Collapsible 2-Way Replies Drawer (placed directly below button so it's immediately visible!) */}
+                    {showRepliesDrawer && (
+                      <div className="mt-4 space-y-3 border-t border-dashed border-[#D9C7A7] pt-3.5">
+                        {replies.map((rep) => {
+                          const isMine = rep.senderId === user?.id;
+                          return (
+                            <div
+                              key={rep.id}
+                              className={`rounded-xl px-3.5 py-2.5 text-xs shadow-2xs ${
+                                isMidnight
+                                  ? 'bg-white/10 text-[#F8FAFC]'
+                                  : 'bg-[#FAF3E3]/95 text-[#3F2D1E] ring-1 ring-[#DFD0B4]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold">
+                                  {rep.reactionEmoji ? `${rep.reactionEmoji} ` : ''}
+                                  {isMine ? (locale === 'vi' ? 'Bạn' : 'You') : partnerName}
+                                </span>
+                                <span className="text-[10px] opacity-70">
+                                  {formatDate(rep.createdAt.slice(0, 10))}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 leading-relaxed">{rep.bodyText}</p>
+                            </div>
+                          );
+                        })}
+
+                        <form onSubmit={handleAddReply} className="space-y-2 pt-1">
+                          <div className="flex items-center gap-1.5">
+                            {(['❤️', '🥹', '🥰', '✨'] as const).map((em) => (
+                              <button
+                                key={em}
+                                type="button"
+                                onClick={() => setReplyEmoji(em)}
+                                className={`cursor-pointer rounded-lg px-2 py-1 text-xs transition ${
+                                  replyEmoji === em
+                                    ? 'bg-rose-500/20 ring-1 ring-rose-500'
+                                    : 'bg-[#EFE2C8]/90 text-[#3B2818]'
+                                }`}
+                              >
+                                {em}
+                              </button>
+                            ))}
+                          </div>
+                          {replyError && (
+                            <p className="text-[11px] font-semibold text-rose-600">{replyError}</p>
+                          )}
+                          <div className="flex gap-2">
+                            <input
+                              aria-label="Reply text"
+                              autoFocus
+                              type="text"
+                              maxLength={500}
+                              value={replyText}
+                              onChange={(e) => setReplyText(e.target.value)}
+                              placeholder={
+                                locale === 'vi' ? 'Nhắn lại vài chữ...' : 'Write a reply...'
+                              }
+                              className="flex-1 rounded-xl border border-[#D9C7A7] bg-[#FAF3E3] px-3 py-2 text-base text-[#3B2818] placeholder:text-[#8A6D53]/70 focus:outline-none sm:text-xs"
+                            />
+                            <Button type="submit" variant="primary" size="sm" disabled={sendingReply}>
+                              <Send className="h-3.5 w-3.5" />
+                              {locale === 'vi' ? 'Gửi' : 'Reply'}
+                            </Button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
