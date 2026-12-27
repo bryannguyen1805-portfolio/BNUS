@@ -640,7 +640,7 @@ export function LoveLettersCard() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h3 className="truncate text-base font-extrabold text-[var(--text-primary)]">
-                {locale === 'vi' ? 'Hộp thư của mình' : 'Couple Mailbox'}
+                {locale === 'vi' ? 'Tiệm Tâm Thư' : 'Love Letters'}
               </h3>
               {counts.unread > 0 && (
                 <Badge tone="rose">
@@ -1093,7 +1093,7 @@ export function LoveLettersCard() {
         <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 px-4 py-10 text-center">
           <Stamp className="mx-auto h-8 w-8 text-[var(--text-muted)] opacity-60" />
           <p className="mt-2 text-sm font-bold text-[var(--text-primary)]">
-            {locale === 'vi' ? 'Hộp thư đang chờ lá thư đầu tiên' : 'Your mailbox awaits its first letter'}
+            {locale === 'vi' ? 'Tiệm Tâm Thư đang chờ lá thư đầu tiên' : 'Your mailbox awaits its first letter'}
           </p>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
             {locale === 'vi'

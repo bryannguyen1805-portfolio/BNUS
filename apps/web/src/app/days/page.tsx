@@ -179,7 +179,7 @@ export default function DaysPage() {
           [
             { id: 'days', icon: CalendarHeart, vi: 'Ngày & Cột mốc', en: 'Days & Milestones' },
             { id: 'booth', icon: Camera, vi: 'Chụp đôi Booth', en: 'Together Booth' },
-            { id: 'pet_letters', icon: Mail, vi: 'Hộp thư', en: 'Mailbox' },
+            { id: 'pet_letters', icon: Mail, vi: 'Tiệm Tâm Thư', en: 'Love Letters' },
             { id: 'taste', icon: UserCheck, vi: 'Thẻ Gu & Sở thích', en: 'Taste Cards' },
           ] as const
         ).map((tab) => {
