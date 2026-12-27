@@ -32,9 +32,9 @@ describe('AppShell responsive bilingual navigation', () => {
     );
 
     expect(screen.getAllByText('Hôm nay').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Bản đồ').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Cùng nhau').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Kỷ niệm').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Góc hẹn').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Đôi mình').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Tiệm Ký Ức').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Cài đặt').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getAllByRole('button', { name: /switch to english|chuyển sang english/i })[0]);

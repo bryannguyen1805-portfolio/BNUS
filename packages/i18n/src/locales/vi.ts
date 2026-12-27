@@ -6,9 +6,9 @@ export const vi = {
   },
   nav: {
     together: 'Hôm nay',
-    map: 'Bản đồ',
-    days: 'Cùng nhau',
-    memories: 'Kỷ niệm',
+    map: 'Góc hẹn',
+    days: 'Đôi mình',
+    memories: 'Tiệm Ký Ức',
     settings: 'Cài đặt',
   },
   common: {
