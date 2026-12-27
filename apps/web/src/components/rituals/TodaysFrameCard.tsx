@@ -6,11 +6,12 @@ import {
   BookmarkPlus,
   Camera,
   Heart,
+  Pin,
   RefreshCw,
   Sparkles,
   X,
 } from 'lucide-react';
-import { CURATED_FRAMES, type CuratedFrameStyle } from '@bnus/core';
+import { CURATED_FRAMES, GLIM_DEFAULT_CATEGORIES, type CuratedFrameStyle } from '@bnus/core';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { DriveAwareImage } from '@/components/ui/DriveAwareImage';
@@ -18,6 +19,7 @@ import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useRituals } from '@/providers/RitualsProvider';
 import { useMemories } from '@/providers/MemoriesProvider';
+import { GlimPinboardModal } from './GlimPinboardModal';
 
 function frameWrapperClass(style: CuratedFrameStyle): string {
   switch (style) {
@@ -40,6 +42,7 @@ export function TodaysFrameCard() {
     todayIso,
     myFrame,
     partnerFrame,
+    glimBoard,
     uploadTodayFrame,
     updateMyFrameStyle,
     reactToPartnerFrame,
@@ -54,6 +57,8 @@ export function TodaysFrameCard() {
   const [selectedStyle, setSelectedStyle] = useState<CuratedFrameStyle>(
     myFrame?.frameStyle ?? 'polaroid'
   );
+  const [selectedCategory, setSelectedCategory] = useState<string>('Đời thường');
+  const [pinboardOpen, setPinboardOpen] = useState(false);
   const [caption, setCaption] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
@@ -156,6 +161,7 @@ export function TodaysFrameCard() {
       imageUrl: dataUrl,
       frameStyle: selectedStyle,
       caption,
+      category: selectedCategory,
     });
     setCaption('');
   }
@@ -170,6 +176,7 @@ export function TodaysFrameCard() {
           imageUrl: reader.result,
           frameStyle: selectedStyle,
           caption,
+          category: selectedCategory,
         });
         setCaption('');
       }
@@ -224,7 +231,7 @@ export function TodaysFrameCard() {
           <div>
             <div className="flex items-center gap-1.5">
               <h2 className="text-sm font-extrabold text-[var(--text-primary)]">
-                Today&apos;s Frame
+                {locale === 'vi' ? 'Glim · Hôm nay' : 'Glim · Today'}
               </h2>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:text-emerald-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
@@ -233,12 +240,45 @@ export function TodaysFrameCard() {
             </div>
             <p className="text-[11px] text-[var(--text-muted)]">
               {locale === 'vi'
-                ? 'Chụp trực tiếp khoảnh khắc hiện tại (không chọn ảnh cũ) · 1 chạm như Locket'
-                : 'Live moment capture only (no gallery uploads) · 1-tap like Locket'}
+                ? 'Chụp trực tiếp khoảnh khắc hiện tại & ghim lên Bảng Ghim Glim'
+                : 'Live moment capture · Pin to your Glim Board by date & category'}
             </p>
           </div>
         </div>
-        <Badge tone="cyan">{formatDate(todayIso)}</Badge>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setPinboardOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-800 transition hover:bg-amber-500/25 dark:text-amber-300"
+          >
+            <Pin className="h-3.5 w-3.5" />
+            <span>
+              {locale === 'vi' ? `Bảng Ghim (${glimBoard.length})` : `Board (${glimBoard.length})`}
+            </span>
+          </button>
+          <Badge tone="cyan">{formatDate(todayIso)}</Badge>
+        </div>
+      </div>
+
+      {/* Category Pin Selector */}
+      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        {GLIM_DEFAULT_CATEGORIES.map((cat) => {
+          const active = selectedCategory === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setSelectedCategory(cat.id)}
+              className={`shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                active
+                  ? 'bg-amber-400 text-[#3B2818] shadow-2xs'
+                  : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:bg-amber-400/20'
+              }`}
+            >
+              {cat.emoji} {locale === 'vi' ? cat.labelVi : cat.labelEn}
+            </button>
+          );
+        })}
       </div>
 
       {/* Live Curated Frame Style Picker (wraps live viewfinder immediately) */}
@@ -478,6 +518,12 @@ export function TodaysFrameCard() {
           )}
         </div>
       </div>
+
+      <GlimPinboardModal
+        open={pinboardOpen}
+        items={glimBoard}
+        onClose={() => setPinboardOpen(false)}
+      />
     </Card>
   );
 }

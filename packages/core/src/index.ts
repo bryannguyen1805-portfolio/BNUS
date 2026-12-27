@@ -27,6 +27,7 @@ export type {
 } from './notifications';
 export {
   CURATED_FRAMES,
+  GLIM_DEFAULT_CATEGORIES,
   DAILY_PROMPTS,
   getDailyPromptForDate,
   computeWeeklyRhythm,
@@ -36,6 +37,7 @@ export {
 export type {
   DailyChoice,
   CuratedFrameStyle,
+  GlimCategoryPreset,
   MicroBurstKind,
   DailyPromptItem,
   CuratedFrameOption,

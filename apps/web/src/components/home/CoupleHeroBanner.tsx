@@ -83,6 +83,7 @@ export function CoupleHeroBanner() {
   const [locketOpen, setLocketOpen] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [locketStyle, setLocketStyle] = useState<CuratedFrameStyle>('polaroid');
+  const [locketCategory, setLocketCategory] = useState<string>('Đời thường');
   const [locketCaption, setLocketCaption] = useState('');
   const [locketError, setLocketError] = useState<string | null>(null);
 
@@ -193,6 +194,7 @@ export function CoupleHeroBanner() {
       imageUrl: dataUrl,
       frameStyle: locketStyle,
       caption: locketCaption,
+      category: locketCategory,
     });
     setLocketCaption('');
   }
@@ -282,12 +284,12 @@ export function CoupleHeroBanner() {
             />
           )}
 
-          {/* Top-Left: 1-Tap Locket Live Cam Button (with Partner Live Preview Dot!) */}
+          {/* Top-Left: 1-Tap Glim Live Cam Button (with Partner Live Preview Dot!) */}
           <div className="absolute top-[calc(env(safe-area-inset-top,0px)+14px)] left-3.5 z-10">
             <button
               type="button"
               onClick={() => void openLocketCamera('user')}
-              aria-label={locale === 'vi' ? 'Chụp Locket ngay' : 'Open Locket Camera'}
+              aria-label={locale === 'vi' ? 'Chụp Glim ngay' : 'Open Glim Camera'}
               className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-black/50 py-1.5 pr-3.5 pl-1.5 text-xs font-bold text-white shadow-lg backdrop-blur-md transition-transform hover:scale-105 hover:bg-black/70 active:scale-95"
             >
               {partnerFrame ? (
@@ -304,7 +306,7 @@ export function CoupleHeroBanner() {
                   <Camera className="h-3.5 w-3.5" />
                 </span>
               )}
-              <span>Locket</span>
+              <span>Glim</span>
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             </button>
           </div>
@@ -645,6 +647,7 @@ export function CoupleHeroBanner() {
         locale={locale}
         facingMode={facingMode}
         locketStyle={locketStyle}
+        selectedCategory={locketCategory}
         locketCaption={locketCaption}
         locketError={locketError}
         videoRef={videoRef}
@@ -652,6 +655,7 @@ export function CoupleHeroBanner() {
         onFlipCamera={() => void openLocketCamera(facingMode === 'user' ? 'environment' : 'user')}
         onClose={stopLocketCamera}
         onSelectStyle={setLocketStyle}
+        onSelectCategory={setLocketCategory}
         onChangeCaption={setLocketCaption}
         onSnapNow={snapLocketNow}
       />
@@ -672,6 +676,7 @@ export function CoupleHeroBanner() {
                 imageUrl: reader.result,
                 frameStyle: locketStyle,
                 caption: locketCaption,
+                category: locketCategory,
               });
               setLocketCaption('');
             }

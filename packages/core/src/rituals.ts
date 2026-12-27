@@ -437,3 +437,18 @@ export function computeCoupleStreak(params: {
     nextMilestone: getNextStreakMilestone(currentStreak),
   };
 }
+
+export interface GlimCategoryPreset {
+  id: string;
+  labelVi: string;
+  labelEn: string;
+  emoji: string;
+}
+
+export const GLIM_DEFAULT_CATEGORIES: GlimCategoryPreset[] = [
+  { id: 'Đời thường', labelVi: 'Đời thường', labelEn: 'Daily Life', emoji: '☀️' },
+  { id: 'Cà phê & Ăn ngon', labelVi: 'Cà phê & Ăn ngon', labelEn: 'Cafe & Food', emoji: '☕' },
+  { id: 'Hẹn hò', labelVi: 'Hẹn hò', labelEn: 'Date Night', emoji: '💛' },
+  { id: 'Du lịch', labelVi: 'Du lịch', labelEn: 'Travel', emoji: '✈️' },
+  { id: 'Mèo Mochi', labelVi: 'Mèo Mochi', labelEn: 'Mochi', emoji: '🐾' },
+];

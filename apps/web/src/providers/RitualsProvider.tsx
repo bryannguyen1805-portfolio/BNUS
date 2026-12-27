@@ -16,9 +16,12 @@ import { useAuth } from '@/providers/AuthProvider';
 export interface DailyFrameEntry {
   id: string;
   userId: string;
+  frameDate?: string;
   imageUrl: string;
   frameStyle: CuratedFrameStyle;
   caption: string;
+  category?: string;
+  isPinned?: boolean;
   reaction: string | null;
   savedToMemory: boolean;
   createdAt: string;
@@ -41,6 +44,7 @@ interface RitualsPersistedState {
   partnerGuess?: DailyChoice | null;
   myFrame: DailyFrameEntry | null;
   partnerFrame: DailyFrameEntry | null;
+  glimBoard?: DailyFrameEntry[];
   completedDates: string[];
   bothCompletedDates?: string[];
   meTouchedToday?: boolean;
@@ -58,6 +62,7 @@ function createEmptyRitualsState(todayIso: string): RitualsPersistedState {
     partnerGuess: null,
     myFrame: null,
     partnerFrame: null,
+    glimBoard: [],
     completedDates: [],
     bothCompletedDates: [],
     meTouchedToday: false,
@@ -76,6 +81,7 @@ function loadLocalRituals(spaceId: string | null, todayIso: string): RitualsPers
         if (parsed.promptDate === todayIso) return parsed;
         return {
           ...createEmptyRitualsState(todayIso),
+          glimBoard: parsed.glimBoard ?? [],
           completedDates: parsed.completedDates ?? [],
           bothCompletedDates: parsed.bothCompletedDates ?? [],
         };
@@ -99,6 +105,7 @@ interface RitualsContextValue {
   matched: boolean | null;
   myFrame: DailyFrameEntry | null;
   partnerFrame: DailyFrameEntry | null;
+  glimBoard: DailyFrameEntry[];
   completedDates: string[];
   bothCompletedDates: string[];
   meActiveToday: boolean;
@@ -111,6 +118,7 @@ interface RitualsContextValue {
     imageUrl: string;
     frameStyle: CuratedFrameStyle;
     caption: string;
+    category?: string;
   }) => Promise<void>;
   updateMyFrameStyle: (style: CuratedFrameStyle) => void;
   reactToPartnerFrame: (reaction: string) => void;
@@ -213,9 +221,10 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
       }),
       client
         .from('daily_frames')
-        .select('id, user_id, image_url, frame_style, caption, reaction, saved_to_memory, created_at')
+        .select('id, user_id, frame_date, image_url, frame_style, caption, category, is_pinned, reaction, saved_to_memory, created_at')
         .eq('space_id', activeSpaceId)
-        .eq('frame_date', todayIso),
+        .order('created_at', { ascending: false })
+        .limit(200),
       client
         .from('space_rhythms')
         .select('rhythm_date, completed_rituals, touch_count, actor_ids')
@@ -225,8 +234,21 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
     ]);
 
     const promptRow = Array.isArray(promptRes.data) ? promptRes.data[0] : null;
-    const myFrameRow = (framesRes.data ?? []).find((f) => f.user_id === userId);
-    const partnerFrameRow = (framesRes.data ?? []).find((f) => f.user_id !== userId);
+    const allBoardFrames: DailyFrameEntry[] = (framesRes.data ?? []).map((row) => ({
+      id: row.id,
+      userId: row.user_id,
+      frameDate: row.frame_date ? String(row.frame_date) : String(row.created_at ?? '').slice(0, 10),
+      imageUrl: row.image_url,
+      frameStyle: row.frame_style as CuratedFrameStyle,
+      caption: row.caption ?? '',
+      category: (row as { category?: string }).category ?? 'Đời thường',
+      isPinned: (row as { is_pinned?: boolean }).is_pinned ?? true,
+      reaction: row.reaction ?? null,
+      savedToMemory: Boolean(row.saved_to_memory),
+      createdAt: row.created_at,
+    }));
+    const myFrameRow = allBoardFrames.find((f) => f.userId === userId && f.frameDate === todayIso) ?? null;
+    const partnerFrameRow = allBoardFrames.find((f) => f.userId !== userId && f.frameDate === todayIso) ?? null;
     const completedDates = (rhythmRes.data ?? [])
       .filter((r) => (r.completed_rituals ?? 0) > 0 || (r.touch_count ?? 0) > 0)
       .map((r) => String(r.rhythm_date));
@@ -247,30 +269,9 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
       partnerAnswered: Boolean(promptRow?.partner_answered ?? prev.partnerAnswered),
       partnerChoice: (promptRow?.partner_choice as DailyChoice | null) ?? null,
       partnerGuess: (promptRow?.partner_guess as DailyChoice | null) ?? null,
-      myFrame: myFrameRow
-        ? {
-            id: myFrameRow.id,
-            userId: myFrameRow.user_id,
-            imageUrl: myFrameRow.image_url,
-            frameStyle: myFrameRow.frame_style as CuratedFrameStyle,
-            caption: myFrameRow.caption ?? '',
-            reaction: myFrameRow.reaction ?? null,
-            savedToMemory: Boolean(myFrameRow.saved_to_memory),
-            createdAt: myFrameRow.created_at,
-          }
-        : prev.myFrame,
-      partnerFrame: partnerFrameRow
-        ? {
-            id: partnerFrameRow.id,
-            userId: partnerFrameRow.user_id,
-            imageUrl: partnerFrameRow.image_url,
-            frameStyle: partnerFrameRow.frame_style as CuratedFrameStyle,
-            caption: partnerFrameRow.caption ?? '',
-            reaction: partnerFrameRow.reaction ?? null,
-            savedToMemory: Boolean(partnerFrameRow.saved_to_memory),
-            createdAt: partnerFrameRow.created_at,
-          }
-        : null,
+      myFrame: myFrameRow ?? prev.myFrame,
+      partnerFrame: partnerFrameRow ?? null,
+      glimBoard: allBoardFrames,
       completedDates: completedDates.length > 0 ? completedDates : prev.completedDates,
       bothCompletedDates:
         bothCompletedDates.length > 0 ? bothCompletedDates : (prev.bothCompletedDates ?? []),
@@ -384,13 +385,17 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
   );
 
   const uploadTodayFrame = useCallback(
-    async (input: { imageUrl: string; frameStyle: CuratedFrameStyle; caption: string }) => {
+    async (input: { imageUrl: string; frameStyle: CuratedFrameStyle; caption: string; category?: string }) => {
+      const cleanCategory = input.category?.trim() || 'Đời thường';
       const entry: DailyFrameEntry = {
         id: `fr-${Date.now()}`,
         userId: userId ?? 'me',
+        frameDate: todayIso,
         imageUrl: input.imageUrl,
         frameStyle: input.frameStyle,
         caption: input.caption.trim(),
+        category: cleanCategory,
+        isPinned: true,
         reaction: null,
         savedToMemory: false,
         createdAt: new Date().toISOString(),
@@ -399,6 +404,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         myFrame: entry,
+        glimBoard: [entry, ...(prev.glimBoard ?? [])],
         meTouchedToday: true,
         completedDates: markTodayCompleted(prev),
       }));
@@ -424,18 +430,17 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         }
         const client = getBrowserSupabaseClient();
         if (!client) return;
-        await client.from('daily_frames').upsert(
-          {
-            space_id: activeSpaceId,
-            frame_date: todayIso,
-            user_id: userId,
-            image_url: finalImageUrl,
-            frame_style: input.frameStyle,
-            caption: input.caption.trim(),
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'space_id,frame_date,user_id' }
-        );
+        await client.from('daily_frames').insert({
+          space_id: activeSpaceId,
+          frame_date: todayIso,
+          user_id: userId,
+          image_url: finalImageUrl,
+          frame_style: input.frameStyle,
+          caption: input.caption.trim(),
+          category: cleanCategory,
+          is_pinned: true,
+          updated_at: new Date().toISOString(),
+        });
         await client.rpc('increment_space_touch', {
           target_space_id: activeSpaceId,
           target_date: todayIso,
@@ -648,6 +653,7 @@ export function RitualsProvider({ children }: { children: React.ReactNode }) {
         matched,
         myFrame: state.myFrame,
         partnerFrame: state.partnerFrame,
+        glimBoard: state.glimBoard ?? [],
         completedDates: state.completedDates,
         bothCompletedDates: state.bothCompletedDates ?? [],
         meActiveToday,
