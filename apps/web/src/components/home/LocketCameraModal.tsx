@@ -1,16 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Plus, RefreshCw, X } from 'lucide-react';
-import { CURATED_FRAMES, GLIM_DEFAULT_CATEGORIES, type CuratedFrameStyle } from '@bnus/core';
+import React from 'react';
+import { RefreshCw, X } from 'lucide-react';
+import { CURATED_FRAMES, type CuratedFrameStyle } from '@bnus/core';
 
 interface LocketCameraModalProps {
   open: boolean;
   locale: 'vi' | 'en';
   facingMode: 'user' | 'environment';
   locketStyle: CuratedFrameStyle;
-  selectedCategory: string;
-  customCategories?: string[];
   locketCaption: string;
   locketError: string | null;
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -18,7 +16,6 @@ interface LocketCameraModalProps {
   onFlipCamera: () => void;
   onClose: () => void;
   onSelectStyle: (style: CuratedFrameStyle) => void;
-  onSelectCategory: (category: string) => void;
   onChangeCaption: (val: string) => void;
   onSnapNow: () => void;
 }
@@ -28,8 +25,6 @@ export function LocketCameraModal({
   locale,
   facingMode,
   locketStyle,
-  selectedCategory,
-  customCategories = [],
   locketCaption,
   locketError,
   videoRef,
@@ -37,24 +32,10 @@ export function LocketCameraModal({
   onFlipCamera,
   onClose,
   onSelectStyle,
-  onSelectCategory,
   onChangeCaption,
   onSnapNow,
 }: LocketCameraModalProps) {
-  const [addingCat, setAddingCat] = useState(false);
-  const [customCatText, setCustomCatText] = useState('');
-
   if (!open) return null;
-
-  const allCategoryChips = [
-    ...GLIM_DEFAULT_CATEGORIES.map((c) => ({
-      id: c.id,
-      label: `${c.emoji} ${locale === 'vi' ? c.labelVi : c.labelEn}`,
-    })),
-    ...customCategories
-      .filter((c) => !GLIM_DEFAULT_CATEGORIES.some((d) => d.id === c))
-      .map((c) => ({ id: c, label: `📌 ${c}` })),
-  ];
 
   return (
     <div
@@ -105,60 +86,6 @@ export function LocketCameraModal({
               {locale === 'vi' ? frame.labelVi : frame.labelEn}
             </button>
           ))}
-        </div>
-
-        {/* Category Pin Selector */}
-        <div className="space-y-1.5">
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {allCategoryChips.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => onSelectCategory(cat.id)}
-                className={`shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  selectedCategory === cat.id
-                    ? 'bg-amber-400 text-[#061526]'
-                    : 'bg-white/10 text-slate-200 hover:bg-white/20'
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setAddingCat((v) => !v)}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-white/20 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/10"
-            >
-              <Plus className="h-3 w-3" />
-              {locale === 'vi' ? 'Thêm' : 'New'}
-            </button>
-          </div>
-          {addingCat && (
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                maxLength={24}
-                value={customCatText}
-                onChange={(e) => setCustomCatText(e.target.value)}
-                placeholder={locale === 'vi' ? 'Tên danh mục mới...' : 'New category...'}
-                className="flex-1 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1 text-xs text-white placeholder:text-slate-400"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  const trimmed = customCatText.trim();
-                  if (trimmed) {
-                    onSelectCategory(trimmed);
-                    setCustomCatText('');
-                    setAddingCat(false);
-                  }
-                }}
-                className="cursor-pointer rounded-xl bg-amber-400 px-3 py-1 text-xs font-bold text-[#061526]"
-              >
-                OK
-              </button>
-            </div>
-          )}
         </div>
 
         <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-black">

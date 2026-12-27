@@ -11,7 +11,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { CURATED_FRAMES, GLIM_DEFAULT_CATEGORIES, type CuratedFrameStyle } from '@bnus/core';
+import { CURATED_FRAMES, type CuratedFrameStyle } from '@bnus/core';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { DriveAwareImage } from '@/components/ui/DriveAwareImage';
@@ -57,7 +57,6 @@ export function TodaysFrameCard() {
   const [selectedStyle, setSelectedStyle] = useState<CuratedFrameStyle>(
     myFrame?.frameStyle ?? 'polaroid'
   );
-  const [selectedCategory, setSelectedCategory] = useState<string>('Đời thường');
   const [pinboardOpen, setPinboardOpen] = useState(false);
   const [caption, setCaption] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -161,7 +160,6 @@ export function TodaysFrameCard() {
       imageUrl: dataUrl,
       frameStyle: selectedStyle,
       caption,
-      category: selectedCategory,
     });
     setCaption('');
   }
@@ -176,7 +174,6 @@ export function TodaysFrameCard() {
           imageUrl: reader.result,
           frameStyle: selectedStyle,
           caption,
-          category: selectedCategory,
         });
         setCaption('');
       }
@@ -258,27 +255,6 @@ export function TodaysFrameCard() {
           </button>
           <Badge tone="cyan">{formatDate(todayIso)}</Badge>
         </div>
-      </div>
-
-      {/* Category Pin Selector */}
-      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-        {GLIM_DEFAULT_CATEGORIES.map((cat) => {
-          const active = selectedCategory === cat.id;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-                active
-                  ? 'bg-amber-400 text-[#3B2818] shadow-2xs'
-                  : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:bg-amber-400/20'
-              }`}
-            >
-              {cat.emoji} {locale === 'vi' ? cat.labelVi : cat.labelEn}
-            </button>
-          );
-        })}
       </div>
 
       {/* Live Curated Frame Style Picker (wraps live viewfinder immediately) */}

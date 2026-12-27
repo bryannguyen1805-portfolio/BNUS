@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Calendar, Pin, X } from 'lucide-react';
-import { GLIM_DEFAULT_CATEGORIES } from '@bnus/core';
+import { Calendar, ChevronLeft, ChevronRight, Pin, X } from 'lucide-react';
 import { DriveAwareImage } from '@/components/ui/DriveAwareImage';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
@@ -28,8 +27,8 @@ export function GlimPinboardModal({
   const { locale, formatDate } = useI18n();
   const { user, partner } = useAuth();
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [zoomedItem, setZoomedItem] = useState<DailyFrameEntry | null>(null);
+  const [selectedAuthor, setSelectedAuthor] = useState<'all' | 'me' | 'partner'>('all');
+  const [zoomedIdx, setZoomedIdx] = useState<number | null>(null);
 
   const monthOptions = useMemo(() => {
     const set = new Set<string>();
@@ -40,31 +39,19 @@ export function GlimPinboardModal({
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [items]);
 
-  const categoryOptions = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const def of GLIM_DEFAULT_CATEGORIES) {
-      map.set(def.id, `${def.emoji} ${locale === 'vi' ? def.labelVi : def.labelEn}`);
-    }
-    for (const item of items) {
-      const cat = item.category?.trim();
-      if (cat && !map.has(cat)) map.set(cat, `📌 ${cat}`);
-    }
-    return Array.from(map.entries());
-  }, [items, locale]);
-
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
       const dateStr = item.frameDate || item.createdAt.slice(0, 10);
       if (selectedMonth !== 'all' && !dateStr.startsWith(selectedMonth)) return false;
-      const cat = item.category?.trim() || 'Đời thường';
-      if (selectedCategory !== 'all' && cat !== selectedCategory) return false;
+      if (selectedAuthor === 'me' && item.userId !== user?.id) return false;
+      if (selectedAuthor === 'partner' && item.userId === user?.id) return false;
       return true;
     });
-  }, [items, selectedMonth, selectedCategory]);
+  }, [items, selectedMonth, selectedAuthor, user?.id]);
 
   const groupedByMonth = useMemo(() => {
-    const groups = new Map<string, DailyFrameEntry[]>();
-    for (const item of filteredItems) {
+    const groups = new Map<string, { item: DailyFrameEntry; flatIdx: number }[]>();
+    filteredItems.forEach((item, flatIdx) => {
       const dateStr = item.frameDate || item.createdAt.slice(0, 10);
       const dt = new Date(`${dateStr}T00:00:00`);
       const label = Number.isNaN(dt.getTime())
@@ -74,9 +61,9 @@ export function GlimPinboardModal({
             year: 'numeric',
           });
       const list = groups.get(label) ?? [];
-      list.push(item);
+      list.push({ item, flatIdx });
       groups.set(label, list);
-    }
+    });
     return Array.from(groups.entries());
   }, [filteredItems, locale]);
 
@@ -84,6 +71,7 @@ export function GlimPinboardModal({
 
   const myName = user?.displayName ?? (locale === 'vi' ? 'Bạn' : 'You');
   const partnerName = partner?.displayName ?? (locale === 'vi' ? 'Người ấy' : 'Partner');
+  const zoomedItem = zoomedIdx !== null ? filteredItems[zoomedIdx] ?? null : null;
 
   return (
     <div
@@ -102,79 +90,82 @@ export function GlimPinboardModal({
         className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border-[6px] border-[#6B4423] bg-[#C89B67] shadow-2xl"
       >
         {/* Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#5C3A1C]/25 bg-[#FBF6EE]/95 px-4 py-3 text-[#3B2818]">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/20 text-amber-700">
-              <Pin className="h-4 w-4" />
-            </span>
-            <div>
-              <h3 className="text-sm font-extrabold sm:text-base">
-                {locale === 'vi' ? 'Bảng Ghim Glim' : 'Glim Pinboard'}
-              </h3>
-              <p className="text-[11px] text-[#7A5D43]">
-                {locale === 'vi'
-                  ? `${filteredItems.length} khoảnh khắc được ghim theo ngày/tháng`
-                  : `${filteredItems.length} pinned moments by date`}
-              </p>
+        <div className="shrink-0 space-y-2.5 border-b border-[#5C3A1C]/25 bg-[#FBF6EE]/95 px-4 py-3 text-[#3B2818]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-700">
+                <Pin className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-extrabold sm:text-base">
+                  {locale === 'vi' ? 'Bảng Ghim Glim' : 'Glim Pinboard'}
+                </h3>
+                <p className="text-[11px] text-[#7A5D43]">
+                  {locale === 'vi'
+                    ? `${filteredItems.length} khoảnh khắc được ghim theo ngày/tháng`
+                    : `${filteredItems.length} pinned moments`}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <div className="inline-flex items-center gap-1 rounded-xl border border-[#D9C7A7] bg-white px-2.5 py-1 text-xs font-bold text-[#3B2818]">
-              <Calendar className="h-3.5 w-3.5 text-amber-600" />
-              <select
-                aria-label={locale === 'vi' ? 'Lọc theo tháng' : 'Filter by month'}
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="bg-transparent text-xs font-bold focus:outline-none"
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center gap-1 rounded-xl border border-[#D9C7A7] bg-white px-2.5 py-1.5 text-xs font-bold text-[#3B2818]">
+                <Calendar className="h-3.5 w-3.5 text-amber-600" />
+                <select
+                  aria-label={locale === 'vi' ? 'Lọc theo tháng' : 'Filter by month'}
+                  value={selectedMonth}
+                  onChange={(e) => {
+                    setSelectedMonth(e.target.value);
+                    setZoomedIdx(null);
+                  }}
+                  className="bg-transparent text-xs font-bold focus:outline-none"
+                >
+                  <option value="all">{locale === 'vi' ? 'Tất cả tháng' : 'All months'}</option>
+                  {monthOptions.map((ym) => (
+                    <option key={ym} value={ym}>
+                      {ym.slice(5, 7)}/{ym.slice(0, 4)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Close Glim Pinboard"
+                onClick={onClose}
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#EFE2C8] text-[#5C4430] hover:bg-[#E5D3B0]"
               >
-                <option value="all">{locale === 'vi' ? 'Tất cả tháng' : 'All months'}</option>
-                {monthOptions.map((ym) => (
-                  <option key={ym} value={ym}>
-                    {ym.slice(5, 7)}/{ym.slice(0, 4)}
-                  </option>
-                ))}
-              </select>
+                <X className="h-4 w-4" />
+              </button>
             </div>
-
-            <button
-              type="button"
-              aria-label="Close Glim Pinboard"
-              onClick={onClose}
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#EFE2C8] text-[#5C4430] hover:bg-[#E5D3B0]"
-            >
-              <X className="h-4 w-4" />
-            </button>
           </div>
-        </div>
 
-        {/* Category Filter Bar */}
-        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b border-[#5C3A1C]/20 bg-[#F7EFE2]/90 px-4 py-2">
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('all')}
-            className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition ${
-              selectedCategory === 'all'
-                ? 'bg-[#3B2818] text-[#FAF6EE]'
-                : 'bg-white/80 text-[#5C4430] hover:bg-white'
-            }`}
-          >
-            {locale === 'vi' ? 'Tất cả' : 'All'}
-          </button>
-          {categoryOptions.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setSelectedCategory(id)}
-              className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition ${
-                selectedCategory === id
-                  ? 'bg-[#3B2818] text-[#FAF6EE]'
-                  : 'bg-white/80 text-[#5C4430] hover:bg-white'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          {/* Clean Author Filter Row (never clips!) */}
+          <div className="flex items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: locale === 'vi' ? 'Cả hai' : 'Both' },
+                { id: 'me', label: myName },
+                { id: 'partner', label: partnerName },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setSelectedAuthor(opt.id);
+                  setZoomedIdx(null);
+                }}
+                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition ${
+                  selectedAuthor === opt.id
+                    ? 'bg-[#3B2818] text-[#FAF6EE]'
+                    : 'bg-[#EFE2C8]/75 text-[#5C4430] hover:bg-[#EFE2C8]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Corkboard Scroll Canvas */}
@@ -183,8 +174,8 @@ export function GlimPinboardModal({
             <div className="mx-auto max-w-sm rounded-2xl bg-[#FFFDF9]/90 p-6 text-center text-[#3B2818] shadow-md">
               <p className="text-sm font-bold">
                 {locale === 'vi'
-                  ? 'Chưa có tấm Glim nào trong mục này'
-                  : 'No Glim snaps in this filter yet'}
+                  ? 'Chưa có tấm Glim nào trong tháng này'
+                  : 'No Glim snaps in this month yet'}
               </p>
               <p className="mt-1 text-xs text-[#7A5D43]">
                 {locale === 'vi'
@@ -193,7 +184,7 @@ export function GlimPinboardModal({
               </p>
             </div>
           ) : (
-            groupedByMonth.map(([monthLabel, groupItems]) => (
+            groupedByMonth.map(([monthLabel, groupEntries]) => (
               <div key={monthLabel} className="space-y-4">
                 <div className="inline-flex items-center gap-2 rounded-full bg-[#FFFDF9]/95 px-3.5 py-1 text-xs font-extrabold tracking-wide text-[#3B2818] uppercase shadow-sm">
                   <span className="h-2 w-2 rounded-full bg-rose-500" />
@@ -201,7 +192,7 @@ export function GlimPinboardModal({
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                  {groupItems.map((item, idx) => {
+                  {groupEntries.map(({ item, flatIdx }, idx) => {
                     const tilt = TILT_CLASSES[idx % TILT_CLASSES.length];
                     const pinColor = PIN_COLORS[idx % PIN_COLORS.length];
                     const author = item.userId === user?.id ? myName : partnerName;
@@ -210,7 +201,7 @@ export function GlimPinboardModal({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setZoomedItem(item)}
+                        onClick={() => setZoomedIdx(flatIdx)}
                         className={`group relative cursor-pointer rounded-sm bg-[#FFFDF9] p-2 pb-3 text-left shadow-lg transition-transform hover:z-10 hover:rotate-0 hover:scale-[1.03] ${tilt}`}
                       >
                         {/* 3D Pushpin */}
@@ -227,18 +218,18 @@ export function GlimPinboardModal({
                           />
                         </div>
 
-                        <div className="mt-2 space-y-1">
+                        <div className="mt-2 space-y-0.5">
                           <div className="flex items-center justify-between gap-1">
-                            <span className="truncate rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                              {item.category || 'Đời thường'}
+                            <span className="truncate text-[11px] font-extrabold text-slate-800">
+                              {author}
                             </span>
                             <span className="shrink-0 text-[10px] font-semibold text-slate-500">
                               {formatDate(dateStr)}
                             </span>
                           </div>
-                          <p className="truncate text-[11px] font-bold text-slate-800">
-                            {item.caption || author}
-                          </p>
+                          {item.caption && (
+                            <p className="truncate text-[11px] text-slate-600">{item.caption}</p>
+                          )}
                         </div>
                       </button>
                     );
@@ -250,15 +241,15 @@ export function GlimPinboardModal({
         </div>
       </div>
 
-      {/* Lightbox for zoomed Polaroid */}
-      {zoomedItem && (
+      {/* Lightbox with Prev / Next browsing */}
+      {zoomedItem && zoomedIdx !== null && (
         <div
-          onClick={() => setZoomedItem(null)}
+          onClick={() => setZoomedIdx(null)}
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl bg-[#FFFDF9] p-3 pb-4 text-slate-800 shadow-2xl"
+            className="relative w-full max-w-sm rounded-2xl bg-[#FFFDF9] p-3 pb-4 text-slate-800 shadow-2xl"
           >
             <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-slate-100">
               <DriveAwareImage
@@ -266,13 +257,35 @@ export function GlimPinboardModal({
                 alt={zoomedItem.caption || 'Glim'}
                 className="h-full w-full object-cover"
               />
+
+              {zoomedIdx > 0 && (
+                <button
+                  type="button"
+                  aria-label="Previous photo"
+                  onClick={() => setZoomedIdx(zoomedIdx - 1)}
+                  className="absolute top-1/2 left-2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-xs hover:bg-black/70"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+              )}
+
+              {zoomedIdx < filteredItems.length - 1 && (
+                <button
+                  type="button"
+                  aria-label="Next photo"
+                  onClick={() => setZoomedIdx(zoomedIdx + 1)}
+                  className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-xs hover:bg-black/70"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              )}
             </div>
+
             <div className="mt-3 flex items-center justify-between gap-2">
-              <div>
-                <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                  {zoomedItem.category || 'Đời thường'}
-                </span>
-                <p className="mt-1 text-sm font-bold">{zoomedItem.caption || 'Glim'}</p>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold">
+                  {zoomedItem.caption || (zoomedItem.userId === user?.id ? myName : partnerName)}
+                </p>
                 <p className="text-[11px] text-slate-500">
                   {zoomedItem.userId === user?.id ? myName : partnerName} ·{' '}
                   {formatDate(zoomedItem.frameDate || zoomedItem.createdAt.slice(0, 10))}
@@ -280,8 +293,8 @@ export function GlimPinboardModal({
               </div>
               <button
                 type="button"
-                onClick={() => setZoomedItem(null)}
-                className="rounded-full bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
+                onClick={() => setZoomedIdx(null)}
+                className="shrink-0 cursor-pointer rounded-full bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
               >
                 {locale === 'vi' ? 'Đóng' : 'Close'}
               </button>

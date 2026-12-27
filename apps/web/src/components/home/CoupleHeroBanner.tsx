@@ -83,7 +83,6 @@ export function CoupleHeroBanner() {
   const [locketOpen, setLocketOpen] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [locketStyle, setLocketStyle] = useState<CuratedFrameStyle>('polaroid');
-  const [locketCategory, setLocketCategory] = useState<string>('Đời thường');
   const [locketCaption, setLocketCaption] = useState('');
   const [locketError, setLocketError] = useState<string | null>(null);
 
@@ -194,7 +193,6 @@ export function CoupleHeroBanner() {
       imageUrl: dataUrl,
       frameStyle: locketStyle,
       caption: locketCaption,
-      category: locketCategory,
     });
     setLocketCaption('');
   }
@@ -647,7 +645,6 @@ export function CoupleHeroBanner() {
         locale={locale}
         facingMode={facingMode}
         locketStyle={locketStyle}
-        selectedCategory={locketCategory}
         locketCaption={locketCaption}
         locketError={locketError}
         videoRef={videoRef}
@@ -655,7 +652,6 @@ export function CoupleHeroBanner() {
         onFlipCamera={() => void openLocketCamera(facingMode === 'user' ? 'environment' : 'user')}
         onClose={stopLocketCamera}
         onSelectStyle={setLocketStyle}
-        onSelectCategory={setLocketCategory}
         onChangeCaption={setLocketCaption}
         onSnapNow={snapLocketNow}
       />
@@ -676,7 +672,6 @@ export function CoupleHeroBanner() {
                 imageUrl: reader.result,
                 frameStyle: locketStyle,
                 caption: locketCaption,
-                category: locketCategory,
               });
               setLocketCaption('');
             }
