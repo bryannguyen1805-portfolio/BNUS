@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pin, X } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight, Pin, X } from 'lucide-react';
 import { DriveAwareImage } from '@/components/ui/DriveAwareImage';
 import { useI18n } from '@/providers/LocaleProvider';
 import { useAuth } from '@/providers/AuthProvider';
@@ -116,67 +116,76 @@ export function GlimPinboardModal({
             </button>
           </div>
 
-          {/* Unified Pill Filter Row: Author + Month pills in the exact same style */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {(
-              [
-                { id: 'all', label: locale === 'vi' ? 'Cả hai' : 'Both' },
-                { id: 'me', label: myName },
-                { id: 'partner', label: partnerName },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => {
-                  setSelectedAuthor(opt.id);
-                  setZoomedIdx(null);
-                }}
-                className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition ${
-                  selectedAuthor === opt.id
-                    ? 'bg-[#3B2818] text-[#FAF6EE]'
-                    : 'bg-[#EFE2C8]/80 text-[#5C4430] hover:bg-[#EFE2C8]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-
-            {monthOptions.length > 0 && (
-              <>
-                <span className="mx-0.5 h-3.5 w-px shrink-0 bg-[#D9C7A7]" aria-hidden="true" />
+          {/* Filter Row: Author Pills (left) + Sleek Calendar Month Selector Pill (right) */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto">
+              {(
+                [
+                  { id: 'all', label: locale === 'vi' ? 'Cả hai' : 'Both' },
+                  { id: 'me', label: myName },
+                  { id: 'partner', label: partnerName },
+                ] as const
+              ).map((opt) => (
                 <button
+                  key={opt.id}
                   type="button"
                   onClick={() => {
-                    setSelectedMonth('all');
+                    setSelectedAuthor(opt.id);
                     setZoomedIdx(null);
                   }}
                   className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition ${
-                    selectedMonth === 'all'
-                      ? 'bg-[#8A5A2B] text-[#FAF6EE]'
+                    selectedAuthor === opt.id
+                      ? 'bg-[#3B2818] text-[#FAF6EE]'
                       : 'bg-[#EFE2C8]/80 text-[#5C4430] hover:bg-[#EFE2C8]'
                   }`}
                 >
-                  {locale === 'vi' ? 'Mọi tháng' : 'All'}
+                  {opt.label}
                 </button>
-                {monthOptions.map((ym) => (
-                  <button
-                    key={ym}
-                    type="button"
-                    onClick={() => {
-                      setSelectedMonth(ym);
-                      setZoomedIdx(null);
-                    }}
-                    className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition ${
-                      selectedMonth === ym
-                        ? 'bg-[#8A5A2B] text-[#FAF6EE]'
-                        : 'bg-[#EFE2C8]/80 text-[#5C4430] hover:bg-[#EFE2C8]'
-                    }`}
-                  >
-                    {`${ym.slice(5, 7)}/${ym.slice(0, 4)}`}
-                  </button>
-                ))}
-              </>
+              ))}
+            </div>
+
+            {monthOptions.length > 0 && (
+              <div
+                className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
+                  selectedMonth === 'all'
+                    ? 'bg-[#EFE2C8]/90 text-[#5C4430] ring-1 ring-[#D9C7A7]/80 hover:bg-[#EFE2C8]'
+                    : 'bg-[#8A5A2B] text-[#FAF6EE]'
+                }`}
+              >
+                <Calendar
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    selectedMonth === 'all' ? 'text-[#8A5A2B]' : 'text-[#FAF6EE]'
+                  }`}
+                />
+                <span className="whitespace-nowrap">
+                  {selectedMonth === 'all'
+                    ? locale === 'vi'
+                      ? 'Tất cả tháng'
+                      : 'All months'
+                    : `${selectedMonth.slice(5, 7)}/${selectedMonth.slice(0, 4)}`}
+                </span>
+                <ChevronDown
+                  className={`h-3 w-3 shrink-0 ${
+                    selectedMonth === 'all' ? 'text-[#7A5D43]' : 'text-[#FAF6EE]/80'
+                  }`}
+                />
+                <select
+                  aria-label={locale === 'vi' ? 'Chọn tháng' : 'Select month'}
+                  value={selectedMonth}
+                  onChange={(e) => {
+                    setSelectedMonth(e.target.value);
+                    setZoomedIdx(null);
+                  }}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                >
+                  <option value="all">{locale === 'vi' ? 'Tất cả tháng' : 'All months'}</option>
+                  {monthOptions.map((ym) => (
+                    <option key={ym} value={ym}>
+                      {`${locale === 'vi' ? 'Tháng' : 'Month'} ${ym.slice(5, 7)}/${ym.slice(0, 4)}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
           </div>
         </div>
