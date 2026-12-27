@@ -196,8 +196,8 @@ export default function SettingsPage() {
 
           <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
             {locale === 'vi'
-              ? 'Chỉ cần 1 trong 2 người kết nối Google Drive. Toàn bộ ảnh Glim, Together Booth, Album Tiệm Ký Ức, Ảnh nền và Avatar sẽ được lưu thẳng vào thư mục "BNUS Memories" trên Drive đó — không lưu ảnh trên Supabase.'
-              : 'Only one partner needs to connect Google Drive. All Glim snaps, Together Booth strips, Memory Albums, Cover Photo, and Avatars are saved directly into that "BNUS Memories" folder — never stored on Supabase.'}
+              ? 'Chỉ cần 1 trong 2 người kết nối Google Drive. Toàn bộ ảnh BeGlim, Together Booth, Album Tiệm Ký Ức, Ảnh nền và Avatar sẽ được lưu thẳng vào thư mục "BNUS Memories" trên Drive đó — không lưu ảnh trên Supabase.'
+              : 'Only one partner needs to connect Google Drive. All BeGlim snaps, Together Booth strips, Memory Albums, Cover Photo, and Avatars are saved directly into that "BNUS Memories" folder — never stored on Supabase.'}
           </p>
 
           {driveNotice && (

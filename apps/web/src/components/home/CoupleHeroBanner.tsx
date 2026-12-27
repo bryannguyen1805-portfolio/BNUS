@@ -287,7 +287,7 @@ export function CoupleHeroBanner() {
             <button
               type="button"
               onClick={() => void openLocketCamera('user')}
-              aria-label={locale === 'vi' ? 'Chụp Glim ngay' : 'Open Glim Camera'}
+              aria-label={locale === 'vi' ? 'Chụp BeGlim ngay' : 'Open BeGlim Camera'}
               className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-black/50 py-1.5 pr-3.5 pl-1.5 text-xs font-bold text-white shadow-lg backdrop-blur-md transition-transform hover:scale-105 hover:bg-black/70 active:scale-95"
             >
               {partnerFrame ? (
@@ -304,7 +304,7 @@ export function CoupleHeroBanner() {
                   <Camera className="h-3.5 w-3.5" />
                 </span>
               )}
-              <span>Glim</span>
+              <span>BeGlim</span>
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             </button>
           </div>

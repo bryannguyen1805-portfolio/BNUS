@@ -48,7 +48,7 @@ export function LocketCameraModal({
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
             <span className="text-sm font-extrabold">
-              {locale === 'vi' ? 'Glim · Khoảnh khắc hôm nay' : 'Glim · Today'}
+              {locale === 'vi' ? 'BeGlim · Khoảnh khắc hôm nay' : 'BeGlim · Today'}
             </span>
           </div>
           <div className="flex items-center gap-1.5">

@@ -228,7 +228,7 @@ export function TodaysFrameCard() {
           <div>
             <div className="flex items-center gap-1.5">
               <h2 className="text-sm font-extrabold text-[var(--text-primary)]">
-                {locale === 'vi' ? 'Glim · Hôm nay' : 'Glim · Today'}
+                {locale === 'vi' ? 'BeGlim · Hôm nay' : 'BeGlim · Today'}
               </h2>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:text-emerald-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
@@ -237,8 +237,8 @@ export function TodaysFrameCard() {
             </div>
             <p className="text-[11px] text-[var(--text-muted)]">
               {locale === 'vi'
-                ? 'Chụp trực tiếp khoảnh khắc hiện tại & ghim lên Bảng Ghim Glim'
-                : 'Live moment capture · Pin to your Glim Board by date & category'}
+                ? 'Chụp trực tiếp khoảnh khắc hiện tại & ghim lên BeGlim'
+                : 'Live moment capture · Pin to your BeGlim board'}
             </p>
           </div>
         </div>
@@ -250,7 +250,7 @@ export function TodaysFrameCard() {
           >
             <Pin className="h-3.5 w-3.5" />
             <span>
-              {locale === 'vi' ? `Bảng Ghim (${glimBoard.length})` : `Board (${glimBoard.length})`}
+              {locale === 'vi' ? `BeGlim (${glimBoard.length})` : `BeGlim (${glimBoard.length})`}
             </span>
           </button>
           <Badge tone="cyan">{formatDate(todayIso)}</Badge>
