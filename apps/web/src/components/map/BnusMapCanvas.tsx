@@ -71,7 +71,7 @@ export function BnusMapCanvas({
       const styleUrl =
         theme === 'dark'
           ? 'https://tiles.openfreemap.org/styles/dark'
-          : 'https://tiles.openfreemap.org/styles/positron';
+          : 'https://tiles.openfreemap.org/styles/liberty';
 
       const map = new maplibregl.Map({
         container: containerRef.current,
